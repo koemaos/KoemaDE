@@ -1,0 +1,16 @@
+[package]
+name = "koema-autologin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The root helper behind the Painel's automatic login, and the reading of its state"
+
+# Run as root through pkexec: nothing here but the standard library and rustix's `fs` (the
+# O_NOFOLLOW flag), so that it links no GUI library and has almost nothing to trust.
+[dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }
+
+[[bin]]
+name = "koema-painel-autologin"
+path = "src/main.rs"

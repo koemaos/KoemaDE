@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Name[pt_BR]=Painel de Configurações
+Name[es]=Configuración
+Comment=Appearance, taskbar, windows and devices of KoemaOS
+Comment[pt_BR]=Aparência, Barra de Tarefas, janelas e dispositivos do KoemaOS
+Comment[es]=Apariencia, barra de tareas, ventanas y dispositivos de KoemaOS
+Keywords=settings;preferences;appearance;wallpaper;
+Keywords[pt_BR]=configurações;preferências;ajustes;aparência;papel de parede;
+Keywords[es]=configuración;preferencias;ajustes;apariencia;fondo de pantalla;
+Exec=koema-painel
+Icon=preferences-system
+Categories=Settings;DesktopSettings;
+OnlyShowIn=Koema;
+StartupNotify=true

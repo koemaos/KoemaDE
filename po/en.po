@@ -1,0 +1,4210 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: koema\n"
+"Report-Msgid-Bugs-To: koema@localhost\n"
+"POT-Creation-Date: 2026-12-12 13:58-0300\n"
+"PO-Revision-Date: 2026-12-11 12:00+0000\n"
+"Last-Translator: Koema Project\n"
+"Language-Team: English\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "precisa ser \"light\" (claro) ou \"dark\" (escuro)"
+msgstr "must be \"light\" or \"dark\""
+
+msgid "precisa ser 1.0, 1.25 ou 1.5"
+msgstr "must be 1.0, 1.25, or 1.5"
+
+msgid "precisa ser um texto entre aspas"
+msgstr "must be text in quotes"
+
+msgid "precisa ser \"fill\" (preencher), \"fit\" (ajustar) ou \"center\" (centralizar)"
+msgstr "must be \"fill\", \"fit\", or \"center\""
+
+msgid "precisa ser uma cor como \"#24364d\""
+msgstr "must be a color like \"#24364d\""
+
+msgid "precisa ser uma lista de [[bar]]"
+msgstr "must be a list of [[bar]]"
+
+msgid "precisa ser tabelas [widget.<nome>]"
+msgstr "must be [widget.<name>] tables"
+
+#, rust-format
+msgid "já há uma barra com o nome {name}"
+msgstr "there is already a bar named {name}"
+
+msgid "chave desconhecida, ignorada:"
+msgstr "unknown key, ignored:"
+
+#, rust-format
+msgid "{name} é o nome de um tipo de Widget; um Widget com nome próprio precisa de outro"
+msgstr "{name} is the name of a widget type; a widget with its own name needs a different one"
+
+msgid "precisa ser uma tabela [widget.<nome>]"
+msgstr "must be a [widget.<name>] table"
+
+msgid "falta o type, o tipo do Widget"
+msgstr "missing \"type\", the key with the widget type"
+
+msgid "tipo de Widget desconhecido:"
+msgstr "unknown widget type:"
+
+msgid "os tipos são"
+msgstr "the types are"
+
+msgid "e"
+msgstr "and"
+
+msgid "precisa ser true ou false"
+msgstr "must be true or false"
+
+msgid "uma barra precisa de name, o nome dela"
+msgstr "a bar needs \"name\", the key with its name"
+
+msgid "precisa ser um texto"
+msgstr "must be text"
+
+msgid "a barra em pé, na esquerda ou na direita, ainda não existe; por enquanto só \"top\""
+msgstr "the vertical bar, on the left or right, does not exist yet; for now only \"top\""
+
+msgid "precisa ser \"top\""
+msgstr "must be \"top\""
+
+msgid "precisa ser \"content\" ou \"full\""
+msgstr "must be \"content\" or \"full\""
+
+msgid "precisa ser uma lista de monitores, como [{ connector = \"DP-1\" }] ou [{ make = \"…\", model = \"…\", serial = \"…\" }]"
+msgstr "must be a list of monitors, like [{ connector = \"DP-1\" }] or [{ make = \"…\", model = \"…\", serial = \"…\" }]"
+
+msgid "precisa ser uma lista de nomes de Widgets"
+msgstr "must be a list of widget names"
+
+msgid "Widget desconhecido:"
+msgstr "unknown widget:"
+
+#, rust-format
+msgid "não há barra com o nome {name}"
+msgstr "there is no bar named {name}"
+
+msgid "A Ilha no arquivo tem um erro e não é mudada até ser corrigida."
+msgstr "The Island in the file has an error and will not change until it is fixed."
+
+msgid "precisa ser uma hora como \"20:00\""
+msgstr "must be a time like \"20:00\""
+
+msgid "não há layout com este nome na pasta layouts/"
+msgstr "there is no layout with this name in the layouts/ folder"
+
+msgid "chave desconhecida:"
+msgstr "unknown key:"
+
+msgid "uma regra precisa de app_id, de title ou dos dois"
+msgstr "a rule needs app_id, title, or both"
+
+msgid "precisa ser \"float\" ou \"ignore\""
+msgstr "must be \"float\" or \"ignore\""
+
+msgid "uma regra precisa de action, de workspace ou dos dois"
+msgstr "a rule needs action, workspace, or both"
+
+msgid "precisa ser um texto, ou uma comparação como { starts_with = \"…\" }: equals, starts_with, ends_with, contains ou regex"
+msgstr "must be text, or a comparison like { starts_with = \"…\" }: equals, starts_with, ends_with, contains, or regex"
+
+msgid "a regex não é válida"
+msgstr "the regex is not valid"
+
+msgid "precisa ser uma lista de [[tiling.rules]]"
+msgstr "must be a list of [[tiling.rules]]"
+
+msgid "não é uma tabela:"
+msgstr "not a table:"
+
+msgid "a regra não está mais no arquivo"
+msgstr "the rule is no longer in the file"
+
+msgid "BSP"
+msgstr "BSP"
+
+msgid "Colunas"
+msgstr "Columns"
+
+msgid "Linhas"
+msgstr "Rows"
+
+msgid "Pilha vertical"
+msgstr "Vertical stack"
+
+msgid "Pilha horizontal"
+msgstr "Horizontal stack"
+
+msgid "Pilha para ultrawide"
+msgstr "Ultrawide stack"
+
+msgid "Grade"
+msgstr "Grid"
+
+msgid "o nome do arquivo é o de um layout embutido; dê outro nome a ele"
+msgstr "the file name is that of a built-in layout; give it a different name"
+
+msgid "column precisa ser uma lista de [[column]]"
+msgstr "column must be a list of [[column]]"
+
+msgid "um layout precisa de pelo menos uma [[column]]"
+msgstr "a layout needs at least one [[column]]"
+
+msgid "um layout precisa de exatamente uma coluna com kind = \"primary\""
+msgstr "a layout needs exactly one column with kind = \"primary\""
+
+msgid "um layout precisa de exatamente uma coluna com kind = \"rest\", a última"
+msgstr "a layout needs exactly one column with kind = \"rest\", the last one"
+
+msgid "precisa ser \"primary\", \"secondary\" ou \"rest\""
+msgstr "must be \"primary\", \"secondary\", or \"rest\""
+
+msgid "um conjunto precisa de pelo menos um [[arrangement.monitor]]"
+msgstr "a set needs at least one [[arrangement.monitor]]"
+
+msgid "o mesmo monitor aparece duas vezes no conjunto"
+msgstr "the same monitor appears twice in the set"
+
+msgid "um monitor não pode espelhar a si mesmo"
+msgstr "a monitor cannot mirror itself"
+
+msgid "o monitor espelhado não está neste conjunto"
+msgstr "the mirrored monitor is not in this set"
+
+msgid "um monitor desligado não pode ser espelhado"
+msgstr "a monitor that is turned off cannot be mirrored"
+
+msgid "um monitor que é espelho não pode ser espelhado"
+msgstr "a monitor that is a mirror cannot be mirrored"
+
+msgid "todos os monitores do conjunto estão desligados"
+msgstr "all monitors in the set are turned off"
+
+msgid "um monitor tem make, model e serial, ou então só connector"
+msgstr "a monitor has make, model, and serial, or else only connector"
+
+msgid "precisa ser um número de 1 a 1000"
+msgstr "must be a number from 1 to 1000"
+
+msgid "width e height vêm juntos, e refresh precisa deles"
+msgstr "width and height go together, and refresh needs them"
+
+msgid "precisa ser \"auto\" ou de 1 a 3 em passos de 0,25"
+msgstr "must be \"auto\" or from 1 to 3 in steps of 0.25"
+
+msgid "precisa ser 0, 90, 180 ou 270"
+msgstr "must be 0, 90, 180, or 270"
+
+msgid "precisa ser o conector do monitor ou uma tabela com make, model e serial"
+msgstr "must be the monitor connector or a table with make, model, and serial"
+
+msgid "precisa ser uma lista de até 4 { layout = \"…\", variant = \"…\" }, sem vírgulas nos nomes"
+msgstr "must be a list of up to 4 { layout = \"…\", variant = \"…\" }, with no commas in the names"
+
+msgid "precisa ser uma lista de opções do XKB, como [\"caps:escape\"]"
+msgstr "must be a list of XKB options, like [\"caps:escape\"]"
+
+msgid "precisa ser um número de -1 a 1"
+msgstr "must be a number from -1 to 1"
+
+msgid "precisa ser uma cor como \"#42a5f5\""
+msgstr "must be a color like \"#42a5f5\""
+
+msgid "precisa ser uma lista de [[arrangement]]"
+msgstr "must be a list of [[arrangement]]"
+
+msgid "precisa ser \"auto\", \"high\", \"medium\" ou \"low\""
+msgstr "must be \"auto\", \"high\", \"medium\", or \"low\""
+
+msgid "precisa ser \"top\", \"top_right\", \"right\", \"bottom_right\", \"bottom\", \"bottom_left\", \"left\" ou \"top_left\""
+msgstr "must be \"top\", \"top_right\", \"right\", \"bottom_right\", \"bottom\", \"bottom_left\", \"left\", or \"top_left\""
+
+msgid "precisa ser um número de 0 a 4"
+msgstr "must be a number from 0 to 4"
+
+msgid "precisa ser \"shrink\" ou \"genie\""
+msgstr "must be \"shrink\" or \"genie\""
+
+msgid "precisa ser \"bsp\", \"columns\", \"rows\", \"vertical_stack\", \"horizontal_stack\", \"ultrawide_vertical_stack\", \"grid\" ou o nome de um layout da pasta layouts/"
+msgstr "must be \"bsp\", \"columns\", \"rows\", \"vertical_stack\", \"horizontal_stack\", \"ultrawide_vertical_stack\", \"grid\", or the name of a layout in the layouts/ folder"
+
+msgid "precisa ser \"off\", \"on\" ou \"schedule\""
+msgstr "must be \"off\", \"on\", or \"schedule\""
+
+msgid "precisa ser uma lista de [[shortcuts.custom]]"
+msgstr "must be a list of [[shortcuts.custom]]"
+
+msgid "este conjunto de monitores já tem um arranjo"
+msgstr "this set of monitors already has an arrangement"
+
+#, rust-format
+msgid "regra {number}:"
+msgstr "rule {number}:"
+
+msgid "não foi possível ler o arquivo:"
+msgstr "could not read the file:"
+
+msgid "o arquivo é grande demais (mais de 1 MiB)"
+msgstr "the file is too large (over 1 MiB)"
+
+msgid "o arquivo não é texto em UTF-8"
+msgstr "the file is not UTF-8 text"
+
+msgid "um valor não é do tipo esperado"
+msgstr "a value is not of the expected type"
+
+msgid "o arquivo não é TOML válido:"
+msgstr "the file is not valid TOML:"
+
+msgid "o arquivo não é TOML válido"
+msgstr "the file is not valid TOML"
+
+msgid "chave repetida"
+msgstr "duplicate key"
+
+msgid "falta o ] da tabela"
+msgstr "missing ] in the table"
+
+msgid "chave sem valor"
+msgstr "key without a value"
+
+msgid "valor inválido (um texto vai entre aspas)"
+msgstr "invalid value (text goes in quotes)"
+
+msgid "texto entre aspas inválido"
+msgstr "invalid quoted text"
+
+msgid "um = a mais"
+msgstr "an extra ="
+
+msgid "falta o = entre a chave e o valor"
+msgstr "missing = between the key and the value"
+
+msgid "falta uma vírgula entre os itens da lista"
+msgstr "missing a comma between the list items"
+
+msgid "falta uma vírgula entre as chaves"
+msgstr "missing a comma between the keys"
+
+msgid "uma vírgula a mais"
+msgstr "an extra comma"
+
+msgid "falta o ] da lista"
+msgstr "missing ] in the list"
+
+msgid "falta o } da tabela"
+msgstr "missing } in the table"
+
+msgid "nome de chave inválido"
+msgstr "invalid key name"
+
+#, rust-format
+msgid "precisa ser um número inteiro de {min} a {max}"
+msgstr "must be a whole number from {min} to {max}"
+
+msgid "não foi possível gravar o arquivo:"
+msgstr "could not write the file:"
+
+msgid "precisa ser um número de 0 a 1"
+msgstr "must be a number from 0 to 1"
+
+msgid "precisa ser \"24h-date\", \"24h\", \"12h-date\" ou \"12h\""
+msgstr "must be \"24h-date\", \"24h\", \"12h-date\", or \"12h\""
+
+msgid "precisa ser \"center\" ou \"left\""
+msgstr "must be \"center\" or \"left\""
+
+msgid "precisa ser \"small\", \"medium\" ou \"large\""
+msgstr "must be \"small\", \"medium\", or \"large\""
+
+msgid "modificador desconhecido:"
+msgstr "unknown modifier:"
+
+msgid "falta a tecla depois dos modificadores, como em \"Mod+Shift+E\""
+msgstr "missing the key after the modifiers, as in \"Mod+Shift+E\""
+
+msgid "tecla desconhecida:"
+msgstr "unknown key:"
+
+msgid "Abre o terminal."
+msgstr "Opens the terminal."
+
+msgid "Abre o navegador."
+msgstr "Opens the browser."
+
+msgid "Fecha a janela ativa."
+msgstr "Closes the active window."
+
+msgid "Maximiza a janela ativa."
+msgstr "Maximizes the active window."
+
+msgid "Restaura a janela ativa."
+msgstr "Restores the active window."
+
+msgid "Traz de volta a última janela minimizada do monitor."
+msgstr "Brings back the last minimized window of the monitor."
+
+msgid "Envia a janela ativa ao monitor da esquerda."
+msgstr "Sends the active window to the monitor on the left."
+
+msgid "Envia a janela ativa ao monitor da direita."
+msgstr "Sends the active window to the monitor on the right."
+
+msgid "Cria uma Área de Trabalho depois da atual e vai para ela."
+msgstr "Creates a workspace after the current one and goes to it."
+
+msgid "Vai para a Área de Trabalho anterior."
+msgstr "Goes to the previous workspace."
+
+msgid "Vai para a Área de Trabalho seguinte."
+msgstr "Goes to the next workspace."
+
+msgid "Move a janela ativa para a Área de Trabalho anterior e vai junto."
+msgstr "Moves the active window to the previous workspace and follows it."
+
+msgid "Move a janela ativa para a Área de Trabalho seguinte e vai junto."
+msgstr "Moves the active window to the next workspace and follows it."
+
+msgid "Envia a janela ativa à Área de Trabalho anterior, sem ir junto."
+msgstr "Sends the active window to the previous workspace, without following it."
+
+msgid "Envia a janela ativa à Área de Trabalho seguinte, sem ir junto."
+msgstr "Sends the active window to the next workspace, without following it."
+
+msgid "Remove a Área de Trabalho atual; as janelas dela passam para a vizinha. Padrão: Mod+Ctrl+F4 na sessão real, Mod+Ctrl+W no modo janela."
+msgstr "Removes the current workspace; its windows move to the neighboring one. Default: Mod+Ctrl+F4 in the real session, Mod+Ctrl+W in window mode."
+
+msgid "Abre ou fecha o Menu Iniciar. Padrão: Mod+S no modo janela; na sessão real, nenhum, porque o Menu abre com um toque de Super."
+msgstr "Opens or closes the Start Menu. Default: Mod+S in window mode; in the real session, none, because the Menu opens with a tap of Super."
+
+msgid "Liga ou desliga o Tiling na Área de Trabalho atual."
+msgstr "Turns Tiling on or off in the current workspace."
+
+msgid "Passa o foco à janela da esquerda, numa Área em Tiling."
+msgstr "Moves focus to the window on the left, in a Tiling workspace."
+
+msgid "Passa o foco à janela de baixo, numa Área em Tiling."
+msgstr "Moves focus to the window below, in a Tiling workspace."
+
+msgid "Passa o foco à janela de cima, numa Área em Tiling."
+msgstr "Moves focus to the window above, in a Tiling workspace."
+
+msgid "Passa o foco à janela da direita, numa Área em Tiling."
+msgstr "Moves focus to the window on the right, in a Tiling workspace."
+
+msgid "Troca a janela ativa de lugar com a da esquerda, numa Área em Tiling."
+msgstr "Swaps the active window with the one on the left, in a Tiling workspace."
+
+msgid "Troca a janela ativa de lugar com a de baixo, numa Área em Tiling."
+msgstr "Swaps the active window with the one below, in a Tiling workspace."
+
+msgid "Troca a janela ativa de lugar com a de cima, numa Área em Tiling."
+msgstr "Swaps the active window with the one above, in a Tiling workspace."
+
+msgid "Troca a janela ativa de lugar com a da direita, numa Área em Tiling."
+msgstr "Swaps the active window with the one on the right, in a Tiling workspace."
+
+msgid "Aumenta a janela ativa na horizontal, numa Área em Tiling."
+msgstr "Makes the active window wider, in a Tiling workspace."
+
+msgid "Diminui a janela ativa na horizontal, numa Área em Tiling."
+msgstr "Makes the active window narrower, in a Tiling workspace."
+
+msgid "Aumenta a janela ativa na vertical, numa Área em Tiling."
+msgstr "Makes the active window taller, in a Tiling workspace."
+
+msgid "Diminui a janela ativa na vertical, numa Área em Tiling."
+msgstr "Makes the active window shorter, in a Tiling workspace."
+
+msgid "Passa a Área de Trabalho ao próximo layout do Tiling. Padrão: Mod+space na sessão real, Mod+Ctrl+space no modo janela."
+msgstr "Switches the workspace to the next Tiling layout. Default: Mod+space in the real session, Mod+Ctrl+space in window mode."
+
+msgid "Passa a Área de Trabalho ao layout anterior do Tiling."
+msgstr "Switches the workspace to the previous Tiling layout."
+
+msgid "Tira a janela ativa do layout, flutuando, ou a põe de volta nele, numa Área em Tiling."
+msgstr "Takes the active window out of the layout, floating it, or puts it back in, in a Tiling workspace."
+
+msgid "Mostra só a janela ativa, na área inteira, ou volta ao layout, numa Área em Tiling."
+msgstr "Shows only the active window, over the whole area, or goes back to the layout, in a Tiling workspace."
+
+msgid "Empilha a janela ativa com a da esquerda, numa pilha que ocupa um pedaço só, numa Área em Tiling."
+msgstr "Stacks the active window with the one on the left, in a stack that takes up a single tile, in a Tiling workspace."
+
+msgid "Empilha a janela ativa com a de baixo, numa pilha que ocupa um pedaço só, numa Área em Tiling."
+msgstr "Stacks the active window with the one below, in a stack that takes up a single tile, in a Tiling workspace."
+
+msgid "Empilha a janela ativa com a de cima, numa pilha que ocupa um pedaço só, numa Área em Tiling."
+msgstr "Stacks the active window with the one above, in a stack that takes up a single tile, in a Tiling workspace."
+
+msgid "Empilha a janela ativa com a da direita, numa pilha que ocupa um pedaço só, numa Área em Tiling."
+msgstr "Stacks the active window with the one on the right, in a stack that takes up a single tile, in a Tiling workspace."
+
+msgid "Tira a janela ativa da pilha dela, para um pedaço próprio logo depois, numa Área em Tiling."
+msgstr "Takes the active window out of its stack, into a tile of its own right after, in a Tiling workspace."
+
+msgid "Desfaz todas as pilhas da Área de Trabalho atual, cada janela no seu pedaço, numa Área em Tiling."
+msgstr "Undoes all the stacks of the current workspace, each window in its own tile, in a Tiling workspace."
+
+msgid "Empilha todas as janelas do layout numa pilha só, mostrando a ativa, numa Área em Tiling."
+msgstr "Stacks all the windows of the layout into a single stack, showing the active one, in a Tiling workspace."
+
+msgid "Mostra a janela seguinte da pilha da janela ativa, dando a volta, numa Área em Tiling."
+msgstr "Shows the next window of the active window's stack, wrapping around, in a Tiling workspace."
+
+msgid "Mostra a janela anterior da pilha da janela ativa, dando a volta, numa Área em Tiling."
+msgstr "Shows the previous window of the active window's stack, wrapping around, in a Tiling workspace."
+
+msgid "Leva a janela ativa uma posição adiante na ordem da pilha dela, numa Área em Tiling."
+msgstr "Moves the active window one position forward in the order of its stack, in a Tiling workspace."
+
+msgid "Leva a janela ativa uma posição atrás na ordem da pilha dela, numa Área em Tiling."
+msgstr "Moves the active window one position back in the order of its stack, in a Tiling workspace."
+
+msgid "Liga ou desliga, na Área de Trabalho atual, o modo em que cada janela nova entra na pilha da janela ativa, numa Área em Tiling."
+msgstr "Turns on or off, in the current workspace, the mode in which each new window joins the active window's stack, in a Tiling workspace."
+
+msgid "Leva o teclado à Barra de Tarefas do monitor: as setas andam pelos itens dela, Enter faz o clique e Esc devolve o teclado à janela; apertado de novo, também devolve."
+msgstr "Moves the keyboard focus to the monitor's taskbar: the arrows move through its items, Enter clicks and Esc gives the keyboard back to the window; pressed again, it also gives it back."
+
+msgid "Mostra a área de trabalho: minimiza todas as janelas à vista da Área de Trabalho do monitor; pedida de novo, devolve as mesmas janelas."
+msgstr "Shows the desktop: minimizes all the visible windows of the monitor's workspace; used again, it restores the same windows."
+
+msgid "Abre o Painel de Configurações na lista de todos os atalhos. Padrão: Mod+Shift+A."
+msgstr "Opens Settings on the list of all the shortcuts. Default: Mod+Shift+A."
+
+msgid "Alterna entre as janelas de todas as Áreas de Trabalho, a usada mais recentemente primeiro: segure o modificador e aperte a tecla de novo para avançar (com Shift, para voltar); soltar o modificador escolhe a janela e Esc cancela. Padrão: Alt+Tab na sessão real; no modo janela, Mod+Ctrl+Tab, porque o Alt+Tab é do sistema hospedeiro."
+msgstr "Switches between the windows of all the workspaces, the most recently used first: hold the modifier and press the key again to move forward (with Shift, to go back); releasing the modifier picks the window and Esc cancels. Default: Alt+Tab in the real session; in window mode, Mod+Ctrl+Tab, because Alt+Tab belongs to the host system."
+
+msgid "Alterna para o próximo layout do teclado."
+msgstr "Switches to the next keyboard layout."
+
+msgid "Liga ou desliga o leitor de tela (Orca), na sessão, na tela de login e na de bloqueio, e avisa em voz alta. Padrão: Super+Alt+S (na janela, sem atalho)."
+msgstr "Turns the screen reader (Orca) on or off, in the session, on the login screen and on the lock screen, and says so aloud. Default: Super+Alt+S (none in a window)."
+
+msgid "Bloqueia a sessão: a tela de bloqueio pede a senha para devolvê-la. Padrão: Mod+Escape na sessão real; no modo janela, nenhum, porque lá ela não bloqueia nada."
+msgstr "Locks the session: the lock screen asks for the password to unlock it. Default: Mod+Escape in the real session; in window mode, none, because there it locks nothing."
+
+msgid "Encerra a sessão. Não pode ficar sem atalho."
+msgstr "Ends the session. It cannot be left without a shortcut."
+
+msgid "Captura a tela inteira em que o ponteiro está, sem o ponteiro: a imagem vai para a pasta Imagens e para a área de transferência. Padrão: a tecla Print."
+msgstr "Captures the whole screen the pointer is on, without the pointer: the image goes to the Pictures folder and to the clipboard. Default: the Print key."
+
+msgid "Captura uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela). Padrão: Shift+Print."
+msgstr "Captures an area of the screen: the screen dims and the person drags the rectangle with the mouse (Esc cancels). Default: Shift+Print."
+
+msgid "Captura a janela ativa, com a barra de título e as bordas. Padrão: Alt+Print."
+msgstr "Captures the active window, with its title bar and borders. Default: Alt+Print."
+
+msgid "Aumenta o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume mais."
+msgstr "Raises the sound output volume, 5% at a time, and shows it on screen. Default: the volume up key."
+
+msgid "Diminui o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume menos."
+msgstr "Lowers the sound output volume, 5% at a time, and shows it on screen. Default: the volume down key."
+
+msgid "Silencia a saída de som, ou devolve o som, e mostra na tela. Padrão: a tecla de mudo."
+msgstr "Mutes the sound output, or unmutes it, and shows it on screen. Default: the mute key."
+
+msgid "Silencia o microfone padrão, ou o devolve, e mostra na tela. Padrão: a tecla de microfone mudo."
+msgstr "Mutes the default microphone, or unmutes it, and shows it on screen. Default: the microphone mute key."
+
+msgid "Aumenta o brilho da tela, 5% por vez, e mostra na tela. Padrão: a tecla de brilho mais."
+msgstr "Raises the screen brightness, 5% at a time, and shows it on screen. Default: the brightness up key."
+
+msgid "Diminui o brilho da tela, 5% por vez, e mostra na tela. Padrão: a tecla de brilho menos."
+msgstr "Lowers the screen brightness, 5% at a time, and shows it on screen. Default: the brightness down key."
+
+msgid "Toca ou pausa o tocador de mídia em uso. Padrão: a tecla de tocar."
+msgstr "Starts or pauses playback in the media player in use. Default: the play key."
+
+msgid "Passa o tocador de mídia em uso à faixa seguinte. Padrão: a tecla de próxima."
+msgstr "Moves the media player in use to the next track. Default: the next key."
+
+msgid "Passa o tocador de mídia em uso à faixa anterior. Padrão: a tecla de anterior."
+msgstr "Moves the media player in use to the previous track. Default: the previous key."
+
+msgid "Para o tocador de mídia em uso. Padrão: a tecla de parar."
+msgstr "Stops playback in the media player in use. Default: the stop key."
+
+msgid "precisa ser uma combinação como \"Mod+Shift+E\", ou \"\" para nenhuma"
+msgstr "must be a combination like \"Mod+Shift+E\", or \"\" for none"
+
+msgid "encerrar a sessão não pode ficar sem atalho"
+msgstr "logging out cannot be left without a shortcut"
+
+msgid "precisa ser o nome do arquivo de aplicativo, como \"org.kde.konsole.desktop\", ou \"\" para o padrão"
+msgstr "must be the name of an app file, like \"org.kde.konsole.desktop\", or \"\" for the default"
+
+msgid "falta a combinação, como \"Mod+B\""
+msgstr "missing the combination, like \"Mod+B\""
+
+msgid "precisa ser o programa e os argumentos dele, como [\"firefox\", \"--new-window\"]"
+msgstr "must be the program and its arguments, like [\"firefox\", \"--new-window\"]"
+
+#, rust-format
+msgid "a combinação {keys} é de {other} no arquivo: fica sem atalho"
+msgstr "the combination {keys} belongs to {other} in the file: it is left without a shortcut"
+
+#, rust-format
+msgid "a combinação {keys} também é de {other}"
+msgstr "the combination {keys} also belongs to {other}"
+
+#, rust-format
+msgid "Falta o módulo da NVIDIA para o kernel {kernel}."
+msgstr "The NVIDIA module for the kernel {kernel} is missing."
+
+#, rust-format
+msgid "A imagem de boot do kernel {kernel} não tem o módulo da NVIDIA."
+msgstr "The boot image of the kernel {kernel} does not have the NVIDIA module."
+
+#, rust-format
+msgid "O pacman não conseguiu remover: {packages}"
+msgstr "pacman could not remove: {packages}"
+
+#, rust-format
+msgid "O driver guardado é para o kernel {theirs}, e o sistema tem {ours}. Nada foi instalado."
+msgstr "The stored driver is for the kernel {theirs}, and the system has {ours}. Nothing was installed."
+
+msgid "As listas de pacotes dos repositórios ainda não foram baixadas. Atualize o sistema inteiro primeiro; nada foi instalado."
+msgstr "The package lists of the repositories have not been downloaded yet. Update the whole system first; nothing was installed."
+
+#, rust-format
+msgid "O kernel instalado ({ours}) não é o dos repositórios ({theirs}). Atualize o sistema inteiro primeiro; nada foi instalado."
+msgstr "The installed kernel ({ours}) is not the one of the repositories ({theirs}). Update the whole system first; nothing was installed."
+
+#, rust-format
+msgid "O pacman não conseguiu instalar: {packages}"
+msgstr "pacman could not install: {packages}"
+
+msgid "O mkinitcpio falhou ao refazer a imagem de boot."
+msgstr "mkinitcpio failed to remake the boot image."
+
+msgid "Se falta o módulo para um kernel, atualize o sistema inteiro e rode `koema-hw instalar` de novo."
+msgstr "If the module for a kernel is missing, update the whole system and run `koema-hw instalar` again."
+
+msgid "Nenhum dispositivo de vídeo, rede, som, Bluetooth ou câmera foi encontrado."
+msgstr "No video, network, sound, Bluetooth or camera device was found."
+
+msgid "Vídeo (a placa da tela)"
+msgstr "Video (the card of the screen)"
+
+msgid "Vídeo"
+msgstr "Video"
+
+msgid "Rede"
+msgstr "Network"
+
+msgid "Som"
+msgstr "Sound"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "Câmera"
+msgstr "Camera"
+
+msgid "Outro dispositivo"
+msgstr "Other device"
+
+msgid "já atendido pelo sistema"
+msgstr "already served by the system"
+
+msgid "driver proprietário mais novo da NVIDIA"
+msgstr "NVIDIA's newest proprietary driver"
+
+msgid "driver proprietário da NVIDIA do ramo 580, o último que atende esta placa"
+msgstr "NVIDIA's proprietary driver of the 580 branch, the last one that serves this card"
+
+msgid "driver aberto (nouveau): o driver proprietário desta placa é antigo e não abre a área de trabalho do Koema"
+msgstr "open driver (nouveau): this card's proprietary driver is old and does not open the Koema desktop"
+
+msgid "driver de Wi-Fi da própria Broadcom (wl)"
+msgstr "Broadcom's own Wi-Fi driver (wl)"
+
+msgid "sem driver: o sistema não tem um para este dispositivo"
+msgstr "no driver: the system has none for this device"
+
+msgid "Nada a instalar."
+msgstr "Nothing to install."
+
+#, rust-format
+msgid "A instalar: {packages}"
+msgstr "To install: {packages}"
+
+msgid "uso: koema-hw [instalar [--pacotes PASTA] | conferir]"
+msgstr "usage: koema-hw [instalar [--pacotes FOLDER] | conferir]"
+
+msgid "O próximo início vai entrar no vídeo seguro. Rode `koema-hw instalar` para consertar."
+msgstr "The next start will go into safe video. Run `koema-hw instalar` to fix it."
+
+msgid "koema-hw instalar precisa ser rodado como administrador (root)."
+msgstr "koema-hw instalar must be run as the administrator (root)."
+
+msgid "Tudo certo: o próximo boot tem o driver de cada dispositivo."
+msgstr "All good: the next boot has the driver of every device."
+
+msgid "Senha incorreta."
+msgstr "Incorrect password."
+
+msgid "uso: koema-lock (sem opções)"
+msgstr "usage: koema-lock (no options)"
+
+msgid "koema-lock: falta o arquivo do PAM (/etc/pam.d/koema-lock); sem ele nenhuma senha seria aceita, e a sessão não é bloqueada."
+msgstr "koema-lock: the PAM file (/etc/pam.d/koema-lock) is missing; without it no password would be accepted, so the session is not locked."
+
+msgid "não foi possível bloquear a sessão: ela já está bloqueada por outro programa, ou o compositor recusou."
+msgstr "could not lock the session: it is already locked by another program, or the compositor refused."
+
+msgid "o compositor não oferece ext-session-lock-v1."
+msgstr "the compositor does not offer ext-session-lock-v1."
+
+msgid "configuração:"
+msgstr "configuration:"
+
+msgid "Não foi possível conferir a senha."
+msgstr "Could not check the password."
+
+msgid "Tela bloqueada"
+msgstr "Screen locked"
+
+msgid "Senha"
+msgstr "Password"
+
+msgid "Caps Lock está ligado."
+msgstr "Caps Lock is on."
+
+msgid "uso: koema-login [--config-dir PASTA] [--session-command COMANDO...]"
+msgstr "usage: koema-login [--config-dir FOLDER] [--session-command COMMAND...]"
+
+msgid "--config-dir precisa de um valor"
+msgstr "--config-dir needs a value"
+
+msgid "--session-command precisa de um comando"
+msgstr "--session-command needs a command"
+
+#, rust-format
+msgid "opção desconhecida: {option}"
+msgstr "unknown option: {option}"
+
+msgid "GREETD_SOCK não está definida; esta tela só roda como tela de login do greetd."
+msgstr "GREETD_SOCK is not set; this screen only runs as the greetd login screen."
+
+msgid "o Tema do sistema não vale; seguindo com o Koema Escuro:"
+msgstr "the system theme is not valid; continuing with Koema Escuro:"
+
+msgid "Senha:"
+msgstr "Password:"
+
+msgid "Senha atual:"
+msgstr "Current password:"
+
+msgid "Nova senha:"
+msgstr "New password:"
+
+msgid "Repita a nova senha:"
+msgstr "Repeat the new password:"
+
+#, rust-format
+msgid "A conta está travada por {n} tentativa de senha errada."
+msgid_plural "A conta está travada por {n} tentativas de senha erradas."
+msgstr[0] "The account is locked after {n} wrong password attempt."
+msgstr[1] "The account is locked after {n} wrong password attempts."
+
+#, rust-format
+msgid "Falta {n} minuto para destravar."
+msgid_plural "Faltam {n} minutos para destravar."
+msgstr[0] "{n} minute left until it unlocks."
+msgstr[1] "{n} minutes left until it unlocks."
+
+#, rust-format
+msgid "Atenção: a senha vence em {n} dia."
+msgid_plural "Atenção: a senha vence em {n} dias."
+msgstr[0] "Warning: the password expires in {n} day."
+msgstr[1] "Warning: the password expires in {n} days."
+
+#, rust-format
+msgid "A senha nova é fraca demais. ({reason})"
+msgstr "The new password is too weak. ({reason})"
+
+msgid "A senha venceu: é preciso trocá-la agora."
+msgstr "The password has expired: you need to change it now."
+
+#, rust-format
+msgid "Trocando a senha de {user}."
+msgstr "Changing the password for {user}."
+
+msgid "Esta conta expirou. Fale com o administrador do sistema."
+msgstr "This account has expired. Contact the system administrator."
+
+msgid "A senha nova é longa demais."
+msgstr "The new password is too long."
+
+msgid "A senha nova é curta demais."
+msgstr "The new password is too short."
+
+msgid "Essa senha já foi usada. Escolha outra."
+msgstr "That password was already used. Choose another."
+
+msgid "Nenhuma senha foi digitada."
+msgstr "No password was entered."
+
+msgid "A senha não foi trocada."
+msgstr "The password was not changed."
+
+msgid "As duas digitações da senha nova não são iguais."
+msgstr "The two entries of the new password do not match."
+
+msgid "Usuário ou senha incorretos."
+msgstr "Incorrect username or password."
+
+msgid "Tentativas demais. Espere um pouco e tente de novo."
+msgstr "Too many attempts. Wait a moment and try again."
+
+msgid "Esta conta não pode entrar agora."
+msgstr "This account cannot log in right now."
+
+msgid "A senha venceu e não pôde ser trocada."
+msgstr "The password has expired and could not be changed."
+
+msgid "A senha nova foi recusada: é fraca demais, ou as duas digitações não são iguais. Tente de novo."
+msgstr "The new password was rejected: it is too weak, or the two entries do not match. Try again."
+
+#, rust-format
+msgid "{file}: falta `theme`, o nome de um Tema"
+msgstr "{file}: missing `theme`, the name of a theme"
+
+msgid "Entrar"
+msgstr "Log in"
+
+msgid "Usuário"
+msgstr "User"
+
+msgid "Vídeo seguro: o último início não chegou à tela, e o KoemaOS voltou sozinho para este modo. O driver da placa de vídeo não foi carregado. Para consertar, entre, abra um terminal e rode: sudo koema-hw instalar"
+msgstr "Safe video: the last start did not reach the screen, and KoemaOS came back to this mode by itself. The video card's driver was not loaded. To fix it, log in, open a terminal and run: sudo koema-hw instalar"
+
+msgid "Vídeo seguro: depois de uma atualização faltou o driver da placa de vídeo para o kernel novo. Para consertar, entre, abra um terminal e rode: sudo koema-hw instalar"
+msgstr "Safe video: after an update the video card's driver for the new kernel was missing. To fix it, log in, open a terminal and run: sudo koema-hw instalar"
+
+msgid "Vídeo seguro: o driver da placa de vídeo não foi carregado. Para voltar ao normal, reinicie e escolha KoemaOS no menu."
+msgstr "Safe video: the video card's driver was not loaded. To go back to normal, restart and choose KoemaOS in the menu."
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Reiniciar"
+msgstr "Restart"
+
+msgid "Desligar"
+msgstr "Shut down"
+
+#, rust-format
+msgid "Não foi possível falar com o greetd ({error})."
+msgstr "Could not talk to greetd ({error})."
+
+#, rust-format
+msgid "A conversa com o greetd falhou ({error})."
+msgstr "The conversation with greetd failed ({error})."
+
+msgid "Comum"
+msgstr "Standard"
+
+msgid "Administrador"
+msgstr "Administrator"
+
+msgid "O serviço de contas de usuários não está instalado ou não está rodando."
+msgstr "The user accounts service is not installed or not running."
+
+msgid "Não foi possível mudar a conta: o sistema não autorizou."
+msgstr "Could not change the account: the system did not authorize it."
+
+#, rust-format
+msgid "Não foi possível mudar a conta. {reason}"
+msgstr "Could not change the account. {reason}"
+
+msgid "Não foi possível usar essa imagem como foto."
+msgstr "Could not use this image as a photo."
+
+msgid "A sua própria conta não pode ser apagada."
+msgstr "Your own account can't be deleted."
+
+msgid "É a única conta de administrador: não pode ser apagada."
+msgstr "It is the only administrator account: it can't be deleted."
+
+msgid "É a única conta de administrador: precisa continuar sendo."
+msgstr "It is the only administrator account: it must remain one."
+
+msgid "A conta foi criada, mas a senha não pôde ser definida: ela será pedida no primeiro login."
+msgstr "The account was created, but the password could not be set: the user will be asked to set it at first sign-in."
+
+msgid "Koema Shell: contas:"
+msgstr "Koema Shell: accounts:"
+
+msgid "A senha foi trocada."
+msgstr "The password was changed."
+
+msgid "A senha atual não está certa."
+msgstr "The current password is not correct."
+
+msgid "A nova senha e a confirmação não são iguais."
+msgstr "The new password and the confirmation do not match."
+
+msgid "A nova senha precisa ser diferente da atual."
+msgstr "The new password must be different from the current one."
+
+msgid "O sistema demorou demais e a senha não foi trocada."
+msgstr "The system took too long and the password was not changed."
+
+msgid "Não foi possível trocar a senha: o programa do sistema não rodou."
+msgstr "Could not change the password: the system program did not run."
+
+msgid "Não foi possível trocar a senha."
+msgstr "Could not change the password."
+
+#, rust-format
+msgid "Não foi possível trocar a senha. {line}"
+msgstr "Could not change the password. {line}"
+
+msgid "A nova senha é igual à atual."
+msgstr "The new password is the same as the current one."
+
+msgid "A senha é igual lida de trás para frente."
+msgstr "The password is the same when read backward."
+
+msgid "A senha só muda de maiúsculas para minúsculas em relação à atual."
+msgstr "The password only differs from the current one in uppercase and lowercase."
+
+msgid "A senha é parecida demais com a atual."
+msgstr "The password is too similar to the current one."
+
+msgid "A senha tem o nome do usuário."
+msgstr "The password contains the user name."
+
+msgid "A senha tem partes do nome da pessoa."
+msgstr "The password contains parts of the person's name."
+
+msgid "A senha tem palavras proibidas."
+msgstr "The password contains forbidden words."
+
+msgid "A senha tem poucos números."
+msgstr "The password has too few digits."
+
+msgid "A senha tem poucas letras maiúsculas."
+msgstr "The password has too few uppercase letters."
+
+msgid "A senha tem poucas letras minúsculas."
+msgstr "The password has too few lowercase letters."
+
+msgid "A senha tem poucos símbolos (como ! ou #)."
+msgstr "The password has too few symbols (like ! or #)."
+
+msgid "A senha é curta demais."
+msgstr "The password is too short."
+
+msgid "A senha precisa misturar mais tipos de caractere (letras, números e símbolos)."
+msgstr "The password needs to mix more types of characters (letters, numbers and symbols)."
+
+msgid "A senha tem uma sequência longa demais (como abcd ou 1234)."
+msgstr "The password has a sequence that is too long (like abcd or 1234)."
+
+msgid "A senha tem tipos de caractere iguais demais em seguida."
+msgstr "The password has too many characters of the same type in a row."
+
+msgid "A senha tem o mesmo caractere repetido demais em seguida."
+msgstr "The password repeats the same character too many times in a row."
+
+msgid "A senha foi recusada pelo dicionário de senhas fracas."
+msgstr "The password was rejected by the weak password dictionary."
+
+msgid "Nenhuma senha foi informada."
+msgstr "No password was entered."
+
+msgid "A senha é parecida demais com uma palavra do dicionário."
+msgstr "The password is too similar to a dictionary word."
+
+msgid "A senha é uma palavra do dicionário escrita de trás para frente."
+msgstr "The password is a dictionary word written backwards."
+
+msgid "A senha é parecida demais com o nome do usuário."
+msgstr "The password is too similar to the user name."
+
+msgid "A senha é simples demais ou segue um padrão."
+msgstr "The password is too simple or follows a pattern."
+
+msgid "A senha só tem espaços."
+msgstr "The password is only spaces."
+
+msgid "A senha tem poucos caracteres diferentes."
+msgstr "The password has too few different characters."
+
+msgid "A senha é parecida demais com os dados do usuário."
+msgstr "The password is too similar to the user's details."
+
+#, rust-format
+msgid "A senha tem menos de {n} caracteres."
+msgstr "The password has fewer than {n} characters."
+
+#, rust-format
+msgid "A senha tem menos de {n} números."
+msgstr "The password has fewer than {n} digits."
+
+#, rust-format
+msgid "A senha tem menos de {n} letras maiúsculas."
+msgstr "The password has fewer than {n} uppercase letters."
+
+#, rust-format
+msgid "A senha tem menos de {n} letras minúsculas."
+msgstr "The password has fewer than {n} lowercase letters."
+
+#, rust-format
+msgid "A senha tem menos de {n} símbolos (como ! ou #)."
+msgstr "The password has fewer than {n} symbols (like ! or #)."
+
+#, rust-format
+msgid "A senha mistura menos de {n} tipos de caractere (letras, números, símbolos)."
+msgstr "The password mixes fewer than {n} types of characters (letters, numbers, symbols)."
+
+#, rust-format
+msgid "A senha tem uma sequência de mais de {n} caracteres (como abcd ou 1234)."
+msgstr "The password has a sequence of more than {n} characters (like abcd or 1234)."
+
+#, rust-format
+msgid "A senha tem mais de {n} caracteres do mesmo tipo em seguida."
+msgstr "The password has more than {n} characters of the same type in a row."
+
+#, rust-format
+msgid "A senha tem o mesmo caractere mais de {n} vezes em seguida."
+msgstr "The password has the same character more than {n} times in a row."
+
+#, rust-format
+msgid "A senha foi recusada por ser fraca. ({why})"
+msgstr "The password was rejected because it is weak. ({why})"
+
+msgid "Notificação"
+msgstr "Notification"
+
+msgid "Urgente"
+msgstr "Urgent"
+
+msgid "Dispensar"
+msgstr "Dismiss"
+
+msgid "Abrir"
+msgstr "Open"
+
+msgid "Koema Shell: atualizações:"
+msgstr "Koema Shell: updates:"
+
+msgid "Ajustes rápidos"
+msgstr "Quick Settings"
+
+msgid "Calendário"
+msgstr "Calendar"
+
+msgid "Koema Shell: erro no arquivo dos fixados, a barra começa sem fixados:"
+msgstr "Koema Shell: error in the pinned apps file, the taskbar starts with no pinned apps:"
+
+msgid "Koema Shell: erro no arquivo dos fixados, os fixados continuam:"
+msgstr "Koema Shell: error in the pinned apps file, the pinned apps stay as they are:"
+
+msgid "Koema Shell: os fixados não foram gravados:"
+msgstr "Koema Shell: the pinned apps were not saved:"
+
+msgid "Nova janela"
+msgstr "New window"
+
+msgid "Fixar na Barra de Tarefas"
+msgstr "Pin to taskbar"
+
+msgid "Desafixar da Barra de Tarefas"
+msgstr "Unpin from taskbar"
+
+msgid "Fechar todas as janelas"
+msgstr "Close all windows"
+
+msgid "Koema Shell: não foi possível abrir"
+msgstr "Koema Shell: could not open"
+
+msgid "Brilho"
+msgstr "Brightness"
+
+#. TRANSLATORS: the brightness slider of one monitor among several, {monitor} its name
+#, rust-format
+msgid "Brilho de {monitor}"
+msgstr "Brightness of {monitor}"
+
+#, rust-format
+msgid "As notificações são mostradas por outro programa ({name}), não pelo Koema Shell."
+msgstr "Notifications are shown by another program ({name}), not by Koema Shell."
+
+msgid "As notificações são mostradas por outro programa, não pelo Koema Shell."
+msgstr "Notifications are shown by another program, not by Koema Shell."
+
+msgid "Hoje"
+msgstr "Today"
+
+msgid "Não perturbe"
+msgstr "Do Not Disturb"
+
+msgid "Notificações"
+msgstr "Notifications"
+
+msgid "Limpar"
+msgstr "Clear"
+
+msgid "Dispensar todas as notificações"
+msgstr "Dismiss all notifications"
+
+msgid "Nenhuma notificação"
+msgstr "No notifications"
+
+msgid "Indicador de teclas"
+msgstr "Key indicator"
+
+msgid "Mostrar a senha"
+msgstr "Show password"
+
+msgid "Conectar"
+msgstr "Connect"
+
+msgid "Digite a senha da rede"
+msgstr "Enter the network password"
+
+msgid "A senha tem de 8 a 63 caracteres"
+msgstr "The password must be 8 to 63 characters"
+
+#. TRANSLATORS: above the field that asks a Wi-Fi network's password, {network} its name
+#, rust-format
+msgid "Senha de {network}"
+msgstr "Password for {network}"
+
+#. TRANSLATORS: what a Wi-Fi password must be, shown in the empty field
+msgid "De 8 a 63 caracteres"
+msgstr "8 to 63 characters"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "Confirmar"
+msgstr "Confirm"
+
+#. TRANSLATORS: the X of a window in the prévia de janela; {title} is the window's
+#, rust-format
+msgid "Fechar {title}"
+msgstr "Close {title}"
+
+msgid "com senha"
+msgstr "password protected"
+
+msgid "Koema Shell: captura de tela:"
+msgstr "Koema Shell: screenshot:"
+
+msgid "Captura copiada"
+msgstr "Screenshot copied"
+
+msgid "Não foi possível salvar o arquivo; a imagem está na área de transferência."
+msgstr "Could not save the file; the image is on the clipboard."
+
+msgid "Captura salva"
+msgstr "Screenshot saved"
+
+msgid "Abrir a captura"
+msgstr "Open the screenshot"
+
+msgid "Koema Shell: o símbolo do botão Iniciar não carregou:"
+msgstr "Koema Shell: the Start button symbol did not load:"
+
+msgid "Menu Iniciar"
+msgstr "Start Menu"
+
+msgid "Buscar aplicativos"
+msgstr "Search apps"
+
+msgid "Nenhum aplicativo encontrado"
+msgstr "No apps found"
+
+msgid "Alternador de janelas"
+msgstr "Window switcher"
+
+msgid "Volume"
+msgstr "Volume"
+
+#. TRANSLATORS: a device's battery, {percent} the number
+#, rust-format
+msgid "Bateria {percent}%"
+msgstr "Battery {percent}%"
+
+msgid "Fone com microfone"
+msgstr "Headset"
+
+msgid "Fones de ouvido"
+msgstr "Headphones"
+
+msgid "Áudio"
+msgstr "Audio"
+
+msgid "Teclado"
+msgstr "Keyboard"
+
+msgid "Mouse"
+msgstr "Mouse"
+
+msgid "Controle de jogo"
+msgstr "Game controller"
+
+msgid "Mesa digitalizadora"
+msgstr "Drawing tablet"
+
+msgid "Celular"
+msgstr "Phone"
+
+msgid "Computador"
+msgstr "Computer"
+
+msgid "Câmera de vídeo"
+msgstr "Video camera"
+
+msgid "Impressora"
+msgstr "Printer"
+
+msgid "Scanner"
+msgstr "Scanner"
+
+msgid "Tela"
+msgstr "Display"
+
+msgid "Tocador de mídia"
+msgstr "Media player"
+
+msgid "Modem"
+msgstr "Modem"
+
+msgid "Áudio e vídeo"
+msgstr "Audio and video"
+
+msgid "Periférico"
+msgstr "Peripheral"
+
+msgid "Imagem"
+msgstr "Imaging"
+
+msgid "Vestível"
+msgstr "Wearable"
+
+msgid "Brinquedo"
+msgstr "Toy"
+
+msgid "Saúde"
+msgstr "Health"
+
+msgid "Aparelho Bluetooth"
+msgstr "Bluetooth device"
+
+#. TRANSLATORS: the Ilha's Bluetooth Widget, {state} as "Desligado"
+#, rust-format
+msgid "Bluetooth: {state}"
+msgstr "Bluetooth: {state}"
+
+msgid "O serviço de Bluetooth não está rodando"
+msgstr "The Bluetooth service is not running"
+
+msgid "Nenhum adaptador Bluetooth"
+msgstr "No Bluetooth adapter"
+
+msgid "Desligado"
+msgstr "Off"
+
+msgid "Bloqueado pelo sistema"
+msgstr "Blocked by the system"
+
+msgid "Aguarde…"
+msgstr "Please wait…"
+
+msgid "Conectando…"
+msgstr "Connecting…"
+
+msgid "Desconectando…"
+msgstr "Disconnecting…"
+
+msgid "Conectado"
+msgstr "Connected"
+
+msgid "Ligado"
+msgstr "On"
+
+#. TRANSLATORS: the Bluetooth with one device connected, {device} its name
+#, rust-format
+msgid "Conectado a {device}"
+msgstr "Connected to {device}"
+
+#. TRANSLATORS: the Bluetooth with {count} devices connected, two or more
+#, rust-format
+msgid "{count} aparelhos conectados"
+msgstr "{count} devices connected"
+
+msgid "Pareando…"
+msgstr "Pairing…"
+
+#, rust-format
+msgid "Confirme que o código {code} aparece em {device}"
+msgstr "Confirm that the code {code} appears on {device}"
+
+#. TRANSLATORS: pairing, {device} asks to pair with this computer
+#, rust-format
+msgid "{device} quer parear com este computador"
+msgstr "{device} wants to pair with this computer"
+
+#. TRANSLATORS: pairing, {device} wants a PIN typed here
+#, rust-format
+msgid "Digite o PIN de {device}"
+msgstr "Enter the PIN for {device}"
+
+#. TRANSLATORS: pairing, {device} wants a number typed here
+#, rust-format
+msgid "Digite o código de {device}"
+msgstr "Enter the code for {device}"
+
+#, rust-format
+msgid "Digite {code} em {device} e aperte Enter"
+msgstr "Enter {code} on {device} and press Enter"
+
+#, rust-format
+msgid "Não foi possível conectar a {device}: ele não oferece nada que este computador saiba usar."
+msgstr "Could not connect to {device}: it offers nothing this computer can use."
+
+#. TRANSLATORS: a paired Bluetooth device refused to connect, {device} its name
+#, rust-format
+msgid "{device} recusou a conexão. Se continuar, esqueça o aparelho e pareie de novo."
+msgstr "{device} refused the connection. If it keeps happening, forget the device and pair it again."
+
+msgid "O Bluetooth está ocupado. Tente de novo em instantes."
+msgstr "Bluetooth is busy. Try again in a moment."
+
+#. TRANSLATORS: a Bluetooth device did not connect, {device} its name
+#, rust-format
+msgid "Não foi possível conectar a {device}. Deixe-o ligado e perto, e tente de novo."
+msgstr "Could not connect to {device}. Keep it turned on and nearby, and try again."
+
+#. TRANSLATORS: a Bluetooth device did not disconnect, {device} its name
+#, rust-format
+msgid "Não foi possível desconectar {device}."
+msgstr "Could not disconnect {device}."
+
+#. TRANSLATORS: a paired Bluetooth device could not be forgotten, {device} its name
+#, rust-format
+msgid "Não foi possível esquecer {device}."
+msgstr "Could not forget {device}."
+
+msgid "Não foi possível ligar o Bluetooth."
+msgstr "Could not turn on Bluetooth."
+
+msgid "Não foi possível desligar o Bluetooth."
+msgstr "Could not turn off Bluetooth."
+
+msgid "Não foi possível parear: o código não confere ou o aparelho recusou."
+msgstr "Could not pair: the code does not match or the device refused."
+
+msgid "O pareamento foi cancelado."
+msgstr "Pairing was canceled."
+
+msgid "O aparelho não respondeu a tempo. Tente de novo."
+msgstr "The device did not respond in time. Try again."
+
+msgid "Não foi possível falar com o aparelho. Deixe-o ligado e perto, e tente de novo."
+msgstr "Could not talk to the device. Keep it turned on and nearby, and try again."
+
+msgid "Este aparelho já está pareado."
+msgstr "This device is already paired."
+
+msgid "Já há um pareamento em andamento."
+msgstr "A pairing is already in progress."
+
+msgid "Não foi possível parear."
+msgstr "Could not pair."
+
+#. TRANSLATORS: the Bluetooth's block could not be lifted; {error} is the system's reason
+#, rust-format
+msgid "Não foi possível desbloquear o Bluetooth: {error}"
+msgstr "Could not unblock Bluetooth: {error}"
+
+msgid "Koema Shell: Bluetooth:"
+msgstr "Koema Shell: Bluetooth:"
+
+msgid "Pareado, mas não foi possível conectar agora. Tente Conectar na lista."
+msgstr "Paired, but could not connect right now. Try Connect in the list."
+
+msgid "Koema Shell: o koemaWM não ofereceu o Desfoque"
+msgstr "Koema Shell: koemaWM did not offer blur"
+
+msgid "O serviço de sessão (logind) não está rodando"
+msgstr "The session service (logind) is not running"
+
+msgid "O sistema não deixou mudar o brilho desta tela"
+msgstr "The system did not allow changing the brightness of this display"
+
+#. TRANSLATORS: a monitor of which nothing is known but its number
+#, rust-format
+msgid "Monitor {n}"
+msgstr "Monitor {n}"
+
+msgid "Koema Shell: brilho: o monitor não respondeu pelo cabo, no barramento"
+msgstr "Koema Shell: brightness: the monitor did not respond over the cable, on the bus"
+
+msgid "Koema Shell: brilho: falhou:"
+msgstr "Koema Shell: brightness: failed:"
+
+msgid "Koema Shell: brilho:"
+msgstr "Koema Shell: brightness:"
+
+msgid "AM"
+msgstr "AM"
+
+msgid "PM"
+msgstr "PM"
+
+#. TRANSLATORS: the date under the time on the clock of the Barra de Tarefas, a strftime
+#. format as GLib's g_date_time_format takes it. Keep it numeric where the language allows.
+msgid "%d/%m/%Y"
+msgstr "%m/%d/%Y"
+
+msgid "Papel de parede"
+msgstr "Wallpaper"
+
+msgid "Protegido por senha: o gerenciador de arquivos a pede ao abrir."
+msgstr "Password protected: the file manager asks for it when opening."
+
+msgid "Disco conectado"
+msgstr "Disk connected"
+
+msgid "Há arquivos em uso no disco. Feche os programas que os usam e tente de novo."
+msgstr "There are files in use on the disk. Close the programs using them and try again."
+
+msgid "O sistema não permitiu a operação para esta sessão."
+msgstr "The system did not allow the operation for this session."
+
+msgid "O sistema de arquivos deste disco não é reconhecido."
+msgstr "The file system of this disk is not recognized."
+
+msgid "O sistema não conseguiu terminar a operação."
+msgstr "The system could not finish the operation."
+
+msgid "Disco de "
+msgstr "Disk "
+
+msgid "Koema Shell: discos:"
+msgstr "Koema Shell: disks:"
+
+#, rust-format
+msgid "Não foi possível abrir {name}"
+msgstr "Could not open {name}"
+
+#, rust-format
+msgid "Não foi possível ejetar {name}"
+msgstr "Could not eject {name}"
+
+#, rust-format
+msgid "Pode remover {name} com segurança"
+msgstr "It is safe to remove {name}"
+
+msgid "O disco já pode ser tirado do computador."
+msgstr "The disk can now be removed from the computer."
+
+msgid "Ejetar"
+msgstr "Eject"
+
+#, rust-format
+msgid "{file}, linha {line}: {reason}"
+msgstr "{file}, line {line}: {reason}"
+
+#, rust-format
+msgid "{file}: {reason}"
+msgstr "{file}: {reason}"
+
+#, rust-format
+msgid "e mais {n} erro"
+msgid_plural "e mais {n} erros"
+msgstr[0] "and {n} more error"
+msgstr[1] "and {n} more errors"
+
+msgid "Faixa de erros"
+msgstr "Error strip"
+
+msgid "Koema Shell: não há editor de texto padrão"
+msgstr "Koema Shell: there is no default text editor"
+
+msgid "Koema Shell: o editor de texto não abriu:"
+msgstr "Koema Shell: the text editor did not open:"
+
+msgid "Koema Shell: aviso de configuração:"
+msgstr "Koema Shell: configuration warning:"
+
+msgid "Koema Shell: erro no arquivo da Ilha, a Ilha em vigor continua:"
+msgstr "Koema Shell: error in the Island file, the current Island stays in effect:"
+
+#. TRANSLATORS: a bar of the Ilha by the name island.toml gives it, as "Barra “main” da Ilha"
+#, rust-format
+msgid "Barra “{bar}” da Ilha"
+msgstr "Island bar “{bar}”"
+
+msgid "Koema Shell: pedido à lista de janelas falhou:"
+msgstr "Koema Shell: the request for the window list failed:"
+
+msgid "Koema Shell: sem barramento de sessão; confiro a cada 2 s se ele voltou."
+msgstr "Koema Shell: no session bus; I check every 2 s to see if it is back."
+
+msgid "Koema Shell: o barramento de sessão voltou; saio para o koemaWM me reiniciar."
+msgstr "Koema Shell: the session bus is back; exiting so koemaWM restarts me."
+
+#. TRANSLATORS: a surface of the Koema Shell and its monitor, as "Barra de Tarefas do monitor DP-1"
+#, rust-format
+msgid "{what} do monitor {monitor}"
+msgstr "{what} on monitor {monitor}"
+
+msgid "Barra de Tarefas"
+msgstr "Taskbar"
+
+msgid "Koema Shell: claro ou escuro não foi anunciado aos aplicativos:"
+msgstr "Koema Shell: light or dark was not announced to apps:"
+
+msgid "Koema Shell: acessibilidade não foi anunciada aos aplicativos:"
+msgstr "Koema Shell: accessibility was not announced to apps:"
+
+msgid "Koema Shell: erro de Tema, o anterior continua:"
+msgstr "Koema Shell: theme error, the previous one stays:"
+
+msgid "Koema Shell: Tema aplicado"
+msgstr "Koema Shell: theme applied"
+
+msgid "Koema Shell: mídia:"
+msgstr "Koema Shell: media:"
+
+msgid "O serviço de rede não está rodando"
+msgstr "The network service is not running"
+
+#, rust-format
+msgid "Rede: {state}"
+msgstr "Network: {state}"
+
+msgid "Rede cabeada"
+msgstr "Wired network"
+
+msgid "Rede conectada"
+msgstr "Network connected"
+
+msgid "Esta ação pede a senha de administrador"
+msgstr "This action asks for the administrator password"
+
+msgid "Aguardando o serviço de rede"
+msgstr "Waiting for the network service"
+
+msgid "Rede cabeada em uso. Nenhum aparelho de Wi-Fi"
+msgstr "Wired network in use. No Wi-Fi device"
+
+msgid "Nenhum aparelho de Wi-Fi"
+msgstr "No Wi-Fi device"
+
+msgid "Sem rede"
+msgstr "No network"
+
+msgid "Bloqueado por uma chave do aparelho"
+msgstr "Blocked by a switch on the device"
+
+msgid "Desligado. Rede cabeada em uso"
+msgstr "Off. Wired network in use"
+
+msgid "Wi-Fi desligado"
+msgstr "Wi-Fi off"
+
+msgid "Este tipo de rede fica para a página Rede"
+msgstr "This type of network is handled on the Network page"
+
+msgid "Conectada"
+msgstr "Connected"
+
+#. TRANSLATORS: the Wi-Fi connected, {network} the network's name
+#, rust-format
+msgid "Conectado a {network}"
+msgstr "Connected to {network}"
+
+#, rust-format
+msgid "Wi-Fi: {network}"
+msgstr "Wi-Fi: {network}"
+
+#. TRANSLATORS: the Wi-Fi connecting, {network} the network's name
+#, rust-format
+msgid "Conectando a {network}…"
+msgstr "Connecting to {network}…"
+
+msgid "Rede cabeada em uso"
+msgstr "Wired network in use"
+
+msgid "Sem conexão"
+msgstr "Not connected"
+
+msgid "Wi-Fi: sem conexão"
+msgstr "Wi-Fi: not connected"
+
+msgid "Desconectado"
+msgstr "Disconnected"
+
+msgid "Cabo ligado, sem conexão"
+msgstr "Cable plugged in, not connected"
+
+#. TRANSLATORS: NetworkManager refused to join a network with the password typed, {network} its name
+#, rust-format
+msgid "O serviço de rede recusou a conexão a {network}"
+msgstr "The network service refused the connection to {network}"
+
+msgid "Koema Shell: rede:"
+msgstr "Koema Shell: network:"
+
+#, rust-format
+msgid "Conectou a {network}, mas a rede não deu um endereço"
+msgstr "Connected to {network}, but the network did not provide an address"
+
+#, rust-format
+msgid "Não foi possível entrar em {network}: confira o usuário, a senha e o certificado"
+msgstr "Could not join {network}: check the user name, password and certificate"
+
+#. TRANSLATORS: the Wi-Fi's password was not the right one, {network} the network's name
+#, rust-format
+msgid "A senha de {network} não serviu"
+msgstr "The password for {network} was not accepted"
+
+#, rust-format
+msgid "Não foi possível conectar a {network}. A senha pode estar errada"
+msgstr "Could not connect to {network}. The password may be wrong"
+
+#. TRANSLATORS: the Wi-Fi could not connect, {network} the network's name
+#, rust-format
+msgid "Não foi possível conectar a {network}"
+msgstr "Could not connect to {network}"
+
+msgid "Identidade anônima"
+msgstr "Anonymous identity"
+
+msgid "Certificado da rede"
+msgstr "Network certificate"
+
+msgid "Certificado do usuário"
+msgstr "User certificate"
+
+msgid "Chave do usuário"
+msgstr "User key"
+
+msgid "Senha da chave"
+msgstr "Key password"
+
+msgid "Arquivo PAC"
+msgstr "PAC file"
+
+msgid "Anônimo"
+msgstr "Anonymous"
+
+msgid "Autenticado"
+msgstr "Authenticated"
+
+msgid "Os dois"
+msgstr "Both"
+
+msgid "Digite o usuário"
+msgstr "Enter the user name"
+
+msgid "Digite a senha"
+msgstr "Enter the password"
+
+msgid "Escolha o certificado do usuário"
+msgstr "Choose the user certificate"
+
+msgid "Escolha a chave do usuário"
+msgstr "Choose the user key"
+
+msgid "Um arquivo é dado pelo caminho completo, de /"
+msgstr "A file is given by its full path, starting from /"
+
+msgid "O texto é longo demais"
+msgstr "The text is too long"
+
+msgid "Escolha o arquivo PAC ou deixe o provisionamento ligado"
+msgstr "Choose the PAC file or leave provisioning on"
+
+msgid "1 notificação"
+msgstr "1 notification"
+
+#. TRANSLATORS: how many notifications the history holds, two or more
+#, rust-format
+msgid "{n} notificações"
+msgstr "{n} notifications"
+
+msgid "Não perturbe: ligado"
+msgstr "Do Not Disturb: on"
+
+msgid "Não perturbe: desligado"
+msgstr "Do Not Disturb: off"
+
+msgid "Koema Shell: notificações:"
+msgstr "Koema Shell: notifications:"
+
+msgid "Volume: mudo"
+msgstr "Volume: muted"
+
+#. TRANSLATORS: the indicator of the volume keys, {volume} as "40%"
+#. TRANSLATORS: the Ilha's volume, {volume} as "40%"
+#, rust-format
+msgid "Volume: {volume}"
+msgstr "Volume: {volume}"
+
+msgid "Microfone mudo"
+msgstr "Microphone muted"
+
+msgid "Microfone ligado"
+msgstr "Microphone on"
+
+msgid "Nenhum microfone"
+msgstr "No microphone"
+
+#. TRANSLATORS: the indicator of the brightness keys, {brightness} as "40%"
+#, rust-format
+msgid "Brilho: {brightness}"
+msgstr "Brightness: {brightness}"
+
+msgid "Autenticação necessária"
+msgstr "Authentication required"
+
+#. TRANSLATORS: names the list of administrators of whom polkit asks the password
+msgid "Quem digita a senha"
+msgstr "Who enters the password"
+
+msgid "Autenticar"
+msgstr "Authenticate"
+
+#. TRANSLATORS: PAM's "The account is locked due to {n} failed logins."; {n} is a number
+#, rust-format
+msgid "A conta foi travada depois de {n} tentativas de entrada erradas."
+msgstr "The account was locked after {n} failed login attempts."
+
+#, rust-format
+msgid "({n} minuto para destravar)"
+msgid_plural "({n} minutos para destravar)"
+msgstr[0] "({n} minute until unlock)"
+msgstr[1] "({n} minutes until unlock)"
+
+msgid "A senha não está certa. Tente de novo."
+msgstr "The password is incorrect. Try again."
+
+msgid "Koema Shell: o agente do polkit não foi oferecido:"
+msgstr "Koema Shell: the polkit agent was not offered:"
+
+msgid "Koema Shell: a sessão de login não foi achada para o agente do polkit"
+msgstr "Koema Shell: the login session was not found for the polkit agent"
+
+msgid "Outro programa já pede as senhas de administrador desta sessão, não o Koema Shell."
+msgstr "Another program already asks for the administrator passwords of this session, not Koema Shell."
+
+msgid "Koema Shell: o agente do polkit não foi registrado:"
+msgstr "Koema Shell: the polkit agent was not registered:"
+
+msgid "Bateria cheia"
+msgstr "Battery full"
+
+msgid "carregando"
+msgstr "charging"
+
+#, rust-format
+msgid "{time} para encher"
+msgstr "{time} until full"
+
+msgid "descarregando"
+msgstr "discharging"
+
+#, rust-format
+msgid "{time} restantes"
+msgstr "{time} remaining"
+
+msgid "vazia"
+msgstr "empty"
+
+msgid "na tomada, sem carregar"
+msgstr "plugged in, not charging"
+
+msgid "na bateria"
+msgstr "on battery"
+
+msgid "Economia"
+msgstr "Power saver"
+
+msgid "Equilibrado"
+msgstr "Balanced"
+
+msgid "Desempenho"
+msgstr "Performance"
+
+msgid "o computador está no colo"
+msgstr "the computer is on a lap"
+
+msgid "a temperatura está alta"
+msgstr "the temperature is high"
+
+#, rust-format
+msgid "Desempenho reduzido: {reason}."
+msgstr "Reduced performance: {reason}."
+
+msgid "Não foi possível mudar o plano de energia: o sistema não autorizou."
+msgstr "Could not change the power plan: the system did not authorize it."
+
+#, rust-format
+msgid "Não foi possível mudar o plano de energia. {reason}"
+msgstr "Could not change the power plan. {reason}"
+
+msgid "O serviço de planos de energia não está instalado ou não está rodando."
+msgstr "The power plan service is not installed or not running."
+
+msgid "Koema Shell: energia:"
+msgstr "Koema Shell: power:"
+
+msgid "Bloquear"
+msgstr "Lock"
+
+msgid "Suspender"
+msgstr "Suspend"
+
+msgid "Sair"
+msgstr "Log out"
+
+msgid "O sistema não permite esta ação agora"
+msgstr "The system does not allow this action right now"
+
+msgid "O bloqueio de tela não está disponível nesta sessão"
+msgstr "The lock screen is not available in this session"
+
+msgid "Reiniciar agora?"
+msgstr "Restart now?"
+
+msgid "Desligar agora?"
+msgstr "Shut down now?"
+
+msgid "Sair agora?"
+msgstr "Log out now?"
+
+msgid "O serviço de impressão (CUPS) não está rodando."
+msgstr "The printing service (CUPS) is not running."
+
+msgid "O CUPS pede permissão de administrador para isto."
+msgstr "CUPS asks for administrator permission for this."
+
+msgid "O CUPS recusou:"
+msgstr "CUPS refused:"
+
+msgid "Falha ao falar com o CUPS:"
+msgstr "Failed to talk to CUPS:"
+
+msgid "Falha ao falar com o auxiliar de impressão:"
+msgstr "Failed to talk to the printing helper:"
+
+msgid "Sem papel"
+msgstr "Out of paper"
+
+msgid "Sem tinta ou toner"
+msgstr "Out of ink or toner"
+
+msgid "Pouca tinta ou toner"
+msgstr "Low ink or toner"
+
+msgid "Papel preso"
+msgstr "Paper jam"
+
+msgid "Desligada ou fora de alcance"
+msgstr "Off or out of range"
+
+msgid "Parada"
+msgstr "Stopped"
+
+msgid "Imprimindo"
+msgstr "Printing"
+
+msgid "Não aceita trabalhos"
+msgstr "Not accepting jobs"
+
+msgid "Pronta"
+msgstr "Ready"
+
+msgid "Na fila"
+msgstr "Queued"
+
+msgid "Retido"
+msgstr "Held"
+
+msgid "Parado"
+msgstr "Stopped"
+
+msgid "Cancelado"
+msgstr "Canceled"
+
+msgid "Falhou"
+msgstr "Failed"
+
+msgid "Concluído"
+msgstr "Completed"
+
+msgid "Use um endereço ipp://… ou o nome ou IP da impressora."
+msgstr "Use an ipp://… address or the name or IP of the printer."
+
+msgid "Endereço inválido."
+msgstr "Invalid address."
+
+msgid "Esta impressora já existe:"
+msgstr "This printer already exists:"
+
+msgid "Página de teste do Koema\n"
+msgstr "Koema test page\n"
+
+msgid "Página de teste"
+msgstr "Test page"
+
+msgid "resposta inesperada do auxiliar de impressão"
+msgstr "unexpected response from the printing helper"
+
+msgid "O auxiliar de impressão (cups-pk-helper) não está instalado."
+msgstr "The printing helper (cups-pk-helper) is not installed."
+
+msgid "Impressão concluída"
+msgstr "Printing finished"
+
+msgid "A impressão falhou"
+msgstr "Printing failed"
+
+msgid "Impressão cancelada na impressora"
+msgstr "Printing canceled at the printer"
+
+msgid "A impressão parou"
+msgstr "Printing stopped"
+
+#, rust-format
+msgid "Trabalho {id}"
+msgstr "Job {id}"
+
+msgid "Koema Shell: impressoras:"
+msgstr "Koema Shell: printers:"
+
+msgid "o arquivo não existe"
+msgstr "the file does not exist"
+
+msgid "o símbolo do botão Iniciar é um url(\"arquivo\"):"
+msgstr "the Start button symbol is a url(\"file\"):"
+
+msgid "-koema-start-symbol só vale no seletor .taskbar-start-button:"
+msgstr "-koema-start-symbol only works in the .taskbar-start-button selector:"
+
+msgid "propriedade -koema- num seletor que não é um elemento do Koema Shell:"
+msgstr "-koema- property in a selector that is not a Koema Shell element:"
+
+msgid "propriedade -koema- dentro de um bloco aninhado:"
+msgstr "-koema- property inside a nested block:"
+
+msgid "a intensidade do Vidro Líquido é um número de 0 a 1:"
+msgstr "the Liquid Glass intensity is a number from 0 to 1:"
+
+msgid "a medida do Vidro Líquido é um número inteiro de px, como 12px:"
+msgstr "the Liquid Glass size is a whole number of px, like 12px:"
+
+msgid "a cor do Vidro Líquido é uma cor do CSS, como rgba(255, 255, 255, 0.6), sem @define-color:"
+msgstr "the Liquid Glass color is a CSS color, like rgba(255, 255, 255, 0.6), without @define-color:"
+
+msgid "a força do Desfoque é um número de 0 a 1:"
+msgstr "the blur strength is a number from 0 to 1:"
+
+msgid "o raio dos cantos é um número inteiro de px, como 12px:"
+msgstr "the corner radius is a whole number of px, like 12px:"
+
+msgid "-koema-glass é on ou off:"
+msgstr "-koema-glass is on or off:"
+
+msgid "propriedade -koema- desconhecida:"
+msgstr "unknown -koema- property:"
+
+#. TRANSLATORS: the date and time now on the Data e hora page, a strftime format
+msgid "%d/%m/%Y %H:%M:%S"
+msgstr "%m/%d/%Y %H:%M:%S"
+
+msgid "O serviço de data e hora não está instalado ou não está rodando."
+msgstr "The date and time service is not installed or not running."
+
+msgid "Este sistema não tem um serviço de hora automática (como o systemd-timesyncd)."
+msgstr "This system has no automatic time service (such as systemd-timesyncd)."
+
+msgid "Data ou hora que não dá para usar. Escreva a data como 2026-12-31 e a hora como 14:30."
+msgstr "The date or time cannot be used. Write the date as 2026-12-31 and the time as 14:30."
+
+msgid "Não foi possível mudar a data e a hora: o sistema não autorizou."
+msgstr "Could not change the date and time: the system did not authorize it."
+
+#, rust-format
+msgid "Não foi possível mudar a data e a hora. {reason}"
+msgstr "Could not change the date and time. {reason}"
+
+msgid "Koema Shell: data e hora:"
+msgstr "Koema Shell: date and time:"
+
+msgid "Koema Shell: bandeja:"
+msgstr "Koema Shell: tray:"
+
+msgid "Baixando"
+msgstr "Downloading"
+
+msgid "Instalando"
+msgstr "Installing"
+
+msgid "Preparando"
+msgstr "Preparing"
+
+msgid "O sistema foi atualizado."
+msgstr "The system was updated."
+
+msgid "O sistema foi atualizado. Reinicie o computador para terminar."
+msgstr "The system was updated. Restart the computer to finish."
+
+msgid "Sem conexão com a internet. Confira a rede e tente de novo."
+msgstr "No internet connection. Check the network and try again."
+
+msgid "Não foi possível baixar os pacotes. Confira a rede e tente de novo."
+msgstr "Could not download the packages. Check the network and try again."
+
+msgid "Outro programa está mexendo nos pacotes (o pacman, por exemplo). Espere ele terminar e tente de novo."
+msgstr "Another program is working on the packages (pacman, for example). Wait for it to finish and try again."
+
+msgid "Um pacote não tem uma assinatura confiável, e por isso nada foi instalado."
+msgstr "A package does not have a trusted signature, so nothing was installed."
+
+msgid "Não há espaço livre no disco para atualizar."
+msgstr "There is not enough free disk space to update."
+
+msgid "Não foi possível terminar. Tente de novo."
+msgstr "Could not finish. Try again."
+
+msgid "O sistema não autorizou."
+msgstr "The system did not authorize it."
+
+msgid "Foi cancelado."
+msgstr "It was canceled."
+
+#, rust-format
+msgid "O pacman.conf bloqueia {} e o serviço de atualizações não respeita esse bloqueio. Atualize pelo terminal, com sudo pacman -Syu."
+msgstr "pacman.conf blocks {} and the update service does not honor that block. Update from the terminal with sudo pacman -Syu."
+
+msgid "Procurando atualizações"
+msgstr "Checking for updates"
+
+msgid "O serviço de atualizações não está instalado ou não está rodando."
+msgstr "The update service is not installed or not running."
+
+msgid "O sistema está atualizado"
+msgstr "The system is up to date"
+
+#, rust-format
+msgid "{count} atualização"
+msgid_plural "{count} atualizações"
+msgstr[0] "{count} update"
+msgstr[1] "{count} updates"
+
+msgid "Atualizações disponíveis"
+msgstr "Updates available"
+
+msgid "Ver atualizações"
+msgstr "View updates"
+
+#. TRANSLATORS: the name of a program that plays sound and gives none
+msgid "Aplicativo"
+msgstr "App"
+
+msgid "Nenhuma saída de som"
+msgstr "No sound output"
+
+#. TRANSLATORS: the Ilha's volume while muted, {volume} as "40%"
+#, rust-format
+msgid "Volume: {volume}, mudo"
+msgstr "Volume: {volume}, muted"
+
+msgid "Ativar o som"
+msgstr "Unmute"
+
+msgid "Silenciar"
+msgstr "Mute"
+
+#, rust-format
+msgid "papel de parede: a imagem {file} não abre: {error}"
+msgstr "wallpaper: the image {file} does not open: {error}"
+
+#, rust-format
+msgid "papel de parede: a Plumagem não abre: {error}"
+msgstr "wallpaper: the Plumage does not open: {error}"
+
+msgid "A tela está sendo compartilhada"
+msgstr "The screen is being shared"
+
+msgid "Devolver as janelas"
+msgstr "Restore the windows"
+
+msgid "Mostrar a área de trabalho"
+msgstr "Show desktop"
+
+msgid "Layout do Tiling: clique para o próximo, clique direito para o anterior; a roda do mouse percorre"
+msgstr "Tiling layout: click for the next, right-click for the previous; the mouse wheel cycles through them"
+
+msgid "Tiling"
+msgstr "Tiling"
+
+msgid "Monóculo"
+msgstr "Monocle"
+
+msgid "Flutuante"
+msgstr "Floating"
+
+#. TRANSLATORS: an Área de Trabalho in the Ilha or on the bar, by its number
+#, rust-format
+msgid "Área de Trabalho {n}"
+msgstr "Workspace {n}"
+
+msgid "Pausar"
+msgstr "Pause"
+
+msgid "Continuar"
+msgstr "Resume"
+
+msgid "Anterior"
+msgstr "Previous"
+
+msgid "Próxima"
+msgstr "Next"
+
+msgid "Aparência do compositor"
+msgstr "Compositor appearance"
+
+msgid "Acessibilidade"
+msgstr "Accessibility"
+
+msgid "Texto grande"
+msgstr "Large text"
+
+msgid "O tamanho do texto no Koema Shell, no Painel, no login, no bloqueio e nos aplicativos: 1 é o normal, 1,25 e 1,5 são maiores."
+msgstr "The text size in Koema Shell, Settings, the login screen, the lock screen, and apps: 1 is normal, 1.25 and 1.5 are larger."
+
+msgid "Alto contraste"
+msgstr "High contrast"
+
+msgid "Texto com contraste alto, bordas visíveis e janelas com a borda mais forte, sem vidro nem desfoque atrás do texto. Um Tema que é um arquivo seu fica como está."
+msgstr "Text with high contrast, visible borders, and windows with a stronger border, with no glass or blur behind the text. A theme that is your own file stays as it is."
+
+msgid "Menos movimento"
+msgstr "Reduce motion"
+
+msgid "Desliga as animações do koemaWM, do Koema Shell, do Painel e dos aplicativos. O que está na página Animações fica guardado como está."
+msgstr "Turns off animations in koemaWM, Koema Shell, Settings, and apps. What is on the Animations page is kept as it is."
+
+msgid "Leitor de tela"
+msgstr "Screen reader"
+
+msgid "Liga ou desliga o leitor de tela (Orca) agora, na sessão e na tela de login. Atalho: Super+Alt+S."
+msgstr "Turns the screen reader (Orca) on or off right now, in the session and on the login screen. Shortcut: Super+Alt+S."
+
+msgid "Animação de minimizar"
+msgstr "Minimize animation"
+
+msgid "Como a janela vai até o ícone dela na Barra de Tarefas ao minimizar, e volta dele. Gênio: a janela afunila até o ícone; no nível de qualidade baixo, ela encolhe."
+msgstr "How the window goes to its icon on the taskbar when minimized, and back from it. Genie: the window funnels into the icon; at the low quality level, it shrinks."
+
+msgid "Encolher"
+msgstr "Shrink"
+
+msgid "Gênio"
+msgstr "Genie"
+
+msgid "Agora o nível de qualidade é o baixo: o Gênio aparece como encolhimento."
+msgstr "The quality level is now low: Genie appears as shrinking."
+
+msgid "Animações ligadas"
+msgstr "Animations on"
+
+msgid "Abrir, fechar, minimizar, trocar de Área de Trabalho e mudar o layout do Tiling com movimento; desligadas, tudo aparece de uma vez, já no lugar."
+msgstr "Opening, closing, minimizing, switching workspaces, and changing the tiling layout with motion; when off, everything appears at once, already in place."
+
+msgid "Duração das animações"
+msgstr "Animation duration"
+
+msgid "Quantas vezes a duração normal, que é 1: em 0,5 as animações levam metade do tempo, em 2 o dobro, e em 0 não há animação."
+msgstr "How many times the normal duration, which is 1: at 0.5 animations take half the time, at 2 twice as long, and at 0 there is no animation."
+
+msgid "Desligadas por Acessibilidade (Menos movimento)."
+msgstr "Turned off by Accessibility (Reduce motion)."
+
+msgid "Vale só com as animações ligadas."
+msgstr "Applies only when animations are on."
+
+msgid "Animações"
+msgstr "Animations"
+
+msgid "Navegador"
+msgstr "Browser"
+
+msgid "E-mail"
+msgstr "Email"
+
+msgid "Arquivos"
+msgstr "Files"
+
+msgid "Texto"
+msgstr "Text"
+
+msgid "Imagens"
+msgstr "Images"
+
+msgid "Música"
+msgstr "Music"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "Terminal"
+msgstr "Terminal"
+
+msgid "Sistema"
+msgstr "System"
+
+msgid "Aplicativos padrão"
+msgstr "Default apps"
+
+msgid "Padrão: $TERMINAL, foot ou outro"
+msgstr "Default: $TERMINAL, foot, or another"
+
+msgid "Nenhum aplicativo instalado serve para isso"
+msgstr "No installed app can do this"
+
+msgid "Nenhum escolhido"
+msgstr "None chosen"
+
+msgid "O aplicativo escolhido, %s, não está mais instalado."
+msgstr "The chosen app, %s, is no longer installed."
+
+msgid "Como a imagem ocupa a tela"
+msgstr "How the image fills the screen"
+
+msgid "Preencher, ajustar ou centralizar a imagem em cada monitor."
+msgstr "Fill, fit, or center the image on each monitor."
+
+msgid "Preencher"
+msgstr "Fill"
+
+msgid "Ajustar"
+msgstr "Fit"
+
+msgid "Centralizar"
+msgstr "Center"
+
+msgid "Vale só com uma imagem."
+msgstr "Only applies with an image."
+
+msgid "Aparência"
+msgstr "Appearance"
+
+msgid "Claro ou escuro"
+msgstr "Light or dark"
+
+msgid "A Barra de Tarefas, os Painéis, a Moldura das janelas e o Painel de Configurações."
+msgstr "The taskbar, the panels, the window frame and Settings."
+
+msgid "Claro"
+msgstr "Light"
+
+msgid "Escuro"
+msgstr "Dark"
+
+msgid "Imagem do papel de parede"
+msgstr "Wallpaper image"
+
+msgid "O fundo da tela: a Plumagem do Koema, clara ou escura, uma imagem sua ou só a cor."
+msgstr "The screen background: the Koema Plumage, light or dark, an image of your own, or just the color."
+
+msgid "Cor do fundo"
+msgstr "Background color"
+
+msgid "O fundo sem imagem e em volta dela."
+msgstr "The background without an image and around it."
+
+msgid "Plumagem do Koema"
+msgstr "Koema Plumage"
+
+msgid "Só a cor"
+msgstr "Color only"
+
+msgid "Atualizações"
+msgstr "Updates"
+
+msgid "Procurar agora"
+msgstr "Check now"
+
+msgid "Atualizar tudo"
+msgstr "Update all"
+
+msgid "Atualizações do sistema"
+msgstr "System updates"
+
+msgid "Andamento"
+msgstr "Progress"
+
+msgid "Nenhum aparelho pareado"
+msgstr "No paired devices"
+
+msgid "Procurando aparelhos…"
+msgstr "Searching for devices…"
+
+msgid "Aparelhos por perto"
+msgstr "Nearby devices"
+
+msgid "Esquecer"
+msgstr "Forget"
+
+msgid "Parear"
+msgstr "Pair"
+
+#. TRANSLATORS: the button that pairs a Bluetooth device found nearby, {device} its name
+#, rust-format
+msgid "Parear {device}"
+msgstr "Pair {device}"
+
+msgid "Desconectar"
+msgstr "Disconnect"
+
+#. TRANSLATORS: the button that disconnects a Bluetooth device, {device} its name
+#, rust-format
+msgid "Desconectar {device}"
+msgstr "Disconnect {device}"
+
+#. TRANSLATORS: the button that connects a Bluetooth device, {device} its name
+#, rust-format
+msgid "Conectar {device}"
+msgstr "Connect {device}"
+
+#. TRANSLATORS: the button that forgets a paired Bluetooth device, {device} its name
+#, rust-format
+msgid "Esquecer {device}"
+msgstr "Forget {device}"
+
+msgid "Para usar o aparelho de novo, será preciso parear outra vez."
+msgstr "To use the device again, you will need to pair it again."
+
+#. TRANSLATORS: asks whether to forget a paired Bluetooth device, {device} its name
+#, rust-format
+msgid "Esquecer {device}?"
+msgstr "Forget {device}?"
+
+msgid "O PIN tem de 1 a 16 caracteres"
+msgstr "The PIN must be 1 to 16 characters"
+
+msgid "O código tem até 6 números"
+msgstr "The code has up to 6 digits"
+
+msgid "De 1 a 16 caracteres"
+msgstr "1 to 16 characters"
+
+msgid "De 0 a 999999"
+msgstr "0 to 999999"
+
+msgid "Adicionar conta"
+msgstr "Add account"
+
+msgid "Nome da nova conta"
+msgstr "New account name"
+
+msgid "Nome de login da nova conta"
+msgstr "New account login name"
+
+msgid "Definir a senha no primeiro login"
+msgstr "Set the password at first login"
+
+msgid "Senha inicial"
+msgstr "Initial password"
+
+msgid "Repetir a senha inicial"
+msgstr "Repeat the initial password"
+
+msgid "Criar conta"
+msgstr "Create account"
+
+msgid "Nome"
+msgstr "Name"
+
+msgid "Nome de login"
+msgstr "Login name"
+
+msgid "Apagar também a pasta pessoal e os arquivos da conta"
+msgstr "Also delete the account's home folder and files"
+
+msgid "Apagar a conta"
+msgstr "Delete account"
+
+msgid "Contas do computador"
+msgstr "Computer accounts"
+
+msgid "O login automático precisa do greetd do KoemaOS: o arquivo de configuração dele não existe neste sistema."
+msgstr "Automatic login needs the KoemaOS greetd: its configuration file doesn't exist on this system."
+
+msgid "sua conta"
+msgstr "your account"
+
+msgid "Tornar comum"
+msgstr "Make standard"
+
+msgid "Tornar administrador"
+msgstr "Make administrator"
+
+msgid "Apagar"
+msgstr "Delete"
+
+msgid "Login automático"
+msgstr "Automatic login"
+
+#, rust-format
+msgid "Login automático de {conta}"
+msgstr "Automatic login for {conta}"
+
+#, rust-format
+msgid "Apagar a conta de {nome} ({login})?"
+msgstr "Delete the account of {nome} ({login})?"
+
+msgid "Data e hora"
+msgstr "Date and time"
+
+msgid "Acertar"
+msgstr "Set"
+
+msgid "Hora automática"
+msgstr "Automatic time"
+
+msgid "Fuso horário"
+msgstr "Time zone"
+
+msgid "Buscar um fuso horário"
+msgstr "Search for a time zone"
+
+msgid "Acertar a data e a hora"
+msgstr "Set the date and time"
+
+msgid "Data"
+msgstr "Date"
+
+msgid "Hora"
+msgstr "Time"
+
+msgid "Formato do relógio: Barra de Tarefas"
+msgstr "Clock format: taskbar"
+
+msgid "Ligada"
+msgstr "On"
+
+msgid "Desligada"
+msgstr "Off"
+
+#, rust-format
+msgid "{zone} · o relógio da placa guarda a hora local"
+msgstr "{zone} · the hardware clock keeps local time"
+
+msgid "Desligue a hora automática para acertar à mão."
+msgstr "Turn off automatic time to set it by hand."
+
+msgid "Qualidade dos efeitos"
+msgstr "Effects quality"
+
+msgid "Alto: todo o Vidro Líquido. Médio: o Desfoque mais leve. Baixo: o Vidro Líquido sem sombra e sem entortar o fundo nas bordas, e o Desfoque mais fraco, para computadores sem placa de vídeo. Automático: o koemaWM escolhe."
+msgstr "High: the full Liquid Glass. Medium: the lighter blur. Low: Liquid Glass without a shadow and without bending the background at the edges, and the weakest blur, for computers without a graphics card. Automatic: koemaWM chooses."
+
+msgid "Automático"
+msgstr "Automatic"
+
+msgid "Alto"
+msgstr "High"
+
+msgid "Médio"
+msgstr "Medium"
+
+msgid "Baixo"
+msgstr "Low"
+
+msgid "Efeitos de Fundo"
+msgstr "Background effects"
+
+msgid "Força do Desfoque"
+msgstr "Blur strength"
+
+msgid "O Desfoque atrás da Barra de Tarefas e dos Painéis; em zero, desligado."
+msgstr "The blur behind the taskbar and the panels; at zero, off."
+
+msgid "Direção da luz"
+msgstr "Light direction"
+
+msgid "De onde vem a luz da tela: a borda do Vidro Líquido brilha desse lado, e a sombra cai do lado oposto."
+msgstr "Where the screen's light comes from: the Liquid Glass edge glows on that side, and the shadow falls on the opposite side."
+
+msgid "De cima"
+msgstr "From the top"
+
+msgid "De cima, à direita"
+msgstr "From the top right"
+
+msgid "Da direita"
+msgstr "From the right"
+
+msgid "De baixo, à direita"
+msgstr "From the bottom right"
+
+msgid "De baixo"
+msgstr "From the bottom"
+
+msgid "De baixo, à esquerda"
+msgstr "From the bottom left"
+
+msgid "Da esquerda"
+msgstr "From the left"
+
+msgid "De cima, à esquerda"
+msgstr "From the top left"
+
+msgid "Fora do koemaWM não dá para saber qual nível o automático escolheu."
+msgstr "Outside koemaWM there is no way to know which level automatic mode chose."
+
+msgid "O koemaWM não disse qual nível o automático escolheu."
+msgstr "koemaWM didn't say which level automatic mode chose."
+
+msgid "O koemaWM ainda está no nível da escolha anterior:"
+msgstr "koemaWM is still at the level of the previous choice:"
+
+msgid "a tela é desenhada sem placa de vídeo, pelo programa"
+msgstr "the screen is drawn in software, without a graphics card"
+
+msgid "a tela é desenhada pela placa de vídeo"
+msgstr "the screen is drawn by the graphics card"
+
+msgid "Agora o automático está no nível"
+msgstr "Automatic mode is now at level"
+
+msgid "alto"
+msgstr "high"
+
+msgid "médio"
+msgstr "medium"
+
+msgid "baixo"
+msgstr "low"
+
+msgid "Bloquear e apagar a tela depois de"
+msgstr "Lock and turn off the screen after"
+
+msgid "Quanto tempo sem ninguém mexer até a sessão bloquear e a tela apagar, juntas."
+msgstr "How long with no activity until the session locks and the screen turns off, together."
+
+msgid "Suspender na bateria depois de"
+msgstr "Suspend on battery after"
+
+msgid "Quanto tempo sem ninguém mexer até o computador suspender, só enquanto ele está na bateria: na tomada ele nunca suspende sozinho."
+msgstr "How long with no activity until the computer suspends, only while it is on battery: when plugged in it never suspends on its own."
+
+msgid "Tempos"
+msgstr "Timeouts"
+
+msgid "Energia"
+msgstr "Power"
+
+msgid "Nunca"
+msgstr "Never"
+
+msgid "Bateria"
+msgstr "Battery"
+
+msgid "Plano de energia"
+msgstr "Power plan"
+
+msgid "Um aplicativo pede para ver a sua tela. Escolha o monitor:"
+msgstr "An app is asking to see your screen. Choose the monitor:"
+
+msgid "Compartilhar"
+msgstr "Share"
+
+msgid "Compartilhar a tela"
+msgstr "Share the screen"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Painel de Configurações: idioma:"
+msgstr "Settings: language:"
+
+#, rust-format
+msgid "Não foi possível encerrar a sessão. {reason}"
+msgstr "Could not end the session. {reason}"
+
+msgid "Não foi possível mudar o idioma: o sistema não autorizou."
+msgstr "Could not change the language: the system did not authorize it."
+
+#, rust-format
+msgid "Não foi possível mudar o idioma. {reason}"
+msgstr "Could not change the language. {reason}"
+
+msgid "Encerrar a sessão agora"
+msgstr "End the session now"
+
+msgid "Escolher o idioma"
+msgstr "Choose the language"
+
+msgid "A mudança vale a partir da próxima sessão: o login, a Barra de Tarefas e os programas abrem no novo idioma depois de sair e entrar de novo."
+msgstr "The change takes effect at the next session: the login screen, the taskbar and the apps open in the new language after you log out and back in."
+
+msgid "O serviço de idioma do sistema não respondeu."
+msgstr "The system language service did not respond."
+
+msgid "O sistema não tem idioma definido: usa o padrão (C)."
+msgstr "The system has no language set: it uses the default (C)."
+
+msgid "Impressoras"
+msgstr "Printers"
+
+msgid "Adicionar"
+msgstr "Add"
+
+msgid "Pelo endereço ipp://… ou pelo nome ou IP da impressora."
+msgstr "By the ipp://… address or by the printer's name or IP."
+
+msgid "Adicionar impressora"
+msgstr "Add printer"
+
+msgid "Endereço da impressora"
+msgstr "Printer address"
+
+msgid "Endereço"
+msgstr "Address"
+
+msgid "o leitor das impressoras parou"
+msgstr "the printer reader stopped"
+
+msgid "Impressora adicionada:"
+msgstr "Printer added:"
+
+msgid "Não foi possível achar a pasta pessoal."
+msgstr "Could not find the home folder."
+
+msgid "Impressora padrão:"
+msgstr "Default printer:"
+
+msgid "Não foi possível guardar a escolha:"
+msgstr "Could not save the choice:"
+
+msgid "Nenhuma impressora encontrada. Adicione uma pelo endereço."
+msgstr "No printers found. Add one by its address."
+
+msgid "padrão"
+msgstr "default"
+
+msgid "Tornar padrão"
+msgstr "Make default"
+
+msgid "Página de teste enviada, trabalho"
+msgstr "Test page sent, job"
+
+msgid "Remover"
+msgstr "Remove"
+
+msgid "Impressora removida:"
+msgstr "Printer removed:"
+
+msgid "Trabalho cancelado."
+msgstr "Job canceled."
+
+msgid "Barras da Ilha"
+msgstr "Island bars"
+
+msgid "Que Widgets aparecem em que zona e em que ordem, a largura e os monitores de uma barra, e quantas letras do título aparecem."
+msgstr "Which widgets appear in which zone and in what order, the width and monitors of a bar, and how many letters of the title appear."
+
+msgid "Koema Shell"
+msgstr "Koema Shell"
+
+msgid "Ilha"
+msgstr "Island"
+
+msgid "Esquerda"
+msgstr "Left"
+
+msgid "Centro"
+msgstr "Center"
+
+msgid "Direita"
+msgstr "Right"
+
+msgid "Áreas de Trabalho"
+msgstr "Workspaces"
+
+msgid "Título da janela ativa"
+msgstr "Active window title"
+
+msgid "Mídia"
+msgstr "Media"
+
+msgid "Layout do teclado"
+msgstr "Keyboard layout"
+
+msgid "Relógio"
+msgstr "Clock"
+
+msgid "Layout do Tiling"
+msgstr "Tiling layout"
+
+msgid "Pilha da janela ativa"
+msgstr "Active window stack"
+
+msgid "Controle do Tiling"
+msgstr "Tiling control"
+
+msgid "Contagem de notificações"
+msgstr "Notification count"
+
+msgid "(não ligado)"
+msgstr "(not connected)"
+
+msgid "Fora do koemaWM o Painel de Configurações não sabe quais monitores há: os monitores de uma barra se escolhem dentro dele."
+msgstr "Outside koemaWM, Settings doesn't know which monitors there are: open Settings inside koemaWM to choose the monitors of a bar."
+
+msgid "Dê um nome à barra."
+msgstr "Give the bar a name."
+
+msgid "Já há uma barra com esse nome."
+msgstr "A bar with that name already exists."
+
+msgid "Nenhum escolhido: vale o do sistema, agora"
+msgstr "None chosen: the system's applies, now"
+
+msgid "Nenhum escolhido: vale o do sistema."
+msgstr "None chosen: the system's applies."
+
+msgid "O XKB deste sistema não tem este layout: o koemaWM recusa a lista e fica com a anterior."
+msgstr "This system's XKB doesn't have this layout: koemaWM rejects the list and keeps the previous one."
+
+msgid "Nenhuma escolhida: valem as do sistema."
+msgstr "None chosen: the system's apply."
+
+msgid "O XKB deste sistema não tem esta opção: o koemaWM a ignora."
+msgstr "This system's XKB doesn't have this option: koemaWM ignores it."
+
+msgid "Layouts do teclado"
+msgstr "Keyboard layouts"
+
+msgid "Até quatro, em ordem: o primeiro é o que vale ao entrar."
+msgstr "Up to four, in order: the first one is used at login."
+
+msgid "Opções do teclado"
+msgstr "Keyboard options"
+
+msgid "Ajustes do XKB, como o Caps Lock virar Esc."
+msgstr "XKB tweaks, such as making Caps Lock act as Esc."
+
+msgid "A lista do XKB deste sistema não pôde ser lida:"
+msgstr "This system's XKB list could not be read:"
+
+msgid "Atraso da repetição"
+msgstr "Repeat delay"
+
+msgid "Quanto tempo uma tecla fica apertada antes de se repetir, em milissegundos."
+msgstr "How long a key is held down before it repeats, in milliseconds."
+
+msgid "Velocidade da repetição"
+msgstr "Repeat rate"
+
+msgid "Quantas vezes por segundo uma tecla apertada se repete."
+msgstr "How many times per second a held key repeats."
+
+msgid "Dispositivos do compositor"
+msgstr "Compositor devices"
+
+msgid "A lista no arquivo tem um erro e não é mudada aqui até ser corrigida:"
+msgstr "The list in the file has an error and isn't changed here until it is fixed:"
+
+msgid "O arquivo tem um erro e não é mudado até ser corrigido:"
+msgstr "The file has an error and isn't changed until it is fixed:"
+
+msgid "linha"
+msgstr "line"
+
+msgid "Luz noturna"
+msgstr "Night light"
+
+msgid "Deixa a tela mais quente, para descansar a vista à noite. Agendada: entra e sai aos poucos nas horas escolhidas. Os prints e a tela compartilhada saem sem o tom quente."
+msgstr "Makes the screen warmer, to rest your eyes at night. Scheduled: fades in and out gradually at the chosen times. Screenshots and the shared screen come out without the warm tone."
+
+msgid "Agendada"
+msgstr "Scheduled"
+
+msgid "Ligar às"
+msgstr "Turn on at"
+
+msgid "A hora, no relógio do computador, em que a luz noturna começa a entrar."
+msgstr "The time, on the computer's clock, when night light starts to fade in."
+
+msgid "Desligar às"
+msgstr "Turn off at"
+
+msgid "A hora em que a luz noturna começa a sair. Pode ser a da manhã seguinte."
+msgstr "The time when night light starts to fade out. It can be the next morning."
+
+msgid "Intensidade"
+msgstr "Strength"
+
+msgid "A temperatura da luz, em kelvin: quanto menor, mais quente. 6500 não muda a tela."
+msgstr "The light temperature, in kelvin: the lower, the warmer. 6500 doesn't change the screen."
+
+msgid "Vale só com a luz noturna agendada."
+msgstr "Only applies with scheduled night light."
+
+msgid "Vale só com a luz noturna ligada."
+msgstr "Only applies with night light on."
+
+msgid "A página em que abrir, como atualizacoes, nem que o Painel já esteja aberto"
+msgstr "The page to open, such as atualizacoes, even if Settings is already open"
+
+msgid "PÁGINA"
+msgstr "PAGE"
+
+msgid "A pasta de configuração a usar no lugar de ~/.config/koema, para desenvolvimento e testes"
+msgstr "The configuration folder to use instead of ~/.config/koema, for development and testing"
+
+msgid "PASTA"
+msgstr "FOLDER"
+
+msgid "Monitores"
+msgstr "Monitors"
+
+msgid "Fora do koemaWM o Painel de Configurações não sabe quais monitores há: esta página só vale dentro dele."
+msgstr "Outside koemaWM, Settings doesn't know which monitors there are: this page only works inside it."
+
+msgid "O arranjo no arquivo tem um erro e não é mudado até ser corrigido."
+msgstr "The arrangement in the file has an error and isn't changed until it is fixed."
+
+msgid "No modo janela os monitores são partes da janela: aqui só a escala vale. Resolução, taxa de atualização, posição e desligar valem na sessão real."
+msgstr "In window mode the monitors are parts of the window: only the scale applies here. Resolution, refresh rate, position and turning off apply in the real session."
+
+msgid "É o único monitor ligado."
+msgstr "It's the only monitor turned on."
+
+#, rust-format
+msgid "espelho de {name}"
+msgstr "mirror of {name}"
+
+#, rust-format
+msgid "Espelho de {name}: não tem escala nem lugar próprios."
+msgstr "Mirror of {name}: it has no scale or position of its own."
+
+msgid "Desligado. Ligue-o para escolher a resolução, a taxa e a escala."
+msgstr "Turned off. Turn it on to choose the resolution, rate and scale."
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Automática"
+msgstr "Automatic"
+
+msgid "Abrir o arquivo"
+msgstr "Open the file"
+
+msgid "Voltar ao padrão"
+msgstr "Reset to default"
+
+msgid "Painel de Configurações: o arranjo anterior não foi gravado:"
+msgstr "Settings: the previous arrangement was not saved:"
+
+msgid "Manter"
+msgstr "Keep"
+
+msgid "Desfazer"
+msgstr "Undo"
+
+msgid "O arranjo dos monitores: arraste um monitor para junto de outro, ou escolha um com Espaço e mova com as setas."
+msgstr "The monitor arrangement: drag a monitor next to another, or pick one with Space and move it with the arrow keys."
+
+msgid "Tira do arquivo o arranjo destes monitores: o koemaWM volta a arrumá-los sozinho."
+msgstr "Removes the arrangement of these monitors from the file: koemaWM goes back to arranging them on its own."
+
+#, rust-format
+msgid "Manter esta configuração? Sem resposta, a anterior volta em {n} s."
+msgstr "Keep this configuration? With no answer, the previous one returns in {n} s."
+
+msgid "Ligado:"
+msgstr "On:"
+
+msgid "Resolução"
+msgstr "Resolution"
+
+msgid "Taxa de atualização"
+msgstr "Refresh rate"
+
+msgid "Escala"
+msgstr "Scale"
+
+msgid "Rotação"
+msgstr "Rotation"
+
+msgid "Não"
+msgstr "No"
+
+msgid "Espelhar"
+msgstr "Mirror"
+
+msgid "Painel de Configurações: o arranjo não foi gravado:"
+msgstr "Settings: the arrangement was not saved:"
+
+msgid "No modo janela o mouse e o touchpad são os da outra sessão: estas opções valem na sessão real."
+msgstr "In window mode the mouse and touchpad belong to the other session: these options apply in the real session."
+
+msgid "Não há touchpad ligado: estas opções valem quando houver um."
+msgstr "No touchpad is connected: these options apply when there is one."
+
+msgid "O koemaWM não disse se há touchpad: estas opções valem quando houver um."
+msgstr "koemaWM did not say whether there is a touchpad: these options apply when there is one."
+
+msgid "Fora do koemaWM não dá para saber se há touchpad: abra o Painel na sessão do KoemaOS."
+msgstr "Outside koemaWM there is no way to know whether there is a touchpad: open Settings in the KoemaOS session."
+
+msgid "Velocidade do mouse"
+msgstr "Mouse speed"
+
+msgid "De mais lento (-1) a mais rápido (1)."
+msgstr "From slowest (-1) to fastest (1)."
+
+msgid "Aceleração do mouse"
+msgstr "Mouse acceleration"
+
+msgid "Mover o mouse mais rápido leva o ponteiro mais longe."
+msgstr "Moving the mouse faster takes the pointer farther."
+
+msgid "Rolagem natural do mouse"
+msgstr "Natural mouse scrolling"
+
+msgid "O conteúdo acompanha a roda, como numa tela de toque."
+msgstr "The content follows the wheel, as on a touchscreen."
+
+msgid "Botões trocados"
+msgstr "Swapped buttons"
+
+msgid "O botão direito do mouse clica e o esquerdo abre menus, para canhotos."
+msgstr "The right mouse button clicks and the left one opens menus, for left-handed use."
+
+msgid "Velocidade do touchpad"
+msgstr "Touchpad speed"
+
+msgid "Aceleração do touchpad"
+msgstr "Touchpad acceleration"
+
+msgid "O dedo mais rápido leva o ponteiro mais longe; nem todo touchpad a desliga."
+msgstr "Moving the finger faster takes the pointer farther; not every touchpad can turn this off."
+
+msgid "Rolagem natural do touchpad"
+msgstr "Natural touchpad scrolling"
+
+msgid "O conteúdo acompanha os dedos, como numa tela de toque."
+msgstr "The content follows your fingers, as on a touchscreen."
+
+msgid "Toque para clicar"
+msgstr "Tap to click"
+
+msgid "Um toque leve no touchpad vale um clique."
+msgstr "A light tap on the touchpad counts as a click."
+
+msgid "Clique com dois dedos"
+msgstr "Two-finger click"
+
+msgid "Apertar com dois dedos é o botão direito; desligado, é o canto de baixo à direita."
+msgstr "Pressing with two fingers is the right button; when off, it is the bottom right corner."
+
+msgid "Desativar ao digitar"
+msgstr "Disable while typing"
+
+msgid "O touchpad para enquanto se digita, para a mão não mover o ponteiro."
+msgstr "The touchpad stops while you type, so your hand does not move the pointer."
+
+msgid "Sem escolha no arquivo: vale o padrão do próprio aparelho, que o controle não mostra."
+msgstr "No choice in the file: the device's own default applies, which the control does not show."
+
+msgid "Mouse e touchpad"
+msgstr "Mouse and touchpad"
+
+msgid "Nenhuma rede ao alcance"
+msgstr "No networks in range"
+
+msgid "Entrar em uma rede oculta…"
+msgstr "Join a hidden network…"
+
+msgid "Redes salvas"
+msgstr "Saved networks"
+
+msgid "Cabo"
+msgstr "Wired"
+
+#. TRANSLATORS: the button that forgets a saved Wi-Fi network, {network} its name
+#, rust-format
+msgid "Esquecer {network}"
+msgstr "Forget {network}"
+
+msgid "de empresa"
+msgstr "enterprise"
+
+msgid "Rede oculta"
+msgstr "Hidden network"
+
+msgid "Nome da rede"
+msgstr "Network name"
+
+msgid "Sem senha"
+msgstr "No password"
+
+msgid "WPA e WPA2"
+msgstr "WPA and WPA2"
+
+msgid "WPA3"
+msgstr "WPA3"
+
+msgid "Proteção"
+msgstr "Security"
+
+msgid "Senha da rede oculta"
+msgstr "Hidden network password"
+
+msgid "O nome tem até 32 bytes"
+msgstr "The name can be up to 32 bytes"
+
+msgid "Digite o nome da rede"
+msgstr "Enter the network name"
+
+msgid "A senha salva dela também será apagada."
+msgstr "Its saved password will also be deleted."
+
+#. TRANSLATORS: asks whether to forget a saved Wi-Fi network, {network} its name
+#, rust-format
+msgid "Esquecer {network}?"
+msgstr "Forget {network}?"
+
+msgid "Detalhes"
+msgstr "Details"
+
+msgid "Endereço IPv4"
+msgstr "IPv4 address"
+
+msgid "Endereço IPv6"
+msgstr "IPv6 address"
+
+msgid "Roteador"
+msgstr "Router"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "Método"
+msgstr "Method"
+
+msgid "Autenticação interna"
+msgstr "Inner authentication"
+
+msgid "Provisionamento"
+msgstr "Provisioning"
+
+msgid "Não conferir o servidor"
+msgstr "Do not verify the server"
+
+msgid "Caminho do arquivo"
+msgstr "File path"
+
+msgid "Escolher…"
+msgstr "Choose…"
+
+#. TRANSLATORS: the button that opens the file chooser, {field} what the file is
+#, rust-format
+msgid "{field}: escolher arquivo"
+msgstr "{field}: choose file"
+
+msgid "Sem conferir o servidor, uma rede falsa com o mesmo nome pode pegar a sua senha."
+msgstr "Without verifying the server, a fake network with the same name can capture your password."
+
+#. TRANSLATORS: above the form of a company's Wi-Fi network, {network} its name
+#, rust-format
+msgid "Rede de empresa: {network}"
+msgstr "Enterprise network: {network}"
+
+msgid "Escolher o arquivo"
+msgstr "Choose the file"
+
+msgid "Abrir o terminal"
+msgstr "Open the terminal"
+
+msgid "Abrir o navegador"
+msgstr "Open the browser"
+
+msgid "Abrir o Menu Iniciar"
+msgstr "Open the Start Menu"
+
+msgid "Levar o teclado à Barra de Tarefas"
+msgstr "Move the keyboard focus to the taskbar"
+
+msgid "Fechar a janela"
+msgstr "Close the window"
+
+msgid "Maximizar a janela"
+msgstr "Maximize the window"
+
+msgid "Restaurar a janela"
+msgstr "Restore the window"
+
+msgid "Trazer de volta a janela minimizada"
+msgstr "Bring back the minimized window"
+
+msgid "Alternar entre as janelas"
+msgstr "Switch between windows"
+
+msgid "Janela para o monitor da esquerda"
+msgstr "Window to the monitor on the left"
+
+msgid "Janela para o monitor da direita"
+msgstr "Window to the monitor on the right"
+
+msgid "Nova Área de Trabalho"
+msgstr "New workspace"
+
+msgid "Área de Trabalho anterior"
+msgstr "Previous workspace"
+
+msgid "Área de Trabalho seguinte"
+msgstr "Next workspace"
+
+msgid "Mover a janela para a Área anterior"
+msgstr "Move the window to the previous workspace"
+
+msgid "Mover a janela para a Área seguinte"
+msgstr "Move the window to the next workspace"
+
+msgid "Enviar a janela à Área anterior"
+msgstr "Send the window to the previous workspace"
+
+msgid "Enviar a janela à Área seguinte"
+msgstr "Send the window to the next workspace"
+
+msgid "Remover a Área de Trabalho"
+msgstr "Remove the workspace"
+
+msgid "Ligar ou desligar o Tiling"
+msgstr "Turn tiling on or off"
+
+msgid "Foco à esquerda"
+msgstr "Focus left"
+
+msgid "Foco abaixo"
+msgstr "Focus down"
+
+msgid "Foco acima"
+msgstr "Focus up"
+
+msgid "Foco à direita"
+msgstr "Focus right"
+
+msgid "Mover a janela para a esquerda"
+msgstr "Move the window left"
+
+msgid "Mover a janela para baixo"
+msgstr "Move the window down"
+
+msgid "Mover a janela para cima"
+msgstr "Move the window up"
+
+msgid "Mover a janela para a direita"
+msgstr "Move the window right"
+
+msgid "Aumentar na horizontal"
+msgstr "Grow horizontally"
+
+msgid "Diminuir na horizontal"
+msgstr "Shrink horizontally"
+
+msgid "Aumentar na vertical"
+msgstr "Grow vertically"
+
+msgid "Diminuir na vertical"
+msgstr "Shrink vertically"
+
+msgid "Próximo layout"
+msgstr "Next layout"
+
+msgid "Layout anterior"
+msgstr "Previous layout"
+
+msgid "Alternar flutuante"
+msgstr "Toggle floating"
+
+msgid "Empilhar com a da esquerda"
+msgstr "Stack with the window on the left"
+
+msgid "Empilhar com a de baixo"
+msgstr "Stack with the window below"
+
+msgid "Empilhar com a de cima"
+msgstr "Stack with the window above"
+
+msgid "Empilhar com a da direita"
+msgstr "Stack with the window on the right"
+
+msgid "Desempilhar"
+msgstr "Unstack"
+
+msgid "Desfazer todas as pilhas"
+msgstr "Undo all stacks"
+
+msgid "Empilhar todas"
+msgstr "Stack all"
+
+msgid "Próxima janela da pilha"
+msgstr "Next window in the stack"
+
+msgid "Janela anterior da pilha"
+msgstr "Previous window in the stack"
+
+msgid "Levar adiante na pilha"
+msgstr "Bring forward in the stack"
+
+msgid "Levar para trás na pilha"
+msgstr "Send back in the stack"
+
+msgid "Empilhar as janelas novas"
+msgstr "Stack new windows"
+
+msgid "Aumentar o volume"
+msgstr "Volume up"
+
+msgid "Diminuir o volume"
+msgstr "Volume down"
+
+msgid "Silenciar o som"
+msgstr "Mute the sound"
+
+msgid "Silenciar o microfone"
+msgstr "Mute the microphone"
+
+msgid "Aumentar o brilho"
+msgstr "Brightness up"
+
+msgid "Diminuir o brilho"
+msgstr "Brightness down"
+
+msgid "Tocar ou pausar a mídia"
+msgstr "Play or pause media"
+
+msgid "Próxima faixa"
+msgstr "Next track"
+
+msgid "Faixa anterior"
+msgstr "Previous track"
+
+msgid "Parar a mídia"
+msgstr "Stop media"
+
+msgid "Capturar a tela inteira"
+msgstr "Capture the whole screen"
+
+msgid "Capturar uma área da tela"
+msgstr "Capture part of the screen"
+
+msgid "Capturar a janela ativa"
+msgstr "Capture the active window"
+
+msgid "Abrir a lista de atalhos"
+msgstr "Open the shortcut list"
+
+msgid "Trocar o layout do teclado"
+msgstr "Switch the keyboard layout"
+
+msgid "Ligar ou desligar o leitor de tela"
+msgstr "Turn the screen reader on or off"
+
+msgid "Bloquear a sessão"
+msgstr "Lock the session"
+
+msgid "Encerrar a sessão"
+msgstr "End the session"
+
+msgid "Aplicativos"
+msgstr "Apps"
+
+msgid "Janelas"
+msgstr "Windows"
+
+msgid "Som, brilho e mídia"
+msgstr "Sound, brightness and media"
+
+msgid "Captura de tela"
+msgstr "Screenshot"
+
+msgid "Teclado e sessão"
+msgstr "Keyboard and session"
+
+msgid "Nenhum"
+msgstr "None"
+
+msgid "No modo janela os atalhos usam Alt onde a sessão real usa Super, para não brigarem com os da sessão por fora. O arquivo guarda Mod, que vale pelos dois."
+msgstr "In window mode the shortcuts use Alt where the real session uses Super, so they do not clash with those of the outer session. The file stores Mod, which stands for both."
+
+msgid "Mod, no arquivo, é a tecla Super."
+msgstr "Mod, in the file, is the Super key."
+
+msgid "Fora do koemaWM: as combinações aparecem como o arquivo as guarda, com Mod, que é Super na sessão real e Alt no modo janela. Os conflitos são conferidos para a sessão real."
+msgstr "Outside koemaWM: the combinations appear as the file stores them, with Mod, which is Super in the real session and Alt in window mode. Conflicts are checked for the real session."
+
+msgid "Todos os atalhos"
+msgstr "All shortcuts"
+
+msgid "Seus atalhos"
+msgstr "Your shortcuts"
+
+msgid "Combinações que abrem um programa seu, sem passar pelo Menu Iniciar."
+msgstr "Combinations that open a program of yours, without going through the Start Menu."
+
+msgid "Atalhos que rodam um comando"
+msgstr "Shortcuts that run a command"
+
+msgid "Teclado e atalhos"
+msgstr "Keyboard and shortcuts"
+
+msgid "Atalhos"
+msgstr "Shortcuts"
+
+msgid "Toque de Super"
+msgstr "Super tap"
+
+msgid "Apertar e soltar Super sozinho abre o Menu Iniciar."
+msgstr "Pressing and releasing Super alone opens the Start Menu."
+
+msgid "Vale só na sessão real: no modo janela, Super é da sessão por fora, e o Menu Iniciar abre pelo atalho dele."
+msgstr "Applies only in the real session: in window mode, Super belongs to the outer session, and the Start Menu opens with its own shortcut."
+
+msgid "Terminal dos atalhos"
+msgstr "Shortcuts terminal"
+
+msgid "O terminal que o atalho de abrir o terminal abre; é o mesmo da página Aplicativos padrão."
+msgstr "The terminal that the open-terminal shortcut opens; it is the same as on the Default apps page."
+
+msgid "Encerrar a sessão não pode ficar sem atalho."
+msgstr "Ending the session cannot be left without a shortcut."
+
+msgid "o atalho que roda"
+msgstr "the shortcut that runs"
+
+msgid "Mude ou apague antes aquele atalho, na lista dos que rodam um comando."
+msgstr "First change or delete that shortcut, in the list of those that run a command."
+
+#, rust-format
+msgid "{keys}, de {action}, é do atalho que roda {command}: mude ou apague antes aquele atalho."
+msgstr "{keys}, for {action}, belongs to the shortcut that runs {command}: first change or delete that shortcut."
+
+msgid "O comando não se lê: confira as aspas."
+msgstr "The command cannot be parsed: check the quotes."
+
+msgid "Sobre"
+msgstr "About"
+
+#, rust-format
+msgid "{size} no total, {free} livres"
+msgstr "{size} total, {free} free"
+
+msgid "Versão do sistema"
+msgstr "System version"
+
+msgid "Nome do computador"
+msgstr "Computer name"
+
+msgid "Processador"
+msgstr "Processor"
+
+msgid "Memória"
+msgstr "Memory"
+
+msgid "Placa de vídeo"
+msgstr "Graphics card"
+
+msgid "Disco (/)"
+msgstr "Disk (/)"
+
+msgid "Kernel"
+msgstr "Kernel"
+
+msgid "koemaWM"
+msgstr "koemaWM"
+
+msgid "desconhecido"
+msgstr "unknown"
+
+msgid "O que este computador tem, para colar num pedido de ajuda"
+msgstr "What this computer has, to paste into a help request"
+
+msgid "Este computador"
+msgstr "This computer"
+
+msgid "Copiar tudo"
+msgstr "Copy all"
+
+#, rust-format
+msgid "Volume de {name}"
+msgstr "Volume of {name}"
+
+#, rust-format
+msgid "Ativar o som de {name}"
+msgstr "Unmute {name}"
+
+#, rust-format
+msgid "Silenciar {name}"
+msgstr "Mute {name}"
+
+msgid "Saída"
+msgstr "Output"
+
+msgid "Entrada"
+msgstr "Input"
+
+msgid "Nenhum aplicativo tocando som"
+msgstr "No app playing sound"
+
+msgid "O servidor de som não está rodando"
+msgstr "The sound server is not running"
+
+msgid "24 horas, com a data"
+msgstr "24-hour, with date"
+
+msgid "24 horas"
+msgstr "24-hour"
+
+msgid "12 horas, com a data"
+msgstr "12-hour, with date"
+
+msgid "12 horas"
+msgstr "12-hour"
+
+msgid "Em 12 ou 24 horas, com ou sem a data embaixo."
+msgstr "12-hour or 24-hour clock, with or without the date below."
+
+msgid "Alinhamento"
+msgstr "Alignment"
+
+msgid "O botão do Menu Iniciar, o alternador e os aplicativos, ao centro ou à esquerda."
+msgstr "The Start Menu button, the switcher and the apps, centered or on the left."
+
+msgid "Ao centro"
+msgstr "Centered"
+
+msgid "À esquerda"
+msgstr "Left"
+
+msgid "Tamanho"
+msgstr "Size"
+
+msgid "A altura da barra e o tamanho dos ícones dela."
+msgstr "The height of the bar and the size of its icons."
+
+msgid "Pequena"
+msgstr "Small"
+
+msgid "Média"
+msgstr "Medium"
+
+msgid "Grande"
+msgstr "Large"
+
+msgid "Alternador de Áreas de Trabalho"
+msgstr "Workspace switcher"
+
+msgid "Um botão por Área de Trabalho do monitor, depois do botão do Menu Iniciar."
+msgstr "One button per workspace of the monitor, after the Start Menu button."
+
+msgid "Aplicativos fixados"
+msgstr "Pinned apps"
+
+msgid "A ordem dos aplicativos presos à barra; tire os que não quer."
+msgstr "The order of the apps pinned to the bar; remove the ones you don't want."
+
+msgid "Temas"
+msgstr "Themes"
+
+msgid "Tema"
+msgstr "Theme"
+
+msgid "O estilo da Barra de Tarefas, do Menu Iniciar e do calendário."
+msgstr "The style of the taskbar, the Start Menu and the calendar."
+
+msgid "Espaço e margem"
+msgstr "Gap and margin"
+
+msgid "Espaço entre as janelas"
+msgstr "Gap between windows"
+
+msgid "Entre duas janelas do layout, de borda a borda, em pixels. Cada Área de Trabalho começa com este."
+msgstr "Between two windows of the layout, edge to edge, in pixels. Each workspace starts with this one."
+
+msgid "Margem"
+msgstr "Margin"
+
+msgid "Entre as janelas do layout e a beira da tela ou das barras, em pixels."
+msgstr "Between the layout's windows and the edge of the screen or the bars, in pixels."
+
+msgid "Borda"
+msgstr "Border"
+
+msgid "Largura da borda"
+msgstr "Border width"
+
+msgid "Em volta de cada janela de uma Área de Trabalho em Tiling, em pixels; em zero, sem borda."
+msgstr "Around each window of a tiling workspace, in pixels; at zero, no border."
+
+msgid "Borda da janela em foco"
+msgstr "Focused window border"
+
+msgid "A cor da borda da janela do layout que está em foco."
+msgstr "The border color of the layout window that has focus."
+
+msgid "Borda das janelas sem foco"
+msgstr "Unfocused window border"
+
+msgid "A cor da borda das outras janelas."
+msgstr "The border color of the other windows."
+
+msgid "Borda da janela em monóculo"
+msgstr "Monocle window border"
+
+msgid "A cor da borda da janela que o monóculo mostra sozinha."
+msgstr "The border color of the window that monocle shows alone."
+
+msgid "Borda da janela flutuante"
+msgstr "Floating window border"
+
+msgid "A cor da borda da janela flutuante em foco."
+msgstr "The border color of the focused floating window."
+
+msgid "Barra de abas"
+msgstr "Tab bar"
+
+msgid "Aba da janela mostrada"
+msgstr "Shown window tab"
+
+msgid "A cor da aba da janela que uma Pilha mostra."
+msgstr "The color of the tab of the window that a stack shows."
+
+msgid "Título da aba mostrada"
+msgstr "Shown tab title"
+
+msgid "A cor do título nessa aba. As outras abas seguem o Tema."
+msgstr "The title color on that tab. The other tabs follow the theme."
+
+msgid "Mouse e foco"
+msgstr "Mouse and focus"
+
+msgid "Foco segue o mouse"
+msgstr "Focus follows mouse"
+
+msgid "Numa Área de Trabalho em Tiling, a janela em que o ponteiro entra ganha o foco sem clique, sem vir para a frente."
+msgstr "In a tiling workspace, the window the pointer enters gets focus without a click, and is not brought to the front."
+
+msgid "Mouse segue o foco"
+msgstr "Mouse follows focus"
+
+msgid "O ponteiro vai para o meio da janela que um atalho pôs em foco ou mudou de lugar, em Tiling e em Flutuante. Não vale com o koemaWM aberto como janela."
+msgstr "The pointer moves to the center of the window that a shortcut focused or moved, in tiling and floating. It does not apply while koemaWM is open as a window."
+
+msgid "Transparência"
+msgstr "Transparency"
+
+msgid "Janelas sem foco transparentes"
+msgstr "Transparent unfocused windows"
+
+msgid "As janelas do layout que não estão em foco ficam levemente transparentes, com a barra de título. A borda continua opaca, e as janelas flutuantes também."
+msgstr "Layout windows that are not focused become slightly transparent, along with the title bar. The border stays opaque, and so do floating windows."
+
+msgid "Opacidade das janelas sem foco"
+msgstr "Unfocused window opacity"
+
+msgid "Em por cento, com a opção acima ligada; em 100, opacas."
+msgstr "In percent, with the option above turned on; at 100, opaque."
+
+msgid "Regras por aplicativo"
+msgstr "Rules per app"
+
+msgid "Layout padrão"
+msgstr "Default layout"
+
+msgid "O layout de uma Área de Trabalho na primeira vez que o Tiling é ligado nela. Uma Área que já tem layout fica com ele."
+msgstr "The layout of a workspace the first time tiling is turned on in it. A workspace that already has a layout keeps it."
+
+msgid "igual a"
+msgstr "equals"
+
+msgid "começa com"
+msgstr "starts with"
+
+msgid "termina com"
+msgstr "ends with"
+
+msgid "contém"
+msgstr "contains"
+
+msgid "casa com a regex"
+msgstr "matches the regex"
+
+msgid "Flutuar"
+msgstr "Float"
+
+msgid "Ignorar"
+msgstr "Ignore"
+
+msgid "Título"
+msgstr "Title"
+
+msgid "Abrir na Área"
+msgstr "Open in workspace"
+
+msgid "Sem aplicativo nem título"
+msgstr "No app or title"
+
+msgid "nada"
+msgstr "none"
+
+msgid "O que fazer com as janelas de um aplicativo: flutuar, ficar sempre fora do layout ou abrir em outra Área de Trabalho. A primeira regra que casa com a janela decide, e vale para as janelas abertas depois."
+msgstr "What to do with an app's windows: float, always stay out of the layout, or open in another workspace. The first rule that matches the window decides, and it applies to windows opened afterward."
+
+msgid "Usuários"
+msgstr "Users"
+
+msgid "Não foi possível mudar o login automático: a senha de administrador não foi dada ou não foi aceita."
+msgstr "Could not change automatic login: the administrator password was not given or was not accepted."
+
+msgid "Essa conta não pode entrar sozinha: só contas comuns, com um interpretador de comandos de verdade."
+msgstr "This account can't sign in on its own: only regular accounts with a real command shell can."
+
+msgid "Essa conta ainda não escolheu a senha dela. Entre nela uma vez pela tela de login, escolha a senha, e só então ligue o login automático."
+msgstr "This account hasn't chosen its password yet. Sign in to it once from the login screen, choose the password, and only then turn on automatic login."
+
+msgid "O login automático não está disponível: o arquivo de configuração do greetd do KoemaOS não existe."
+msgstr "Automatic login isn't available: the KoemaOS greetd configuration file doesn't exist."
+
+msgid "O arquivo de configuração do greetd não é um arquivo comum e não foi mudado."
+msgstr "The greetd configuration file is not a regular file and was not changed."
+
+msgid "Não foi possível gravar a configuração do login automático."
+msgstr "Could not save the automatic login configuration."
+
+msgid "Senha atual"
+msgstr "Current password"
+
+msgid "Nova senha"
+msgstr "New password"
+
+msgid "Repetir a nova senha"
+msgstr "Repeat the new password"
+
+msgid "Trocar"
+msgstr "Change"
+
+msgid "Trocar a senha"
+msgstr "Change password"
+
+msgid "Sua conta"
+msgstr "Your account"
+
+msgid "Escolher outra foto"
+msgstr "Choose another photo"
+
+msgid "Foto"
+msgstr "Photo"
+
+msgid "Tipo de conta"
+msgstr "Account type"
+
+msgid "Escolher uma foto"
+msgstr "Choose a photo"
+
+msgid "Painel de Configurações"
+msgstr "Settings"
+
+msgid "Buscar uma opção"
+msgstr "Search for an option"
+
+msgid "Nenhuma opção encontrada"
+msgstr "No options found"
+
+msgid "Resultados da busca"
+msgstr "Search results"
+
+msgid "Painel de Configurações: a opção não foi gravada:"
+msgstr "Settings: the option was not saved:"
+
+msgid "Painel de Configurações: o arquivo não abriu:"
+msgstr "Settings: the file did not open:"
+
+msgid "Apagar todos os seus atalhos?"
+msgstr "Delete all your shortcuts?"
+
+msgid "Os atalhos que rodam um comando voltam ao padrão, que é nenhum."
+msgstr "Shortcuts that run a command go back to the default, which is none."
+
+msgid "Apagar todos"
+msgstr "Delete all"
+
+msgid "Voltar a Ilha ao padrão?"
+msgstr "Reset the Island to default?"
+
+msgid "As barras saem do arquivo e volta a Ilha padrão: uma barra no topo de cada monitor."
+msgstr "The bars are removed from the file and the default Island returns: one bar at the top of each monitor."
+
+msgid "O valor no arquivo não vale:"
+msgstr "The value in the file is not valid:"
+
+msgid "Ir até lá"
+msgstr "Go there"
+
+msgid "Usar só a cor"
+msgstr "Use only the color"
+
+msgid "Abrir a pasta dos Temas"
+msgstr "Open the themes folder"
+
+msgid "Escolher uma imagem…"
+msgstr "Choose an image…"
+
+msgid "Este Tema tem um erro e a barra não o usa:"
+msgstr "This theme has an error and the bar does not use it:"
+
+msgid "Nenhum aplicativo fixado: fixe um pelo Menu Iniciar."
+msgstr "No pinned apps: pin one from the Start Menu."
+
+msgid "Mover para cima"
+msgstr "Move up"
+
+msgid "Mover para baixo"
+msgstr "Move down"
+
+msgid "Tirar da barra"
+msgstr "Remove from bar"
+
+msgid "Prévia da Barra de Tarefas"
+msgstr "Taskbar preview"
+
+msgid "O Tema escolhido tem um erro: a barra continua com o que estava em vigor."
+msgstr "The chosen theme has an error: the bar keeps the theme that was in effect."
+
+msgid "Relatório de vendas do trimestre — Editor de Texto"
+msgstr "Quarterly sales report — Text Editor"
+
+msgid "Nome da nova barra"
+msgstr "Name of the new bar"
+
+msgid "Acrescentar a barra"
+msgstr "Add the bar"
+
+msgid "Painel de Configurações: a Ilha não foi gravada:"
+msgstr "Settings: the Island was not saved:"
+
+#. TRANSLATORS: a bar of the Ilha, by its name
+#, rust-format
+msgid "Barra “{name}”"
+msgstr "Bar “{name}”"
+
+msgid "Nome da barra"
+msgstr "Bar name"
+
+msgid "Tirar a barra"
+msgstr "Remove the bar"
+
+#. TRANSLATORS: a bar of the Ilha, by its name
+#, rust-format
+msgid "Tirar a barra “{name}”?"
+msgstr "Remove the bar “{name}”?"
+
+msgid "A barra e as zonas dela saem do arquivo."
+msgstr "The bar and its zones are removed from the file."
+
+msgid "Tirar"
+msgstr "Remove"
+
+msgid "Largura"
+msgstr "Width"
+
+msgid "Pelo conteúdo"
+msgstr "By content"
+
+msgid "Inteira"
+msgstr "Full"
+
+msgid "Todos os monitores"
+msgstr "All monitors"
+
+msgid "Nenhum Widget nesta zona."
+msgstr "No widgets in this zone."
+
+msgid "Tirar da zona"
+msgstr "Remove from zone"
+
+msgid "Acrescentar um Widget"
+msgstr "Add a widget"
+
+msgid "Letras do título"
+msgstr "Title length"
+
+msgid "Prévia da Ilha"
+msgstr "Island preview"
+
+msgid "Nenhuma barra: a Ilha não aparece."
+msgstr "No bars: the Island does not appear."
+
+msgid "Águas de Março – Elis Regina"
+msgstr "Águas de Março – Elis Regina"
+
+msgid "Português (Brasil)"
+msgstr "Portuguese (Brazil)"
+
+msgid "Painel de Configurações: o atalho não foi gravado:"
+msgstr "Settings: the shortcut was not saved:"
+
+#, rust-format
+msgid "A combinação {keys} já é de: {other}."
+msgstr "The combination {keys} already belongs to: {other}."
+
+#, rust-format
+msgid "Trocar passa a combinação para cá, e {other} fica sem atalho."
+msgstr "Swapping moves the combination here, and {other} is left without a shortcut."
+
+msgid "Aperte a combinação… (Esc cancela)"
+msgstr "Press the combination… (Esc cancels)"
+
+msgid "Gravar outra combinação"
+msgstr "Record another combination"
+
+msgid "Deixar sem atalho"
+msgstr "Leave without a shortcut"
+
+msgid "Novo atalho"
+msgstr "New shortcut"
+
+msgid "Voltar todos ao padrão"
+msgstr "Reset all to default"
+
+msgid "Os atalhos não voltaram ao padrão."
+msgstr "The shortcuts were not reset to default."
+
+msgid "Fechar"
+msgstr "Close"
+
+msgid "Editar"
+msgstr "Edit"
+
+msgid "Atalho que roda um comando"
+msgstr "Shortcut that runs a command"
+
+msgid "Gravar a combinação"
+msgstr "Record the combination"
+
+msgid "Combinação"
+msgstr "Combination"
+
+msgid "Comando"
+msgstr "Command"
+
+msgid "Por exemplo: firefox --new-window"
+msgstr "For example: firefox --new-window"
+
+msgid "Gravar"
+msgstr "Save"
+
+msgid "Grave a combinação."
+msgstr "Record the key combination."
+
+msgid "Prévia do Tiling"
+msgstr "Tiling preview"
+
+msgid "Em foco"
+msgstr "Focused"
+
+msgid "Sem foco"
+msgstr "Unfocused"
+
+msgid "Nova regra"
+msgstr "New rule"
+
+msgid "O koemaWM deixa esta regra de fora:"
+msgstr "koemaWM leaves this rule out:"
+
+msgid "Painel de Configurações: a regra não foi gravada:"
+msgstr "Settings: the rule was not saved:"
+
+msgid "Regra por aplicativo"
+msgstr "Rule per app"
+
+msgid "Aplicativo (app_id)"
+msgstr "App (app_id)"
+
+msgid "Título da janela"
+msgstr "Window title"
+
+msgid "Qualquer"
+msgstr "Any"
+
+msgid "comparação"
+msgstr "comparison"
+
+msgid "O que fazer com a janela"
+msgstr "What to do with the window"
+
+msgid "Nada"
+msgstr "None"
+
+msgid "Abrir na Área de Trabalho"
+msgstr "Open in workspace"
+
+msgid "Onde ela abriria"
+msgstr "Where it would open"
+
+msgid "Digite aqui para experimentar o layout e a repetição"
+msgstr "Type here to try the layout and the key repeat"
+
+msgid "Campo para experimentar o teclado"
+msgstr "Field for trying the keyboard"
+
+msgid "Tirar da lista"
+msgstr "Remove from list"
+
+msgid "A lista está cheia; o máximo é"
+msgstr "The list is full; the maximum is"
+
+msgid "Buscar para acrescentar"
+msgstr "Search to add"
+
+msgid "Janelas e Áreas de Trabalho"
+msgstr "Windows and workspaces"
+
+msgid "Cantos das janelas"
+msgstr "Window corners"
+
+msgid "O raio dos cantos, de retos (0) a bem redondos (16 pixels)."
+msgstr "The corner radius, from square (0) to very round (16 pixels)."
+
+msgid "Sombra das janelas"
+msgstr "Window shadow"
+
+msgid "Uma sombra em volta de cada janela."
+msgstr "A shadow around each window."
+
+msgid "Áreas de Trabalho ao começar"
+msgstr "Workspaces at start"
+
+msgid "Com quantas cada monitor começa; vale ao entrar e para um monitor ligado depois."
+msgstr "How many each monitor starts with; applies at sign-in and to a monitor connected later."
+
+msgid "minimizar"
+msgstr "minimize"
+
+msgid "restaurar"
+msgstr "restore"
+
+msgid "abrir"
+msgstr "open"
+
+msgid "fechar"
+msgstr "close"
+
+msgid "mover"
+msgstr "move"
+
+#, rust-format
+msgid "koemaWM: ritmo da animação ({motion}): {frames} quadros, maior intervalo de {longest} ms, {missed} retraços perdidos, {unchanged} verificações vazias, desenho mais longo de {draw} ms (quadro {draw_frame}: elementos {elements}, sendo {pictures} de janelas em textura, desenho {render}, sendo {rounded} de cantos, {capture} de captura do Desfoque e {blur} de Desfoque, espera pela placa {wait}, envio {send}), do retraço lido ao quadro enviado no máximo {turn} ms, maior passo de {step}% do caminho (quadro {step_frame}; média de {mean}%), um retraço a cada {refresh} ms"
+msgstr "koemaWM: animation pacing ({motion}): {frames} frames, longest interval {longest} ms, {missed} missed vblanks, {unchanged} empty checks, longest draw {draw} ms (frame {draw_frame}: elements {elements}, of which {pictures} are windows as textures, draw {render}, of which {rounded} for corners, {capture} for blur capture and {blur} for blur, wait for the GPU {wait}, submit {send}), from the vblank read to the frame sent at most {turn} ms, largest step {step}% of the path (frame {step_frame}; average {mean}%), one vblank every {refresh} ms"
+
+#, rust-format
+msgid "o monitor {monitor} não oferece o modo {mode}"
+msgstr "monitor {monitor} does not offer mode {mode}"
+
+#, rust-format
+msgid "os monitores {monitor} e {other} se sobrepõem"
+msgstr "monitors {monitor} and {other} overlap"
+
+#, rust-format
+msgid "koemaWM: monitor {monitor}, no koemawm.toml: {id}"
+msgstr "koemaWM: monitor {monitor}, in koemawm.toml: {id}"
+
+msgid "koemaWM: erro de configuração:"
+msgstr "koemaWM: configuration error:"
+
+msgid "koemaWM: aviso de configuração:"
+msgstr "koemaWM: configuration warning:"
+
+#, rust-format
+msgid "koemaWM: a configuração não será lida de novo ao salvar: {error}"
+msgstr "koemaWM: the configuration will not be reloaded on save: {error}"
+
+msgid "koemaWM: o dispositivo de entrada recusou o valor"
+msgstr "koemaWM: the input device refused the value"
+
+#, rust-format
+msgid "koemaWM: os cantos e a sombra das janelas ficam desligados ({error})"
+msgstr "koemaWM: window corners and shadows are turned off ({error})"
+
+msgid "o XKB não tem um destes layouts ou variantes:"
+msgstr "XKB does not have one of these layouts or variants:"
+
+#, rust-format
+msgid "koemaWM: não foi possível iniciar a tela de bloqueio {program}: {error}"
+msgstr "koemaWM: could not start the lock screen {program}: {error}"
+
+#, rust-format
+msgid "koemaWM: sem o logind: o bloqueio antes de suspender e o pedido de bloqueio do sistema não funcionam ({error})."
+msgstr "koemaWM: no logind: locking before suspend and the system lock request do not work ({error})."
+
+#, rust-format
+msgid "koemaWM: o logind não disse qual é esta sessão: o pedido de bloqueio do sistema não funciona ({error})."
+msgstr "koemaWM: logind did not say which session this is: the system lock request does not work ({error})."
+
+#, rust-format
+msgid "koemaWM: o logind recusou suspender: {error}"
+msgstr "koemaWM: logind refused to suspend: {error}"
+
+#, rust-format
+msgid "koemaWM: o logind recusou marcar a sessão como bloqueada: {error}"
+msgstr "koemaWM: logind refused to mark the session as locked: {error}"
+
+#, rust-format
+msgid "koemaWM: o logind recusou o inibidor de suspensão: {error}"
+msgstr "koemaWM: logind refused the suspend inhibitor: {error}"
+
+msgid "Leitor de tela desativado."
+msgstr "Screen reader off."
+
+#, rust-format
+msgid "{option} precisa de um valor"
+msgstr "{option} needs a value"
+
+#, rust-format
+msgid "--monitors precisa de um número inteiro de 1 a {max}, não {value}"
+msgstr "--monitors needs a whole number from 1 to {max}, not {value}"
+
+#, rust-format
+msgid "--scale precisa de MONITOR=ESCALA, com a escala entre 1 e 3 em passos de 0,25, não {value}"
+msgstr "--scale needs MONITOR=SCALE, with the scale between 1 and 3 in steps of 0.25, not {value}"
+
+msgid "--login precisa de -c COMANDO, a tela de login"
+msgstr "--login needs -c COMMAND, the login screen"
+
+msgid ""
+"uso: koemawm [-c COMANDO] [--shell CAMINHO | --no-shell] [--window [--monitors N] | --real-session] [--scale MONITOR=ESCALA]... [--lists-for-all-apps] [--login]\n"
+"--lists-for-all-apps: a lista de janelas e a das Áreas de Trabalho ficam abertas a todos os aplicativos, não só ao Koema Shell; qualquer aplicativo pode então trazer a própria janela para a frente, fechar ou minimizar as de outros e trocar de Área de Trabalho.\n"
+"--login: o modo de tela de login; o COMANDO é a tela de login, inteira em todos os monitores, sem atalhos (só a troca de TTY), sem Koema Shell, ociosidade e XWayland, e o koemaWM termina quando ela termina."
+msgstr ""
+"usage: koemawm [-c COMMAND] [--shell PATH | --no-shell] [--window [--monitors N] | --real-session] [--scale MONITOR=SCALE]... [--lists-for-all-apps] [--login]\n"
+"--lists-for-all-apps: the window list and the workspace list are open to all apps, not only Koema Shell; any app can then bring its own window to the front, close or minimize those of others, and switch workspaces.\n"
+"--login: the login screen mode; the COMMAND is the login screen, fullscreen on all monitors, with no shortcuts (only TTY switching), no Koema Shell, idle handling or XWayland, and koemaWM exits when it exits."
+
+#, rust-format
+msgid "koemaWM: socket Wayland {socket}"
+msgstr "koemaWM: Wayland socket {socket}"
+
+msgid "koemaWM: o koema-shell não está na pasta do koemawm; seguindo sem o Koema Shell. Compile-o com `cargo build` ou indique o executável com `--shell CAMINHO`."
+msgstr "koemaWM: koema-shell is not in the koemawm folder; continuing without Koema Shell. Build it with `cargo build` or give the executable with `--shell PATH`."
+
+msgid "koemaWM: sem o koema-lock (ao lado do koemawm ou no PATH) e o arquivo do PAM (/etc/pam.d/koema-lock); a sessão segue sem bloqueio, sem apagar a tela nem suspender por ociosidade."
+msgstr "koemaWM: koema-lock (next to koemawm or in PATH) and the PAM file (/etc/pam.d/koema-lock) are missing; the session continues without locking, without turning off the screen or suspending when idle."
+
+#, rust-format
+msgid "koemaWM: a tela de login terminou com o código {code}"
+msgstr "koemaWM: the login screen exited with code {code}"
+
+msgid "koemaWM: já há uma sessão gráfica ativa neste usuário; o autostart é dela."
+msgstr "koemaWM: there is already an active graphical session for this user; that session handles autostart."
+
+msgid "koemaWM: não consegui iniciar o koema-session.target; a sessão segue sem autostart."
+msgstr "koemaWM: could not start koema-session.target; the session continues without autostart."
+
+msgid "koemaWM: não consegui encerrar o koema-session.target."
+msgstr "koemaWM: could not stop koema-session.target."
+
+#, rust-format
+msgid "koemaWM: sem canal de consultas, o Painel de Configurações não saberá dos monitores e dispositivos: {error}"
+msgstr "koemaWM: no query channel, so Settings will not know about monitors and devices: {error}"
+
+msgid "a variável XDG_RUNTIME_DIR não existe"
+msgstr "the XDG_RUNTIME_DIR variable does not exist"
+
+#, rust-format
+msgid "koemaWM: o Gênio não compilou; as janelas encolhem ao minimizar ({error})"
+msgstr "koemaWM: Genie did not compile; windows shrink when minimized ({error})"
+
+#, rust-format
+msgid "koemaWM: o Desfoque falhou e fica desligado; a tela segue sem ele ({error})"
+msgstr "koemaWM: blur failed and is turned off; the screen continues without it ({error})"
+
+#, rust-format
+msgid "koemaWM: desenho por {renderer}; nível de qualidade em vigor: {level}"
+msgstr "koemaWM: rendering with {renderer}; quality level in effect: {level}"
+
+#, rust-format
+msgid "koemaWM: {drawn} quadros desenhados e {skipped} verificações sem mudança em {seconds} s"
+msgstr "koemaWM: {drawn} frames drawn and {skipped} checks with no change in {seconds} s"
+
+#, rust-format
+msgid "koemaWM: o leitor de tela falhou {count} vezes em menos de {seconds} s e não será reiniciado de novo. Último motivo: {reason}"
+msgstr "koemaWM: the screen reader failed {count} times in less than {seconds} s and will not be restarted. Last reason: {reason}"
+
+#, rust-format
+msgid "koemaWM: o leitor de tela terminou ({reason}); reiniciando em {seconds} s"
+msgstr "koemaWM: the screen reader ended ({reason}); restarting in {seconds} s"
+
+msgid "koemaWM: não foi possível gravar a escolha do leitor de tela:"
+msgstr "koemaWM: the screen reader choice could not be saved:"
+
+#, rust-format
+msgid "koemaWM: sem o barramento da sessão: o pedido de tela ligada dos programas não funciona ({error})."
+msgstr "koemaWM: no session bus: the keep-screen-on request from programs does not work ({error})."
+
+#, rust-format
+msgid "koemaWM: {app} mantém a tela ligada: {reason}"
+msgstr "koemaWM: {app} keeps the screen on: {reason}"
+
+#, rust-format
+msgid "koemaWM: {error}"
+msgstr "koemaWM: {error}"
+
+msgid "koemaWM: outro programa responde por org.freedesktop.ScreenSaver; os pedidos de tela ligada vão a ele."
+msgstr "koemaWM: another program handles org.freedesktop.ScreenSaver; keep-screen-on requests go to it."
+
+msgid "Capturas de tela"
+msgstr "Screenshots"
+
+#, rust-format
+msgid "Captura de tela de {}"
+msgstr "Screenshot from {}"
+
+#, rust-format
+msgid "koemaWM: o Koema Shell falhou {count} vezes em menos de {seconds} s e não será reiniciado de novo. Último motivo: {reason}"
+msgstr "koemaWM: Koema Shell failed {count} times in less than {seconds} s and will not be restarted again. Last reason: {reason}"
+
+#, rust-format
+msgid "koemaWM: o Koema Shell terminou ({reason}); reiniciando em {seconds} s"
+msgstr "koemaWM: Koema Shell exited ({reason}); restarting in {seconds} s"
+
+#, rust-format
+msgid "koemaWM: o aplicativo {app} não foi encontrado"
+msgstr "koemaWM: the app {app} was not found"
+
+#, rust-format
+msgid "koemaWM: o comando do aplicativo {app} não pôde ser lido"
+msgstr "koemaWM: the command of the app {app} could not be read"
+
+#, rust-format
+msgid "koemaWM: não foi possível abrir {program}: {error}"
+msgstr "koemaWM: could not open {program}: {error}"
+
+msgid "koemaWM: o teclado pedido não existe; usando o teclado us"
+msgstr "koemaWM: the requested keyboard layout does not exist; using the us layout"
+
+#, rust-format
+msgid "koemaWM: a regra manda a janela para a Área de Trabalho {number}, que não existe; ela abre na Área que está na tela"
+msgstr "koemaWM: the rule sends the window to workspace {number}, which does not exist; it opens in the workspace on screen"
+
+#, rust-format
+msgid "não foi possível tomar o assento ({error}). Rode o koemawm num TTY, numa sessão do systemd-logind ou com o seatd."
+msgstr "could not take the seat ({error}). Run koemawm on a TTY, in a systemd-logind session, or with seatd."
+
+#, rust-format
+msgid "nenhuma placa de vídeo encontrada no assento {seat}."
+msgstr "no graphics card found on seat {seat}."
+
+#, rust-format
+msgid "a placa de vídeo {card} não pôde ser usada ({error})."
+msgstr "the graphics card {card} could not be used ({error})."
+
+#, rust-format
+msgid "o libinput não conseguiu ler os dispositivos de entrada do assento {seat}."
+msgstr "libinput could not read the input devices of seat {seat}."
+
+#, rust-format
+msgid "nenhum monitor ligado à placa de vídeo {card}."
+msgstr "no monitor connected to the graphics card {card}."
+
+#, rust-format
+msgid "koemaWM: não foi possível ir para o TTY {vt} ({error})"
+msgstr "koemaWM: could not switch to TTY {vt} ({error})"
+
+#, rust-format
+msgid "o laço de eventos falhou ({error})."
+msgstr "the event loop failed ({error})."
+
+#, rust-format
+msgid "o monitor {monitor} ficou apagado: a placa não tem como mostrar mais um."
+msgstr "monitor {monitor} was left off: the card cannot drive another one."
+
+#, rust-format
+msgid "o monitor {monitor} não pôde ser ligado ({error})."
+msgstr "monitor {monitor} could not be turned on ({error})."
+
+msgid "o monitor não informou nenhum modo"
+msgstr "the monitor reported no mode"
+
+#, rust-format
+msgid "o monitor {monitor} não mudou de modo ({error})."
+msgstr "monitor {monitor} did not change mode ({error})."
+
+#, rust-format
+msgid "koemaWM: os monitores não puderam ser lidos ({error})"
+msgstr "koemaWM: the monitors could not be read ({error})"
+
+#, rust-format
+msgid "koemaWM: erro da placa de vídeo ({error})"
+msgstr "koemaWM: graphics card error ({error})"
+
+msgid "koemaWM: os dispositivos de entrada não voltaram"
+msgstr "koemaWM: the input devices did not come back"
+
+#, rust-format
+msgid "koemaWM: a placa de vídeo não voltou ({error})"
+msgstr "koemaWM: the graphics card did not come back ({error})"
+
+#, rust-format
+msgid "koemaWM: o monitor não apagou ({error})"
+msgstr "koemaWM: the monitor did not turn off ({error})"
+
+#, rust-format
+msgid "koemaWM: a placa de vídeo dá a hora do retraço no relógio monotônico; o primeiro foi {ms} ms antes de ser lido"
+msgstr "koemaWM: the graphics card gives the vblank time on the monotonic clock; the first one was {ms} ms before it was read"
+
+msgid "koemaWM: a placa de vídeo não dá a hora do retraço no relógio monotônico; as animações seguem a hora de agora"
+msgstr "koemaWM: the graphics card does not give the vblank time on the monotonic clock; animations follow the current time"
+
+#, rust-format
+msgid "koemaWM: o quadro não chegou ao monitor ({error})"
+msgstr "koemaWM: the frame did not reach the monitor ({error})"
+
+#, rust-format
+msgid "koemaWM: o quadro do monitor {monitor} não pôde ser mostrado ({error})"
+msgstr "koemaWM: the frame of monitor {monitor} could not be shown ({error})"
+
+msgid "o XWayland terminou ao iniciar"
+msgstr "XWayland exited on startup"
+
+#, rust-format
+msgid "koemaWM: o XWayland não pôde ser iniciado ({reason}); seguindo sem aplicativos X11"
+msgstr "koemaWM: XWayland could not be started ({reason}); continuing without X11 apps"
+
+#, rust-format
+msgid "koemaWM: o XWayland caiu {count} vezes em menos de {seconds} s e não será reiniciado de novo; seguindo sem aplicativos X11"
+msgstr "koemaWM: XWayland crashed {count} times in less than {seconds} s and will not be restarted again; continuing without X11 apps"
+
+msgid "koemaWM: o XWayland caiu; reiniciando"
+msgstr "koemaWM: XWayland crashed; restarting"
+
+msgid "não foi possível agendar o reinício"
+msgstr "could not schedule the restart"

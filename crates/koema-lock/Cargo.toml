@@ -1,0 +1,27 @@
+[package]
+name = "koema-lock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The Koema's own lock screen: an ext-session-lock-v1 client in GTK4 that checks the password with PAM"
+
+[dependencies]
+gtk4 = { version = "0.11.5", features = ["v4_22"] }
+# The lock itself: one window per monitor under ext-session-lock-v1 (MIT; same repository and
+# versions of gtk4 and glib as gtk4-layer-shell, which the shell uses).
+gtk4-session-lock = "0.5.0"
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# The sentences of PAM in the Koema's words, the Tema, the clock and the account's photo: the
+# login screen's and the shell's, not copies.
+koema-login = { path = "../koema-login" }
+koema-shell = { path = "../koema-shell" }
+koema-config = { path = "../koema-config" }
+glib = "0.22.11"
+gio = "0.22.11"
+
+[dev-dependencies]
+koemawm = { path = "../koemawm" }
+smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
+# The picture tests' PNGs (the shell's tests/camera), the version koemaWM's tests already use.
+png = "0.18"

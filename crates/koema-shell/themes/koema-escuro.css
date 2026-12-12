@@ -1,0 +1,1250 @@
+/* Koema Escuro: o Tema padrão do Koema Shell.
+ *
+ * Um Tema é um arquivo CSS do GTK4 (https://docs.gtk.org/gtk4/css-properties.html).
+ * Para criar o seu, copie este arquivo para ~/.config/koema/themes/, mude o que quiser e
+ * escolha-o em ~/.config/koema/shell.toml:
+ *
+ *     theme = "meu-tema.css"
+ *
+ * O Koema Shell aplica o Tema assim que o arquivo é salvo. Se o CSS tiver erro, o Tema em vigor
+ * continua e o erro aparece na faixa de erros, acima da Barra de Tarefas, com arquivo, linha e
+ * motivo.
+ *
+ * Elementos que um Tema pode estilizar (nomes estáveis):
+ *
+ *     .taskbar   a Barra de Tarefas, uma em cada monitor, presa à borda de baixo; a altura
+ *                dela é o min-height, e o fundo fica sobre o Vidro Líquido
+ *       .taskbar-small, .taskbar-medium, .taskbar-large   a mesma barra, com uma destas
+ *                classes conforme o taskbar_size do shell.toml: cada uma pode ter o seu
+ *                min-height e o -gtk-icon-size dos ícones; um Tema sem elas tem um tamanho só
+ *
+ *   As zonas da barra, caixas dentro de .taskbar:
+ *     .taskbar-center           ao centro: o botão do Menu Iniciar e os aplicativos
+ *       .taskbar-start-button   o botão do Menu Iniciar, uma image com o símbolo do Koema
+ *                               (o do Tema embutido em vigor; num Tema do usuário, o do
+ *                               Koema Escuro ou o de -koema-start-symbol, abaixo); o
+ *                               tamanho dele é o -gtk-icon-size
+ *       .taskbar-apps           os aplicativos fixados e os abertos, um botão .taskbar-app para
+ *                               cada um
+ *         .taskbar-app-menu     o menu do botão direito de um deles, um menu do GTK
+ *                               (popover.menu); a caixa visível é o nó contents dentro dele, e
+ *                               cada item um modelbutton
+ *       .taskbar-workspaces     o alternador de Áreas de Trabalho, depois do botão do Menu
+ *                               Iniciar: um togglebutton .taskbar-workspace para cada Área do
+ *                               monitor, com o número; :checked na visível
+ *         .taskbar-app          o botão de um aplicativo, com o ícone dele (image); o tamanho
+ *                               do ícone é o -gtk-icon-size
+ *         .taskbar-preview      a prévia de janela, que aparece acima do ícone de um
+ *                               aplicativo aberto com o ponteiro parado nele: um popover do
+ *                               GTK (a caixa visível é o nó contents), com um botão
+ *                               .taskbar-preview-window por janela (a imagem, um picture, e o
+ *                               título, um label; .active na janela ativa) e, sobre cada
+ *                               um, o botão .taskbar-preview-close, que fecha a janela
+ *         .taskbar-app.active   o do aplicativo da janela ativa
+ *         .taskbar-item         um item da barra que não é botão (o do Menu Iniciar, o relógio),
+ *                               para o teclado; com Mod+B o teclado anda pelos botões e por eles,
+ *                               e o que o tem leva :focus-visible
+ *         .taskbar-app.closed   o de um aplicativo fixado sem janela aberta
+ *     .taskbar-right            à direita: a bandeja e o relógio
+ *       .taskbar-tray           a bandeja: os ícones dos aplicativos em segundo plano
+ *         .taskbar-tray-item    o botão de cada ícone, com a classe .flat do GTK; o ícone é
+ *                               uma image dentro dele (-gtk-icon-size muda o tamanho)
+ *         .taskbar-tray-menu    o menu de um ícone (botão direito), um menu do GTK
+ *                               (popover.menu, como .taskbar-app-menu), com os itens que o
+ *                               aplicativo manda
+ *       .taskbar-sharing        o sinal de tela compartilhada (uma image, vermelha), só
+ *                               enquanto o portal de compartilhamento recebe imagens
+ *       .taskbar-clock          o relógio, um texto com a hora sobre a data; um clique nele
+ *                               abre o Painel de calendário
+ *       .taskbar-show-desktop   a faixa de mostrar a área de trabalho, um botão colado à
+ *                               borda da tela, depois do relógio; a largura é o min-width
+ *
+ *     .island    cada barra da Ilha, em cada monitor, flutuando junto da borda de cima, com
+ *                a largura dos Widgets ou a do monitor (width no island.toml); a altura dela
+ *                é o min-height, e o fundo fica sobre o Vidro Líquido. Uma barra sem nenhum Widget
+ *                para mostrar não é desenhada, e o espaço dela continua reservado. A distância
+ *                até a borda é do Koema Shell: uma margin aqui ficaria dentro do Desfoque
+ *
+ *   As zonas de cada barra da Ilha, caixas dentro de .island, com os Widgets em ordem (o
+ *   border-spacing é o espaço entre eles):
+ *     .island-left              à esquerda
+ *     .island-center            ao centro
+ *     .island-right             à direita
+ *       .island-clock           o relógio, um texto com a hora sobre a data, no formato do
+ *                               shell.toml, como o da barra
+ *       .island-keyboard-layout o layout do teclado em vigor, um button com o código (br, us)
+ *                               e o nome completo na dica; um clique passa ao seguinte. Com
+ *                               um layout só, não aparece
+ *       .island-tiling-layout   o layout do Tiling da Área de Trabalho do monitor, um button com
+ *                               o nome (Colunas, Grade); um clique passa ao seguinte, o clique
+ *                               direito ao anterior, e a roda percorre. Some com a Área em
+ *                               Flutuante
+ *       .island-stack           a pilha da janela ativa do monitor, numa caixa; some quando a
+ *                               janela ativa não está numa pilha
+ *         .island-stack-window  cada janela da pilha, um button com o ícone do aplicativo e o
+ *                               título na dica; :checked na que está à vista. Um clique a mostra
+ *       .island-notifications   a contagem de Notificações do Histórico, um button com o ícone
+ *                               (image) e o número (label); some com zero, :disabled quando
+ *                               outro programa responde pelas notificações
+ *       .island-quick-settings  o botão que abre os Ajustes rápidos, um button com o ícone
+ *       .island-bluetooth       o Bluetooth, um button com o ícone do estado; .connected
+ *                               com um aparelho conectado
+ *       .island-network         a rede (Wi-Fi ou cabo), um button com o ícone do estado
+ *       .island-do-not-disturb  o Não perturbe, um button com o ícone; :checked quando ligado,
+ *                               :disabled quando outro programa responde pelas notificações
+ *       .island-tiling-control  o controle do Tiling, numa caixa com até três buttons
+ *         .island-tiling-control-button   cada botão, com mais uma classe: .tiling (o Tiling na
+ *                               Área do monitor), .monocle (o monóculo) ou .floating (a janela
+ *                               ativa fora do layout); :checked quando ligado, :disabled quando
+ *                               não se aplica. Os embutidos mostram palavras; um Tema pode pôr
+ *                               ícones por essas classes
+ *       .island-media           o que está tocando e os botões do tocador, numa caixa; fica
+ *                               com a música pausada, e some quando nenhum tocador tem nada
+ *                               carregado
+ *         .island-media-title   o título e os artistas, separados por vírgula: um texto
+ *                               cortado com reticências, o texto inteiro na dica
+ *         .island-media-button  voltar, pausar ou continuar e avançar: três buttons com a
+ *                               classe .flat do GTK e um ícone cada; um clique pede ao tocador
+ *         .island-media-button:disabled  o que o tocador diz não poder atender, esmaecido
+ *       .island-window-title    o título da janela ativa, um texto cortado com reticências
+ *                               (max_length no island.toml), o título inteiro na dica; só na
+ *                               Ilha do monitor da janela, e some sem janela ativa
+ *       .island-volume          o volume da saída de som padrão, um button com o ícone (image)
+ *                               e a porcentagem (label), a mesma na dica; a roda do mouse
+ *                               muda 5% por passo, até 100%, e um clique liga e desliga o mudo
+ *         .island-volume.muted  a saída muda
+ *         .island-volume:disabled  sem saída de som: o ícone de indisponível, sem porcentagem, e
+ *                               a dica "Nenhuma saída de som"; a roda e o clique não fazem nada
+ *       .island-workspaces      as Áreas de Trabalho do monitor da barra, em ordem, um botão
+ *                               .island-workspace para cada
+ *         .island-workspace     o botão de uma Área, um togglebutton com a classe .flat do
+ *                               GTK e o número dela (label); um clique nele vai a ela
+ *         .island-workspace:checked  o da Área visível
+ *   Um Tema que não estiliza a Ilha, ou só parte dela, a mostra como este, com o fundo opaco e
+ *   sem Desfoque, no que não diz.
+ *
+ *   Os Painéis, cada um uma superfície própria acima da barra, junto do que o abriu:
+ *     .calendar-panel           o Painel de calendário: o calendário do GTK (o nó calendar,
+ *                               com o dia de hoje em label.today) e, abaixo, o botão
+ *       .calendar-panel-today   que volta a hoje
+ *     .quick-settings           o Painel dos Ajustes rápidos, aberto pelo botão
+ *                               .taskbar-quick-settings da barra: uma linha por ajuste
+ *       .quick-settings-volume  a linha do volume: o button que silencia, o controle
+ *                               deslizante (scale) e o volume em
+ *       .quick-settings-value   um label; a linha fica :disabled sem saída de som
+ *       .quick-settings-brightness  a linha do brilho de uma tela que o sistema escurece
+ *                               (notebook): um controle deslizante (scale) e o brilho em
+ *                               .quick-settings-value; fica :disabled, com o motivo em
+ *                               .quick-settings-status, quando o sistema recusa a mudança
+ *       .quick-settings-monitors  as linhas do brilho dos monitores externos, pelo cabo: cada
+ *                               uma é uma .quick-settings-brightness, com o nome do monitor
+ *                               em .quick-settings-status quando há mais de um brilho
+ *       .quick-settings-network, .quick-settings-bluetooth  as linhas do Wi-Fi e do
+ *                               Bluetooth: o interruptor (switch), o estado em
+ *       .quick-settings-status  um label, e as redes ao alcance ou os aparelhos pareados,
+ *       .quick-settings-item    cada um um button (.connected o que está em uso, :disabled
+ *                               o que não aceita clique); a linha fica :disabled sem o
+ *                               serviço ou sem o aparelho
+ *       .quick-settings-password  o campo que pede a senha de uma rede nova: um label, um
+ *                               entry, o button que mostra a senha, Cancelar e Conectar
+ *       .quick-settings-power   o menu de energia, no pé: suspender, reiniciar, desligar e
+ *                               sair, cada um um button
+ *       .quick-settings-power-button  (:disabled o que não está livre), e a pergunta
+ *       .quick-settings-confirm de antes de agir: um label, Cancelar e Confirmar
+ *       .quick-settings-error   o erro da última ação, um label
+ *       .calendar-panel-notifications  o Histórico de notificações, em cima do calendário
+ *         .calendar-panel-quiet        a linha do Não perturbe: o nome (label) e o
+ *                                      interruptor (switch, com :checked quando ligado)
+ *         .calendar-panel-title        o título "Notificações" (label)
+ *         .calendar-panel-clear        o botão que esvazia o Histórico
+ *         .calendar-panel-empty        a linha que diz que não há nenhuma, ou que outro
+ *                                      programa responde pelas notificações (label)
+ *         .calendar-panel-notification a entrada de uma Notificação, com os nós de um Aviso
+ *                                      (.notification-app, -summary, -body, -dismiss, -actions,
+ *                                      -action) e a hora em que chegou (.notification-time)
+ *     .start-menu               o Menu Iniciar, que o botão abre: o campo de busca, a lista
+ *                               (um scrolledwindow) e a mensagem de nenhum resultado
+ *       .start-menu-search      o campo de busca, um entry
+ *       .start-menu-list        a lista dos aplicativos, um list com um row para cada; o row
+ *                               escolhido, que Enter abre, é row:selected
+ *       .start-menu-app-menu    o menu do botão direito de um row, um menu do GTK
+ *                               (popover.menu, como .taskbar-app-menu)
+ *         .start-menu-app       o conteúdo de um row: o ícone (image) e o nome (label)
+ *       .start-menu-empty       a mensagem quando a busca não acha nada
+ *
+ *   A faixa de erros, uma superfície própria em cada monitor, logo acima da barra, enquanto um
+ *   arquivo de configuração ou o Tema tem erro:
+ *     .config-errors            a faixa: a lista dos erros e, à direita, o botão que a dispensa
+ *       .config-error           a linha de um erro: o botão que abre o arquivo e o texto
+ *                               (label) com o arquivo, a linha e o motivo
+ *         .config-error-open    o botão que abre o arquivo no editor de texto padrão
+ *       .config-errors-dismiss  o botão que esconde a faixa até aparecer outro erro
+ *   Um Tema que não a estiliza a mostra com fundo escuro e texto claro.
+ *
+ *   O indicador das teclas de volume, microfone e brilho: uma superfície própria no centro, embaixo
+ *   do monitor onde o usuário está, que some sozinha; não pega cliques e não é uma Notificação:
+ *     .key-indicator            o cartão: o ícone e, ao lado, o texto e a barra
+ *       .key-indicator-icon     o ícone (image)
+ *       .key-indicator-label    o texto: "Volume: 45%" (label)
+ *       .key-indicator-bar      a barra do nível (progressbar, com trough e progress)
+ *
+ *   O alternador de janelas (Alt+Tab): uma superfície própria no centro do monitor onde o usuário
+ *   está, que não pega cliques e some quando o koemaWM diz que acabou; desenha o que o koemaWM
+ *   escolhe, sem o teclado:
+ *     .window-switcher          a caixa das entradas (flowbox)
+ *       flowboxchild            uma janela: a imagem (picture), o ícone do aplicativo (image) e o
+ *                               título (label); a selecionada leva :selected
+ *
+ *   Um Aviso, o cartão de uma Notificação: uma superfície própria para cada um, embaixo à direita,
+ *   acima da barra e da faixa de erros, empilhados para cima:
+ *     .notification             o Aviso; com .critical quando a Notificação é urgente
+ *       .notification-picture   a imagem ou o ícone (image), quando há
+ *       .notification-app       o nome do aplicativo (label)
+ *       .notification-urgent    a palavra "Urgente" (label), só no urgente
+ *       .notification-dismiss   o botão que dispensa a Notificação
+ *       .notification-summary   o título (label)
+ *       .notification-body      o texto (label), quando há
+ *       .notification-actions   a linha dos botões das ações, quando o aplicativo manda alguma
+ *         .notification-action  o botão de uma ação
+ *     Com .activatable quando o clique no Aviso faz a ação padrão do aplicativo.
+ *   Um Tema que não o estiliza o mostra com fundo escuro e texto claro.
+ *     .password-backdrop      o fundo do pedido de senha de administrador, que cobre a tela
+ *       .password-window      o cartão no meio, com o ícone, a mensagem, quem digita (um
+ *                             dropdown se são vários), o campo da senha, os botões e,
+ *                             em .password-notice (label), o que o PAM disse, e em .password-error (label),
+ *                             o que a última tentativa disse
+ *
+ * O Desfoque atrás da barra, da Ilha, de cada Painel e da faixa de erros é declarado na regra
+ * dele, pela classe sozinha (.taskbar, .island, .calendar-panel, .quick-settings, .start-menu, .config-errors,
+ * .notification),
+ * com propriedades que só o Koema Shell lê:
+ *
+ *     -koema-blur-strength        a força, de 0 (nenhum) a 1 (o mais forte); sem ela, nada
+ *     -koema-blur-corner-radius   o raio dos cantos da região desfocada, em px, como 12px
+ *
+ * A região desfocada é a superfície inteira: a de cada barra da Ilha também, sem um Desfoque
+ * para cada zona. O raio deve ser o mesmo do border-radius, e no máximo a metade da altura.
+ *
+ * No lugar do Desfoque, o mesmo elemento pode ter o Vidro Líquido: o fundo borrado dobra junto
+ * à borda, como na borda de um vidro grosso, com um brilho de borda do lado da luz e uma sombra
+ * em volta. Basta -koema-glass: on; as outras partes são opcionais, com o padrão entre
+ * parênteses:
+ *
+ *     -koema-glass                    on ou off (off deixa só o Desfoque)
+ *     -koema-glass-refraction         quanto o fundo dobra na borda, de 0 a 1 (0.5)
+ *     -koema-glass-refraction-width   a largura da faixa que dobra, em px (12px); nunca mais
+ *                                     larga que o raio dos cantos; com cantos retos, que metade do lado menor
+ *     -koema-glass-rim                a intensidade do brilho de borda, de 0 a 1 (0.6)
+ *     -koema-glass-rim-width          a largura dele, em px (3px)
+ *     -koema-glass-rim-color          a cor dele, uma cor do CSS, como white, #ffffff99 ou
+ *                                     rgba(255, 255, 255, 0.6), sem @define-color (white)
+ *     -koema-glass-shadow             a intensidade da sombra, de 0 a 1 (0.35); 0 tira a sombra
+ *     -koema-glass-shadow-color       a cor dela, como a do brilho (black)
+ *     -koema-glass-shadow-size        até onde ela vai além da borda, em px (16px)
+ *
+ * Os dois Temas embutidos usam o vidro na barra, na Ilha e nos dois Painéis, com a refração
+ * em 1 para ela aparecer sob o fundo, e a sombra só no que flutua (a barra declara
+ * -koema-glass-shadow: 0).
+ *
+ * Com o vidro, -koema-blur-strength é o Desfoque debaixo dele: sem ela, 0.375; 0 é o vidro sem
+ * borrão. O blur_strength do shell.toml multiplica só esse Desfoque, e com 0 o vidro fica, sem
+ * borrão. O fundo do elemento é a tonalidade do vidro. Um koemaWM sem o Vidro Líquido desenha
+ * só o Desfoque debaixo dele.
+ *
+ * O símbolo do botão do Menu Iniciar é trocado na regra .taskbar-start-button, pela classe
+ * sozinha, com outra propriedade que só o Koema Shell lê:
+ *
+ *     -koema-start-symbol         url("arquivo.svg"), um SVG, relativo à pasta do Tema ou
+ *                                 absoluto; sem ela, o símbolo do Koema Escuro
+ *
+ * Uma propriedade -koema- em outro seletor, ou com valor fora disso, é erro de Tema. Os menus
+ * do botão direito não têm Desfoque: cada um é uma superfície à parte, sem região própria;
+ * um fundo translúcido neles mostraria o que está atrás sem borrão.
+ *
+ * O tema do GTK da área de trabalho (o Breeze, o Adwaita) também estiliza esses nós, com
+ * menos força que o Tema: o que o Tema não diz sai com as cores dele, que podem ser as de
+ * um tema escuro sob um Tema claro. Por isso cada nó que o Koema Shell mostra recebe aqui
+ * fundo e cor, mesmo quando é para não ter fundo (background: none) ou herdar a cor
+ * (color: inherit).
+ *
+ * Identidade do KoemaOS: fonte Inter; cantos de 4, 8 e 12 px; paleta abaixo.
+ *
+ *     fundo da barra     rgb(26, 31, 39), translúcido (68%) sobre o vidro
+ *     texto              rgb(240, 242, 246)
+ *     texto apagado      rgb(128, 136, 150), só no traço de um aplicativo aberto: um
+ *                        texto apagado não chega a 4,5 para 1 sobre o vidro
+ *     borda              rgb(64, 71, 84)
+ *     destaque           rgb(74, 144, 226)
+ */
+
+.taskbar {
+  min-height: 48px;
+  /* translúcido, para a refração do vidro aparecer; mais transparente, o texto não chega a
+     4,5 para 1 sobre um papel de parede claro */
+  background: rgba(26, 31, 39, 0.68);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  /* a barra ocupa a borda inteira: sem cantos; uma borda somaria à altura */
+  border-radius: 0;
+  -koema-blur-strength: 0.375;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+  /* a barra encosta na borda: não flutua, então sem sombra */
+  -koema-glass-shadow: 0;
+}
+
+.taskbar-sharing {
+  color: #e5484d;
+}
+
+.taskbar-clock {
+  padding: 0 12px;
+  /* a barra nunca tem o teclado, e o tema do GTK pinta o texto de janela sem foco */
+  color: inherit;
+  font-size: 12px;
+  /* algarismos de largura igual: o relógio não muda de largura a cada minuto */
+  font-feature-settings: "tnum";
+}
+
+/* a Ilha: flutua sobre o papel de parede, com os cantos arredondados */
+.island {
+  min-height: 40px;
+  padding: 0 4px;
+  border-radius: 12px;
+  background: rgba(26, 31, 39, 0.68);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  -koema-blur-strength: 0.375;
+  -koema-blur-corner-radius: 12px;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+}
+
+/* uma zona vazia não ocupa nada: o espaço fica entre os Widgets */
+.island-left,
+.island-center,
+.island-right {
+  border-spacing: 4px;
+}
+
+/* as zonas ficam mais longe uma da outra que dois Widgets da mesma zona */
+.island-center {
+  margin: 0 12px;
+}
+
+.island-clock {
+  padding: 0 8px;
+  /* a Ilha nunca tem o teclado, como a barra */
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+/* um botão: o fundo e a altura que o tema do GTK dá a um botão não valem na Ilha */
+.island-keyboard-layout {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+
+.island-keyboard-layout:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.island-notifications,
+.island-quick-settings,
+.island-bluetooth,
+.island-network {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+
+.island-bluetooth.connected {
+  color: rgb(122, 176, 240);
+}
+
+.island-notifications:hover,
+.island-quick-settings:hover,
+.island-bluetooth:hover,
+.island-network:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.island-notifications:disabled,
+.island-do-not-disturb:disabled {
+  opacity: 0.5;
+}
+
+.island-do-not-disturb {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.island-do-not-disturb:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.island-do-not-disturb:checked {
+  background: rgb(74, 144, 226);
+  color: rgb(255, 255, 255);
+}
+
+.island-tiling-layout {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+
+.island-tiling-layout:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.island-stack-window,
+.island-tiling-control-button {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  -gtk-icon-size: 18px;
+}
+
+.island-stack-window label,
+.island-tiling-control-button label {
+  color: inherit;
+}
+
+.island-stack-window:hover,
+.island-tiling-control-button:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.island-stack-window:checked,
+.island-tiling-control-button:checked {
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  box-shadow: inset 0 -2px rgb(74, 144, 226);
+}
+
+.island-tiling-control-button:disabled {
+  opacity: 0.4;
+}
+
+.island-media-title {
+  padding: 0 6px;
+  color: inherit;
+  font-size: 13px;
+}
+
+.island-media-button {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+.island-media-button:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+/* esmaecido: o tocador diz que não pode */
+.island-media-button:disabled {
+  background: transparent;
+  color: rgba(240, 242, 246, 0.35);
+}
+
+/* um botão como o do layout do teclado; mudo, só o ícone muda (um texto apagado não se
+   leria sobre o vidro); sem saída, esmaecido */
+.island-volume {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+.island-volume:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+/* o texto toma a cor do botão: o tema do GTK pinta o texto de janela sem foco */
+.island-volume label {
+  color: inherit;
+}
+
+.island-volume.muted {
+  color: inherit;
+}
+
+.island-volume:disabled {
+  opacity: 0.55;
+}
+
+/* esmaecido uma vez só, legível: o tema do GTK apaga de novo o ícone desabilitado */
+.island-volume:disabled image {
+  -gtk-icon-filter: none;
+}
+
+.island-window-title {
+  padding: 0 8px;
+  color: inherit;
+  font-size: 13px;
+}
+
+/* cada Área um número; a visível como o aplicativo ativo: fundo claro e traço de destaque */
+.island-workspace {
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+/* o número toma a cor do botão: o tema do GTK pinta o texto de janela sem foco */
+.island-workspace label {
+  color: inherit;
+}
+
+.island-workspace:checked {
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  box-shadow: inset 0 -2px rgb(74, 144, 226);
+}
+
+/* aberto: um traço apagado embaixo; ativo: fundo claro e traço de destaque; fixado e
+   fechado: sem traço */
+/* os tamanhos da barra (taskbar_size no shell.toml): a média é a das regras de sempre */
+.taskbar-small {
+  min-height: 40px;
+}
+
+.taskbar-small .taskbar-app,
+.taskbar-small .taskbar-start-button {
+  -gtk-icon-size: 20px;
+}
+
+.taskbar-small .taskbar-workspace {
+  margin: 6px 1px;
+}
+
+.taskbar-large {
+  min-height: 60px;
+}
+
+.taskbar-large .taskbar-app,
+.taskbar-large .taskbar-start-button {
+  -gtk-icon-size: 32px;
+}
+
+.taskbar-large .taskbar-workspace {
+  margin: 12px 1px;
+}
+
+.taskbar-large .taskbar-clock {
+  font-size: 13px;
+}
+
+/* o alternador de Áreas de Trabalho da barra: cada Área um número; a visível como o
+   aplicativo ativo */
+.taskbar-workspaces {
+  margin: 0 4px;
+}
+
+.taskbar-workspace {
+  margin: 8px 1px;
+  padding: 0 8px;
+  min-width: 12px;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+.taskbar-workspace label {
+  color: inherit;
+}
+
+.taskbar-workspace:checked {
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  box-shadow: inset 0 -2px rgb(74, 144, 226);
+}
+
+.taskbar-app {
+  margin: 4px 2px;
+  color: inherit;
+  padding: 0 8px;
+  border-radius: 4px;
+  -gtk-icon-size: 24px;
+  box-shadow: inset 0 -2px rgb(128, 136, 150);
+}
+
+.taskbar-app.active {
+  background: rgba(240, 242, 246, 0.08);
+  box-shadow: inset 0 -3px rgb(74, 144, 226);
+}
+
+.taskbar-app.closed {
+  box-shadow: none;
+}
+
+/* os ícones simbólicos tomam a cor do texto */
+.taskbar-tray-item {
+  color: inherit;
+}
+
+.calendar-panel {
+  padding: 12px;
+  /* o raio do Desfoque acompanha o dos cantos */
+  border-radius: 12px;
+  background: rgba(26, 31, 39, 0.68);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  -koema-blur-strength: 0.375;
+  -koema-blur-corner-radius: 12px;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+}
+
+/* o calendário do GTK sem moldura nem cores próprias: as do Painel */
+.calendar-panel calendar {
+  background: none;
+  color: inherit;
+  border: none;
+}
+
+/* o mês e o ano: o tema do GTK pode lhes dar uma cor própria */
+.calendar-panel calendar > header {
+  color: inherit;
+}
+
+/* hoje: o destaque num traço, não no texto, que sobre o vidro não se leria */
+.calendar-panel calendar > grid > label.today {
+  color: inherit;
+  font-weight: bold;
+  box-shadow: inset 0 -2px rgb(74, 144, 226);
+}
+
+/* os dias dos meses vizinhos: o tema do GTK os apaga, e apagados não se leem sobre o vidro */
+.calendar-panel calendar > grid > label.other-month {
+  color: inherit;
+}
+
+/* o dia escolhido, hoje inclusive, sobre a cor de destaque */
+.calendar-panel calendar > grid > label:selected {
+  /* mais escuro que o destaque: o branco sobre ele chega a 4,5 para 1 */
+  background-color: rgb(46, 110, 190);
+  color: rgb(255, 255, 255);
+}
+
+.calendar-panel-today {
+  margin-top: 8px;
+}
+
+.calendar-panel button {
+  background: rgba(240, 242, 246, 0.05);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+.quick-settings {
+  padding: 12px;
+  /* o raio do Desfoque acompanha o dos cantos */
+  border-radius: 12px;
+  background: rgba(26, 31, 39, 0.68);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  -koema-blur-strength: 0.375;
+  -koema-blur-corner-radius: 12px;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+}
+
+.quick-settings button {
+  color: inherit;
+}
+
+.quick-settings scale trough {
+  background: rgba(240, 242, 246, 0.16);
+}
+
+.quick-settings scale slider {
+  background: rgb(240, 242, 246);
+}
+
+.quick-settings scale highlight {
+  background: rgb(82, 148, 226);
+}
+
+.quick-settings switch {
+  background: rgba(240, 242, 246, 0.16);
+}
+
+.quick-settings switch:checked {
+  background: rgb(82, 148, 226);
+}
+
+.quick-settings switch slider {
+  background: rgb(240, 242, 246);
+}
+
+.quick-settings-value {
+  min-width: 40px;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+/* a dimmed label keeps the Painel's colour: GTK's own grey is for its own background */
+.quick-settings label:disabled {
+  color: inherit;
+}
+
+.quick-settings-volume:disabled,
+.quick-settings-brightness:disabled,
+.quick-settings-bluetooth:disabled,
+.quick-settings-network:disabled,
+.quick-settings-item:disabled {
+  opacity: 0.55;
+}
+
+.quick-settings-status {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.quick-settings-item {
+  min-height: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: transparent;
+  font-weight: normal;
+}
+
+.quick-settings-item:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.quick-settings-item.connected {
+  color: rgb(122, 176, 240);
+}
+
+.quick-settings-power-button {
+  min-height: 0;
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.quick-settings-power-button:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.quick-settings-power-button:disabled {
+  opacity: 0.55;
+}
+
+.quick-settings-error {
+  color: rgb(255, 140, 130);
+  font-size: 12px;
+}
+
+/* a barra pelo teclado (Mod+B): o item com o teclado ganha um contorno de destaque */
+.taskbar button:focus-visible,
+.taskbar .taskbar-item:focus-visible {
+  outline: 2px solid rgb(74, 144, 226);
+  outline-offset: -2px;
+}
+
+/* a faixa de mostrar a área de trabalho: estreita, colada à borda da tela, com a altura da
+   barra; uma linha fina a separa do relógio */
+.taskbar-show-desktop {
+  min-width: 8px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: inset 1px 0 rgba(240, 242, 246, 0.25);
+}
+
+.taskbar-show-desktop:hover,
+.taskbar-show-desktop:focus-visible {
+  background: rgba(240, 242, 246, 0.12);
+}
+
+.taskbar-quick-settings {
+  margin: 4px 2px;
+  padding: 0 8px;
+  border-radius: 4px;
+  color: inherit;
+}
+
+/* do mesmo tamanho que o botão de um aplicativo */
+.taskbar-start-button {
+  margin: 4px 2px;
+  padding: 0 8px;
+  border-radius: 4px;
+  -gtk-icon-size: 24px;
+}
+
+.taskbar-start-button:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.start-menu {
+  min-width: 400px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(26, 31, 39, 0.68);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  -koema-blur-strength: 0.375;
+  -koema-blur-corner-radius: 12px;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+}
+
+.start-menu-search {
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+/* a dica do campo vazio: o tema do GTK a apaga, e apagada não se lê sobre o vidro */
+.start-menu-search > text > placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+/* a mesma altura com e sem resultado: o Menu não muda de tamanho enquanto se digita */
+.start-menu scrolledwindow,
+.start-menu-empty {
+  min-height: 480px;
+}
+
+.start-menu-list {
+  background: none;
+  color: inherit;
+}
+
+.start-menu-list > row {
+  padding: 6px 8px;
+  border-radius: 8px;
+  /* o tema do GTK pode pintar as linhas de uma lista */
+  background: none;
+}
+
+/* o aplicativo escolhido, que Enter abre */
+.start-menu-list > row:selected {
+  /* fraco: mais claro, o fundo do texto sobre o vidro baixaria o contraste */
+  background: rgba(74, 144, 226, 0.25);
+  color: inherit;
+}
+
+.start-menu-app image {
+  margin-right: 12px;
+  -gtk-icon-size: 24px;
+}
+
+/* com a cor do texto: apagada, não se leria sobre o vidro */
+.start-menu-empty {
+  color: inherit;
+}
+
+/* os menus do botão direito: opacos, sem Desfoque */
+/* a prévia de janela: uma caixa como a dos menus, sem Desfoque (é uma superfície à parte),
+   com uma entrada por janela */
+.taskbar-preview > contents {
+  padding: 8px;
+  border: 1px solid rgb(64, 71, 84);
+  border-radius: 12px;
+  background: rgb(26, 31, 39);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+}
+
+.taskbar-preview-window {
+  padding: 6px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 12px;
+}
+
+.taskbar-preview-window:hover {
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.taskbar-preview-window.active {
+  box-shadow: inset 0 -2px rgb(74, 144, 226);
+}
+
+.taskbar-preview-window label {
+  color: inherit;
+}
+
+.taskbar-preview-window picture {
+  border-radius: 4px;
+}
+
+/* o X de cada janela: só aparece com o ponteiro na entrada dela */
+.taskbar-preview-close {
+  margin: 8px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgb(26, 31, 39);
+  color: rgb(240, 242, 246);
+  opacity: 0;
+}
+
+overlay:hover > .taskbar-preview-close,
+.taskbar-preview-close:focus-visible {
+  opacity: 1;
+}
+
+.taskbar-preview-close:hover {
+  background: rgb(200, 60, 60);
+  color: rgb(255, 255, 255);
+}
+
+.taskbar-app-menu > contents,
+.taskbar-tray-menu > contents,
+.start-menu-app-menu > contents {
+  padding: 4px;
+  border: 1px solid rgb(64, 71, 84);
+  border-radius: 8px;
+  background: rgb(26, 31, 39);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+}
+
+.taskbar-app-menu > arrow,
+.taskbar-tray-menu > arrow,
+.start-menu-app-menu > arrow {
+  border-color: rgb(64, 71, 84);
+  background: rgb(26, 31, 39);
+}
+
+.taskbar-app-menu modelbutton,
+.taskbar-tray-menu modelbutton,
+.start-menu-app-menu modelbutton {
+  border-radius: 4px;
+  background: none;
+}
+
+.taskbar-app-menu modelbutton:hover,
+.taskbar-tray-menu modelbutton:hover,
+.start-menu-app-menu modelbutton:hover {
+  background: rgba(74, 144, 226, 0.35);
+}
+
+/* a faixa de erros: quase opaca, para ler sobre qualquer janela; um traço de destaque em cima */
+.config-errors {
+  padding: 4px 8px;
+  background: rgba(26, 31, 39, 0.9);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+  box-shadow: inset 0 2px rgb(74, 144, 226);
+  -koema-blur-strength: 0.375;
+}
+
+.config-error label {
+  color: inherit;
+}
+
+.config-error-open,
+.config-errors-dismiss {
+  margin: 2px 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+/* o indicador das teclas de volume, microfone e brilho: embaixo, no centro; o texto diz o valor,
+   a barra só o acompanha */
+.key-indicator {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgb(26, 31, 39);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.key-indicator label {
+  color: inherit;
+}
+
+.key-indicator-icon {
+  color: inherit;
+}
+
+.key-indicator-bar trough {
+  min-height: 6px;
+  border-radius: 3px;
+  background: rgba(240, 242, 246, 0.2);
+}
+
+.key-indicator-bar progress {
+  min-height: 6px;
+  border-radius: 3px;
+  background: rgb(240, 242, 246);
+}
+
+/* o alternador de janelas: uma caixa só, no centro do monitor, com uma entrada por janela (a imagem,
+   o ícone do aplicativo e o título); a selecionada leva o destaque */
+.window-switcher {
+  padding: 14px;
+  border: 1px solid rgb(64, 71, 84);
+  border-radius: 14px;
+  background: rgb(26, 31, 39);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+}
+
+.window-switcher flowboxchild {
+  padding: 8px;
+  border-radius: 10px;
+  color: inherit;
+}
+
+.window-switcher flowboxchild:selected {
+  background: rgba(74, 144, 226, 0.35);
+  box-shadow: inset 0 -2px rgb(74, 144, 226);
+}
+
+.window-switcher label {
+  color: inherit;
+}
+
+.window-switcher picture {
+  border-radius: 4px;
+}
+
+/* um Aviso: o vidro dos Painéis, com o nome do aplicativo discreto e o título em destaque */
+.notification {
+  padding: 12px;
+  /* o raio do Desfoque acompanha o dos cantos */
+  border-radius: 12px;
+  background: rgba(26, 31, 39, 0.68);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  -koema-blur-strength: 0.375;
+  -koema-blur-corner-radius: 12px;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+}
+
+.notification label {
+  color: inherit;
+}
+
+.notification-app {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.notification-summary {
+  font-weight: 600;
+}
+
+/* o urgente: um traço à esquerda e a palavra, não só a cor */
+.notification.critical {
+  box-shadow: inset 3px 0 rgb(255, 196, 87);
+}
+
+.notification label.notification-urgent {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgb(255, 196, 87);
+}
+
+.notification-dismiss {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+.notification-dismiss:hover {
+  background: rgb(74, 144, 226);
+}
+
+.notification-actions {
+  margin-top: 8px;
+}
+
+.notification-action {
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+.notification-action:hover {
+  background: rgb(74, 144, 226);
+}
+
+.notification-action:focus-visible {
+  outline: 2px solid rgb(74, 144, 226);
+}
+
+/* o Histórico de notificações, em cima do calendário */
+.calendar-panel-notifications {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgb(64, 71, 84);
+  font-size: 13px;
+}
+
+.calendar-panel-notifications label {
+  color: inherit;
+}
+
+.calendar-panel-title {
+  font-weight: 600;
+}
+
+.calendar-panel-empty {
+  opacity: 0.75;
+}
+
+.calendar-panel-notification {
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(240, 242, 246, 0.08);
+}
+
+.calendar-panel-notification.critical {
+  box-shadow: inset 3px 0 rgb(74, 144, 226);
+}
+
+.calendar-panel-notification .notification-urgent,
+.notification-time {
+  font-size: 11px;
+}
+
+.notification-time {
+  opacity: 0.75;
+}
+
+/* o Não perturbe: ligado, o interruptor ganha a cor de destaque */
+.calendar-panel-quiet {
+  margin-bottom: 4px;
+}
+
+.calendar-panel-quiet switch {
+  min-width: 40px;
+  min-height: 22px;
+  border-radius: 11px;
+  background: rgba(240, 242, 246, 0.12);
+  border: 1px solid rgb(64, 71, 84);
+}
+
+.calendar-panel-quiet switch:checked {
+  background: rgb(74, 144, 226);
+}
+
+.calendar-panel-quiet switch > slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 1px;
+  border-radius: 9px;
+  background: rgb(240, 242, 246);
+}
+
+.calendar-panel-quiet switch:disabled {
+  opacity: 0.5;
+}
+
+.calendar-panel-quiet switch:focus-visible {
+  outline: 2px solid rgb(74, 144, 226);
+}
+
+/* o pedido de senha de administrador: o fundo escurece a tela, o cartão fica no meio */
+.password-backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.password-window {
+  min-width: 420px;
+  padding: 18px;
+  border-radius: 12px;
+  background: rgb(26, 31, 39);
+  color: rgb(240, 242, 246);
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+}
+
+.password-window entry {
+  border-radius: 8px;
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+.password-window button {
+  border-radius: 6px;
+  background: rgba(240, 242, 246, 0.08);
+  color: inherit;
+  border-color: rgb(64, 71, 84);
+}
+
+.password-window button.suggested-action {
+  background: rgb(74, 144, 226);
+  color: rgb(255, 255, 255);
+}
+
+.password-error {
+  color: rgb(255, 140, 130);
+}
+
+/* O que o PAM disse (a senha venceu, quanto falta para destravar): um aviso, não uma falha. */
+.password-notice {
+  color: rgb(150, 190, 255);
+}

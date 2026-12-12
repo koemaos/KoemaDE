@@ -1,0 +1,28 @@
+[package]
+name = "koema-login"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The Koema's own login screen: a greetd greeter in GTK4, run by koemaWM in its login mode"
+
+[dependencies]
+# The minimum is GTK 4.22, raised only when a task needs it (decided 2026-12-05): never enable
+# newer version features until then. No libadwaita.
+gtk4 = { version = "0.11.5", features = ["v4_22"] }
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# The Tema (the shell's reading of a Tema file) and logind's buttons (the shell's power menu
+# source, the one that never asks for a password), shared with the shell.
+koema-shell = { path = "../koema-shell" }
+# `toml_edit`, through koema-config, for the one key of the login file.
+koema-config = { path = "../koema-config" }
+# greetd's messages are JSON (its framing is written here, not taken from `greetd_ipc`).
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+glib = "0.22.11"
+gio = "0.22.11"
+
+[dev-dependencies]
+# The real login screen against an in-process headless koemaWM (tests/with_koemawm.rs).
+koemawm = { path = "../koemawm" }
+smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }

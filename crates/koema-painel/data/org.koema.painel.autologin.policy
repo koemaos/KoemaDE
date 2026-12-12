@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- The Painel de Configurações' automatic login: `pkexec` runs the root
+     helper, which edits only the [initial_session] section of /etc/greetd/koemaos.toml. The
+     Koema's own password window asks the administrator's password and keeps it for a while. -->
+<policyconfig>
+  <vendor>Koema Project</vendor>
+  <vendor_url>https://github.com/koemaos/KoemaDE</vendor_url>
+  <action id="org.koema.painel.autologin">
+    <description>Change the automatic login</description>
+    <description xml:lang="pt_BR">Mudar o login automático</description>
+    <description xml:lang="es">Cambiar el inicio de sesión automático</description>
+    <message>Authentication is required to change which account logs in automatically</message>
+    <message xml:lang="pt_BR">É preciso se autenticar para mudar qual conta entra sozinha ao ligar o computador</message>
+    <message xml:lang="es">Se requiere autenticación para cambiar qué cuenta inicia sesión automáticamente al encender la computadora</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/koema/koema-painel-autologin</annotate>
+  </action>
+</policyconfig>

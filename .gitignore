@@ -1,0 +1,4 @@
+/target
+
+# Local Cargo configuration (a build folder elsewhere, for example)
+/.cargo/config.toml

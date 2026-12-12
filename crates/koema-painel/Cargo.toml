@@ -1,0 +1,39 @@
+[package]
+name = "koema-painel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The minimum is GTK 4.22, raised only when a task needs it (decided 2026-12-05): never enable
+# newer version features until then. No libadwaita.
+gtk4 = { version = "0.11.5", features = ["v4_22"] }
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# The files the Painel de Configurações reads and changes, with koemaWM's and the Koema Shell's
+# own model of them.
+koema-config = { path = "../koema-config" }
+# koemaWM's query channel: its answers are JSON
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# The bar's own Temas, pinned apps and clock, for the Temas and Barra de Tarefas pages and the
+# preview of the bar. Only the shell's binary uses gtk4-layer-shell: it is not linked here.
+koema-shell = { path = "../koema-shell" }
+# The automatic login's file (its state is read here) and the rules of its root helper.
+koema-autologin = { path = "../koema-autologin" }
+# The system's XKB registry, evdev.xml, for the layouts and options (libxkbregistry's crate needs
+# bindgen); the version already in the tree, through wayland-scanner.
+quick-xml = "0.41.0"
+# The terminals among the installed apps, by their category (koemaWM's and the shell's version).
+gio-unix = "0.22.11"
+
+[dev-dependencies]
+# The real Painel against an in-process headless koemaWM (tests/with_koemawm.rs).
+koemawm = { path = "../koemawm" }
+smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
+# The picture tests' PNGs (the shell's tests/camera), the version koemaWM's tests already use.
+png = "0.18"
+# What the Painel shows, read on a private bus (tests/seen, with the shell's tests/private_bus);
+# the versions gtk4 already uses.
+glib = "0.22.11"
+gio = "0.22.11"

@@ -1,0 +1,21 @@
+# Exemplo de layout do Tiling. Copie para ~/.config/koema/layouts/: o nome do arquivo, sem
+# .toml, é o nome do layout ("leitura"), que entra na volta de Mod+Espaço depois dos sete e
+# pode ser o default_layout do koemawm.toml.
+#
+# Colunas da esquerda para a direita; as janelas as preenchem na ordem da lista.
+
+# A coluna principal, de uma janela. width: a porcentagem da largura, de 10 a 90; sem a
+# chave, ela fica da largura de cada uma das outras.
+[[column]]
+kind = "primary"
+width = 45
+
+# Uma coluna do meio: windows janelas, uma em cima da outra, de 1 a 100; sem a chave, 1.
+# Pode haver quantas colunas do meio quiser, antes ou depois da principal.
+[[column]]
+kind = "secondary"
+windows = 2
+
+# A última: todas as janelas que sobram, uma em cima da outra.
+[[column]]
+kind = "rest"

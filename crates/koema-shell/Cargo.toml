@@ -1,0 +1,54 @@
+[package]
+name = "koema-shell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The automatic login's file and its helper's rules, shared with the Painel's page.
+koema-autologin = { path = "../koema-autologin" }
+# The minimum is GTK 4.22 and gtk4-layer-shell 1.3, raised only when a task needs it (decided
+# 2026-12-05): never enable newer version features until then.
+gtk4 = { version = "0.11.5", features = ["v4_22"] }
+gtk4-layer-shell = { version = "0.9.0", features = ["v1_3"] }
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# GTK's own Wayland connection, to speak the Koema protocol on it.
+gdk4-wayland = { version = "0.11.5", features = ["wayland_crate"] }
+wayland-client.workspace = true
+koema-protocol = { path = "../koema-protocol", features = ["client"] }
+# koemaWM's window list, on GTK's connection too (already in Cargo.lock through koemaWM's tests).
+wayland-protocols-wlr = { workspace = true, features = ["client"] }
+# koemaWM's Área list (ext-workspace), on GTK's connection too; xdg-shell for the tests' windows.
+wayland-protocols = { workspace = true, features = ["client", "staging"] }
+# The window class an app file declares (DesktopAppInfo left gio for gio-unix in 0.22); it
+# links gio-unix-2.0, which libglib2.0-dev already ships.
+gio-unix = "0.22.11"
+# The configuration files in ~/.config/koema/, read and written as koemaWM and the Painel de
+# Configurações do.
+koema-config = { path = "../koema-config" }
+serde = { version = "1.0.229", features = ["derive"] }
+# The widget models' plain GLib types (dates and times), without GTK; the one gtk4 already uses.
+glib = "0.22.11"
+# The tray's D-Bus source (src/tray/dbus.rs), with the gio gtk4 already uses.
+gio = "0.22.11"
+# The clock's wake-up: a realtime timerfd (rustix, already in Cargo.lock) watched by GLib's
+# main loop (glib-unix, the gtk-rs crate that has GLib's fd sources since glib 0.22). Also the
+# pseudo-terminal `passwd` is driven in (src/accounts/passwd.rs): no libc binding of our own.
+rustix = { version = "1.1.6", features = ["fs", "time", "pty", "process", "termios", "event", "stdio"] }
+glib-unix = "0.22.8"
+# The volume's source (src/volume/pulse.rs): PipeWire's PulseAudio server through libpulse, on
+# GLib's main loop (libpulse-dev to build).
+libpulse-binding = "2.30.1"
+libpulse-glib-binding = "2.29.0"
+
+[dev-dependencies]
+# The real shell against an in-process headless koemaWM (tests/with_koemawm.rs).
+koemawm = { path = "../koemawm" }
+smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
+# The picture tests' PNGs (tests/camera), the version koemaWM's tests already use.
+png = "0.18"
+# koemaWM's log in a test (tests/with_koemawm.rs), the version koemaWM already uses.
+tracing-subscriber = "0.3.16"
+# What koemaWM answers on its socket, read in a test (tests/with_koemawm.rs), the version koemaWM uses.
+serde_json = "1.0.154"

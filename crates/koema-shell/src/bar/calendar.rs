@@ -1,0 +1,186 @@
+//! The calendar Painel's content: on top the Histórico de notificações, when the Koema Shell
+//! has a session bus to hear them on; then GTK's calendar, which opens on the current month with
+//! today marked, and a button back to today.
+
+use std::cell::RefCell;
+
+use gettextrs::gettext;
+use gtk4::{self as gtk, glib, prelude::*};
+use koema_shell::notifications::{
+    Notification,
+    dbus::{Owner, Service},
+};
+
+/// The Painel's width, whatever the Histórico holds.
+const WIDTH: i32 = 336;
+/// The most of the Histórico shown at once: past it the list scrolls, and the calendar stays.
+const MAX_HEIGHT: i32 = 280;
+
+/// The Histórico of the Painel open now.
+struct History {
+    list: gtk::Box,
+    scrolled: gtk::ScrolledWindow,
+    /// Said in place of the list: that it is empty, or who else answers for the Notificações.
+    line: gtk::Label,
+    clear: gtk::Button,
+    /// The Não perturbe.
+    quiet: gtk::Switch,
+    /// The entries shown, newest first, each with what it shows.
+    rows: Vec<(Notification, gtk::Box)>,
+}
+
+thread_local! {
+    static OPEN: RefCell<Option<History>> = RefCell::default();
+}
+
+/// What the Painel says when another program answers for the Notificações; `None` when the Koema
+/// Shell does.
+pub fn other_owner(service: &Service) -> Option<String> {
+    match service.owner() {
+        Owner::Ours => None,
+        Owner::Other(Some(name)) => Some(
+            gettext("As notificações são mostradas por outro programa ({name}), não pelo Koema Shell.")
+                .replace("{name}", &name),
+        ),
+        Owner::Other(None) => Some(gettext(
+            "As notificações são mostradas por outro programa, não pelo Koema Shell.",
+        )),
+    }
+}
+
+pub fn content(service: Option<&Service>) -> gtk::Widget {
+    let calendar = gtk::Calendar::new();
+    // the keyboard starts on the calendar, as before the Histórico: never on a button above it
+    calendar.connect_realize(|calendar| {
+        calendar.grab_focus();
+    });
+    let today = gtk::Button::with_label(&gettext("Hoje"));
+    today.add_css_class("calendar-panel-today");
+    today.connect_clicked(glib::clone!(
+        #[weak]
+        calendar,
+        move |_| calendar.set_date(&glib::DateTime::now_local().expect("the system clock is readable"))
+    ));
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.set_size_request(WIDTH, -1);
+    if let Some(service) = service {
+        content.append(&history(service));
+    }
+    content.append(&calendar);
+    content.append(&today);
+    content.upcast()
+}
+
+fn history(service: &Service) -> gtk::Box {
+    let section = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    section.add_css_class("calendar-panel-notifications");
+    let quiet_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    quiet_row.add_css_class("calendar-panel-quiet");
+    let name = gtk::Label::new(Some(&gettext("Não perturbe")));
+    name.set_xalign(0.0);
+    name.set_hexpand(true);
+    quiet_row.append(&name);
+    let quiet = gtk::Switch::new();
+    quiet.set_valign(gtk::Align::Center);
+    quiet.update_property(&[gtk::accessible::Property::Label(&gettext("Não perturbe"))]);
+    let switched = service.clone();
+    quiet.connect_active_notify(move |quiet| switched.set_do_not_disturb(quiet.is_active()));
+    quiet_row.append(&quiet);
+    section.append(&quiet_row);
+
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let title = gtk::Label::new(Some(&gettext("Notificações")));
+    title.add_css_class("calendar-panel-title");
+    title.set_xalign(0.0);
+    title.set_hexpand(true);
+    header.append(&title);
+    let clear = gtk::Button::with_label(&gettext("Limpar"));
+    clear.add_css_class("calendar-panel-clear");
+    clear.set_tooltip_text(Some(&gettext("Dispensar todas as notificações")));
+    let cleared = service.clone();
+    // out of the click: it takes the button's own row away
+    clear.connect_clicked(move |_| {
+        let service = cleared.clone();
+        glib::idle_add_local_once(move || service.dismiss_all());
+    });
+    header.append(&clear);
+    section.append(&header);
+
+    let line = gtk::Label::new(None);
+    line.add_css_class("calendar-panel-empty");
+    line.set_xalign(0.0);
+    line.set_wrap(true);
+    line.set_max_width_chars(12);
+    section.append(&line);
+
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let scrolled = gtk::ScrolledWindow::new();
+    scrolled.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scrolled.set_propagate_natural_height(true);
+    scrolled.set_max_content_height(MAX_HEIGHT);
+    scrolled.set_child(Some(&list));
+    section.append(&scrolled);
+
+    // the one Painel of the session: a new one takes the place of the last
+    section.connect_destroy(|_| drop(OPEN.take()));
+    let rows = Vec::new();
+    OPEN.set(Some(History {
+        list,
+        scrolled,
+        line,
+        clear,
+        quiet,
+        rows,
+    }));
+    refresh(service);
+    section
+}
+
+/// Makes the Histórico of the open Painel, if there is one, agree with `service`: the entries
+/// that stay keep their widget, and so the keyboard and their place in the list.
+pub fn refresh(service: &Service) {
+    let Some(mut history) = OPEN.take() else {
+        return;
+    };
+    let other = other_owner(service);
+    // dimmed, with why, while another program answers: the Koema Shell shows no Aviso to keep off
+    history.quiet.set_sensitive(other.is_none());
+    history.quiet.set_tooltip_text(other.as_deref());
+    if history.quiet.is_active() != service.do_not_disturb() {
+        history.quiet.set_active(service.do_not_disturb());
+    }
+    let wanted = if other.is_some() {
+        Vec::new()
+    } else {
+        service.history()
+    };
+    let unchanged = history.rows.iter().map(|(shown, _)| shown).eq(&wanted);
+    let said = other.unwrap_or_else(|| gettext("Nenhuma notificação"));
+    if !unchanged || history.line.text() != said {
+        history.line.set_text(&said);
+        history.line.set_visible(wanted.is_empty());
+        history.scrolled.set_visible(!wanted.is_empty());
+        history.clear.set_visible(!wanted.is_empty());
+        let mut old = std::mem::take(&mut history.rows);
+        let mut last: Option<gtk::Box> = None;
+        for notification in wanted {
+            let kept = old.iter().position(|(shown, _)| *shown == notification);
+            let row = match kept {
+                Some(kept) => old.remove(kept).1,
+                None => {
+                    let row = crate::avisos::card(&notification, service, true);
+                    history.list.append(&row);
+                    row
+                }
+            };
+            history.list.reorder_child_after(&row, last.as_ref());
+            last = Some(row.clone());
+            history.rows.push((notification, row));
+        }
+        for (_, gone) in old {
+            history.list.remove(&gone);
+        }
+        super::panel::fit(&history.list);
+    }
+    OPEN.set(Some(history));
+}

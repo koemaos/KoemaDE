@@ -1,0 +1,12 @@
+[package]
+name = "koema-hw"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Finds the machine's devices and the drivers they need"
+
+[dependencies]
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# only `language::init`: the start every Koema program has (English where there is no catalogue)
+koema-config = { path = "../koema-config" }

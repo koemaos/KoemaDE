@@ -1,0 +1,21 @@
+[package]
+name = "koema-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The Koema protocol's XML and its generated bindings: `server` for koemaWM, `client` for the
+# Koema Shell and the tests.
+[features]
+client = ["dep:wayland-client", "wayland-protocols/client", "wayland-protocols-wlr/client"]
+server = ["dep:wayland-server", "wayland-protocols/server", "wayland-protocols-wlr/server"]
+
+[dependencies]
+wayland-scanner = "0.31.11"
+wayland-backend = "0.3.17"
+wayland-client = { workspace = true, optional = true }
+wayland-server = { workspace = true, optional = true }
+# koema-shell-v1 refers to their windows and Áreas de Trabalho
+wayland-protocols = { workspace = true, features = ["staging"] }
+wayland-protocols-wlr.workspace = true

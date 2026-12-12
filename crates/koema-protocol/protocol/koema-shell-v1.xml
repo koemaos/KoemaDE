@@ -1,0 +1,591 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="koema_shell_v1">
+  <copyright>
+    Copyright (C) 2026 the KoemaWM + Koema Shell authors.
+    SPDX-License-Identifier: GPL-3.0-or-later
+  </copyright>
+
+  <description summary="Koema protocol: what the compositor tells the desktop shell">
+    Part of the Koema protocol, koemaWM's own Wayland protocol. It carries
+    what a desktop shell (a Barra de Tarefas, a Menu Iniciar) needs from the
+    compositor beyond the standard protocols it also uses:
+    wlr-foreign-toplevel-management for the windows and ext-workspace for the
+    Áreas de Trabalho (workspaces).
+    A compositor may offer the global only to some clients; koemaWM currently
+    offers it only to the Koema Shell it started.
+    New events and requests are added in later versions of this interface; a
+    client bound at an older version is not affected.
+  </description>
+
+  <interface name="koema_shell_v1" version="17">
+    <description summary="the desktop shell's link to the compositor">
+      Windows and Áreas de Trabalho are referred to by the objects the client
+      already has for them from the standard protocols: a
+      zwlr_foreign_toplevel_handle_v1 for a window and an
+      ext_workspace_handle_v1 for an Área de Trabalho. To learn anything
+      about them through this interface, the client binds those protocols'
+      managers too, on the same connection, in any order.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the object">
+        The compositor stops sending events to it.
+      </description>
+    </request>
+
+    <event name="toplevel_workspace">
+      <description summary="the Área de Trabalho a window is on">
+        The window toplevel is on the Área de Trabalho workspace, whether the
+        window is shown, minimised or on a hidden Área de Trabalho, and
+        whether it is a Wayland or an X11 window.
+
+        Sent for every window once the client has a handle for it and one for
+        its Área de Trabalho, after the events that announced both, and again
+        whenever the window ends up on another Área de Trabalho: moved to it,
+        sent to another monitor, or carried along when its Área de Trabalho
+        was removed. It is not sent when an Área de Trabalho moves to another
+        monitor with its windows, since their Área stays the same.
+
+        If the client has several handles for the same window or Área de
+        Trabalho (it bound a manager more than once), each window handle is
+        told once, with the first handle its Área de Trabalho was given. If
+        the client has no handle for the window's Área de Trabalho (it bound
+        no ext_workspace_manager_v1 or destroyed that handle), nothing is
+        sent until it has one.
+      </description>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="workspace" type="object" interface="ext_workspace_handle_v1"/>
+    </event>
+
+    <event name="start_menu" since="2">
+      <description summary="the user asked for the Menu Iniciar from the keyboard">
+        The user made the compositor's keyboard gesture for the Menu Iniciar.
+        The client opens its Menu Iniciar on output, or closes it if it is
+        already open, wherever it is: the compositor does not know whether it
+        is open.
+
+        output is the monitor of the active window or, without one, the
+        monitor under the pointer, as the client's own wl_output for it. If
+        the client has not bound a wl_output for that monitor, nothing is
+        sent.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+    </event>
+
+    <event name="config_error" since="3">
+      <description summary="an error in the compositor's configuration files">
+        One of the errors the compositor finds in its configuration files as
+        they are now, for the client to show the user: in a key's value, in
+        the file as a whole, or in what the files ask for that cannot be put
+        in force (a keyboard layout that does not exist, an arrangement the
+        monitors plugged in cannot show). What it shows instead is left as it
+        was.
+
+        file is the file's absolute path; line is the 1-based line of the
+        error in it, or 0 when the error is the file as a whole; reason says
+        what is wrong, in the user's language. A text too long for one
+        message is cut.
+
+        The list of errors is complete at the next config_errors_done.
+      </description>
+      <arg name="file" type="string"/>
+      <arg name="line" type="uint"/>
+      <arg name="reason" type="string"/>
+    </event>
+
+    <event name="config_errors_done" since="3">
+      <description summary="the list of errors is complete">
+        The config_error events since the previous config_errors_done, none
+        included, are every error the compositor finds in its configuration
+        files now, in place of those it told before: with none, the files have
+        no error any more.
+
+        Sent once the client binds the interface, if there are errors then,
+        and again whenever they change.
+      </description>
+    </event>
+
+    <event name="keyboard_layout" since="4">
+      <description summary="one layout of the keymap in force">
+        One layout of the keyboard's keymap, in its order: the first told is
+        index 0.
+
+        layout and variant are XKB's codes ("br", "abnt2"); variant is empty
+        for a layout's own, and both are empty when the compositor does not
+        know the codes. name is the readable name the keymap gives the
+        layout, in English ("Portuguese (Brazil)").
+
+        The list is complete at the next keyboard_layouts_done.
+      </description>
+      <arg name="layout" type="string"/>
+      <arg name="variant" type="string"/>
+      <arg name="name" type="string"/>
+    </event>
+
+    <event name="keyboard_layouts_done" since="4">
+      <description summary="the list of layouts is complete">
+        The keyboard_layout events since the previous keyboard_layouts_done
+        are every layout of the keymap now, in place of those told before.
+
+        Sent once the client binds the interface, and again whenever the
+        layouts change.
+      </description>
+    </event>
+
+    <event name="active_keyboard_layout" since="4">
+      <description summary="the layout in force">
+        index is the layout in force, in the last list told.
+
+        Sent after every keyboard_layouts_done, and whenever the layout in
+        force changes: by a compositor shortcut, by an XKB option such as
+        grp:alt_shift_toggle, by set_keyboard_layout, or by a new keymap.
+      </description>
+      <arg name="index" type="uint"/>
+    </event>
+
+    <request name="set_keyboard_layout" since="4">
+      <description summary="put a layout in force">
+        Puts the layout at index, in the last list told, in force. An index
+        past the last layout is ignored: the list may have changed since it
+        was told.
+      </description>
+      <arg name="index" type="uint"/>
+    </request>
+
+    <event name="output_serial" since="4">
+      <description summary="the serial number a monitor gives">
+        serial is the serial number output's monitor gives in its EDID, or
+        empty when it gives none. With the make, model and name wl_output
+        tells, it tells the monitor apart as the compositor's configuration
+        names it.
+
+        Sent once for every wl_output the client binds, whether it binds it
+        before or after this interface.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+      <arg name="serial" type="string"/>
+    </event>
+
+    <request name="set_panel_origin" since="5">
+      <description summary="where a Painel opens from">
+        The Painel whose wl_surface is panel opens from the rectangle x, y,
+        width, height, relative to surface, a layer surface of this client
+        mapped now: the button on the Barra de Tarefas that opened it, or,
+        for the Menu Iniciar opened from the keyboard, the Menu Iniciar
+        button of the bar on the monitor it opens on.
+
+        Sent before panel is given its layer surface role, so the compositor
+        has it when the Painel first shows. The compositor turns the
+        rectangle into screen coordinates at once and keeps it for panel
+        until panel is destroyed; a second request for the same panel
+        replaces it. A surface that is not such a layer surface, or a width
+        or height of 0 or less, leaves panel with no rectangle.
+      </description>
+      <arg name="panel" type="object" interface="wl_surface"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="x" type="int"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+
+    <request name="set_launch_origin" since="5">
+      <description summary="where a launched app's window opens from">
+        The app the client launched with the xdg_activation_v1 token token
+        was launched by a click on the rectangle x, y, width, height,
+        relative to surface, a layer surface of this client mapped now: a
+        pinned app's icon on the Barra de Tarefas, or the app's row in the
+        Menu Iniciar.
+
+        Sent right after the launch. The compositor turns the rectangle into
+        screen coordinates at once, since the surface may go right after (the
+        Menu Iniciar closes), and keeps it for the window that activates with
+        token, until that window takes it or for 10 seconds, the life of a
+        token, whichever comes first. A second request for the same token
+        replaces it. A surface that is not such a layer surface, or a width
+        or height of 0 or less, leaves token with no rectangle.
+      </description>
+      <arg name="token" type="string"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="x" type="int"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+
+    <enum name="window_mode" since="6">
+      <description summary="how an Área de Trabalho places its windows"/>
+      <entry name="floating" value="0" summary="the user places and sizes each window"/>
+      <entry name="tiling" value="1" summary="a layout gives each window its rectangle"/>
+    </enum>
+
+    <event name="tiling_layout" since="6">
+      <description summary="one layout of the Tiling">
+        One layout an Área de Trabalho in Tiling may have, by the name the
+        compositor's configuration gives it ("bsp", "columns", or the name
+        of one of the user's own), in the order the compositor's shortcuts
+        go through them.
+
+        The list is complete at the next tiling_layouts_done.
+      </description>
+      <arg name="name" type="string"/>
+    </event>
+
+    <event name="tiling_layouts_done" since="6">
+      <description summary="the list of layouts is complete">
+        The tiling_layout events since the previous tiling_layouts_done are
+        every layout there is now, in place of those told before.
+
+        Sent once the client binds the interface, and again whenever the
+        list changes: the user's own layouts are files, read again when they
+        change.
+      </description>
+    </event>
+
+    <event name="workspace_tiling" since="6">
+      <description summary="the Tiling of an Área de Trabalho">
+        How the Área de Trabalho workspace places its windows now.
+
+        mode is a window_mode. layout is the name of its Tiling layout, one
+        of the last list told, kept while the Área floats; it is empty for
+        an Área where Tiling was never turned on. monocle is 1 while one
+        window of its layout is shown alone over the whole area, and 0
+        otherwise.
+
+        Sent for every Área de Trabalho once the client has a handle for
+        it, and again whenever one of the three changes. It takes effect at
+        the next tiling_done.
+      </description>
+      <arg name="workspace" type="object" interface="ext_workspace_handle_v1"/>
+      <arg name="mode" type="uint" enum="window_mode"/>
+      <arg name="layout" type="string"/>
+      <arg name="monocle" type="uint"/>
+    </event>
+
+    <event name="toplevel_tiling" since="6">
+      <description summary="a window's place in the Tiling">
+        Where the window toplevel stands in the Tiling of its Área de
+        Trabalho, the one toplevel_workspace told.
+
+        floating is 1 for a window that floats on an Área de Trabalho in
+        Tiling, out of its layout, and 0 otherwise: for one in the layout,
+        and for every window of an Área that floats.
+
+        stack tells its Pilha, the windows that share one place of the
+        layout: 0 for a window in none, and otherwise a number the windows
+        of the same Pilha share, which means nothing across Áreas de
+        Trabalho and may change when the Pilhas of the Área do. index is its
+        place in the Pilha, from 0, and shown is 1 for the one window of the
+        Pilha that is shown, the others being hidden behind it; both are 0
+        and 1 for a window in no Pilha. A Pilha is told as the tabs of its
+        tab bar are: a minimised, maximised or fullscreen window is told as
+        in none, and so is the last one left.
+
+        Sent for every window once the client has a handle for it and was
+        told its Área de Trabalho, and again whenever one of the four
+        changes. It takes effect at the next tiling_done.
+
+        To show another window of a Pilha, the client activates it
+        (zwlr_foreign_toplevel_handle_v1.activate).
+      </description>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="floating" type="uint"/>
+      <arg name="stack" type="uint"/>
+      <arg name="index" type="uint"/>
+      <arg name="shown" type="uint"/>
+    </event>
+
+    <event name="tiling_done" since="6">
+      <description summary="the Tiling told is whole">
+        The workspace_tiling and toplevel_tiling events since the previous
+        tiling_done, together with what was told before of the other Áreas
+        de Trabalho and windows, are the Tiling as it is now.
+
+        Sent once the client binds the interface, with whatever could be
+        told by then (nothing, for a client with no handles yet), and again
+        after each change; after the first, never with nothing told since
+        the last.
+      </description>
+    </event>
+
+    <request name="set_workspace_tiling" since="6">
+      <description summary="turn Tiling on or off in an Área de Trabalho">
+        Puts the Área de Trabalho workspace in Tiling (on is 1) or makes it
+        float (on is 0), as the compositor's shortcut does. Nothing changes
+        when it is so already.
+
+        This and the three requests below act only on an Área de Trabalho a
+        monitor shows now. One that is hidden is left as it is, and so is
+        one that no longer exists, or a window that no longer does: the
+        client may have asked before it was told.
+      </description>
+      <arg name="workspace" type="object" interface="ext_workspace_handle_v1"/>
+      <arg name="on" type="uint"/>
+    </request>
+
+    <request name="set_workspace_layout" since="6">
+      <description summary="give an Área de Trabalho a layout">
+        The Área de Trabalho workspace gets the layout named layout: at once
+        in Tiling, and for when Tiling is turned on in it while it floats. A
+        name that is not in the last list told is ignored: the list may have
+        changed since.
+      </description>
+      <arg name="workspace" type="object" interface="ext_workspace_handle_v1"/>
+      <arg name="layout" type="string"/>
+    </request>
+
+    <request name="set_workspace_monocle" since="6">
+      <description summary="show one window of an Área de Trabalho alone">
+        With on 1, one window of the layout of the Área de Trabalho
+        workspace is shown alone over the whole area: the window with the
+        keyboard focus if it is in that layout, and otherwise the window of
+        the layout in front. With on 0, the layout is shown again. Nothing
+        changes when it is so already, on an Área that floats, or with no
+        window in the layout.
+      </description>
+      <arg name="workspace" type="object" interface="ext_workspace_handle_v1"/>
+      <arg name="on" type="uint"/>
+    </request>
+
+    <request name="set_toplevel_floating" since="6">
+      <description summary="take a window out of its layout, or put it back">
+        With on 1, the window toplevel leaves the layout of its Área de
+        Trabalho in Tiling and floats; with on 0, it goes into the layout.
+        Nothing changes when it is so already, on an Área that floats, or
+        for a window the compositor's configuration keeps out of Tiling.
+      </description>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="on" type="uint"/>
+    </request>
+
+    <event name="active_output" since="7">
+      <description summary="the monitor the user is on">
+        output is the monitor the compositor's shortcuts act on: the monitor
+        of the active window or, without one, the monitor under the pointer,
+        as the client's own wl_output for it. It is the monitor start_menu
+        would name. Sent once the client has bound that wl_output, and again
+        whenever the monitor is another one. Nothing is sent while there is
+        no such monitor, and the last one told stands.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+    </event>
+
+    <request name="quit" since="8">
+      <description summary="end the session">
+        The compositor quits, as by its own shortcut that quits it: every
+        client loses its connection and the session ends. Asked by the
+        client's power menu, after the user confirmed it.
+      </description>
+    </request>
+
+    <request name="lock" since="9">
+      <description summary="lock the session">
+        The compositor asks for the session to be locked, as by its own
+        shortcut that locks it: the lock screen comes up and asks for the
+        password. Nothing happens while lock_available says 0.
+      </description>
+    </request>
+
+    <request name="show_desktop" since="10">
+      <description summary="show the desktop of a monitor">
+        The compositor minimises every window in sight on the workspace this
+        monitor shows, as by its own shortcut. Asked again with none in sight,
+        it brings back the ones it minimised that still are, in their order.
+        Nothing happens while the session is locked.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+    </request>
+
+    <request name="capture_toplevel" since="11">
+      <description summary="picture a window, shrunk">
+        Asks for a picture of a window as the compositor draws it, with its
+        frame, without what is over it and without the pointer, shrunk to fit
+        in the buffer with its shape kept, never grown. The window may be
+        covered, minimised or on a workspace not shown: it is then pictured as
+        it last was.
+
+        The buffer must be a wl_shm buffer in argb8888, with at least four
+        bytes a pixel in each row; anything else is the invalid_buffer error
+        of koema_toplevel_capture_v1. The capture object gets one event, ready
+        or failed.
+
+        Only the shell the compositor started sees this protocol at all.
+      </description>
+      <arg name="capture" type="new_id" interface="koema_toplevel_capture_v1"/>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="buffer" type="object" interface="wl_buffer"/>
+    </request>
+
+    <event name="desktop_shown" since="10">
+      <description summary="whether show_desktop would bring windows back">
+        Sent for each monitor once it is bound, and whenever it changes: 1
+        while a show_desktop for this monitor would bring back the windows an
+        earlier one minimised, 0 while it would minimise the ones in sight or
+        do nothing.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+      <arg name="shown" type="uint" summary="1 or 0"/>
+    </event>
+
+    <event name="taskbar_keyboard" since="12">
+      <description summary="the user asked for the keyboard on the taskbar">
+        The user made the compositor's keyboard gesture for the taskbar. The
+        client gives the keyboard to its taskbar on output: it sets the
+        taskbar surface's keyboard interactivity to on_demand and commits.
+        At that commit, and only within a second of this event, the
+        compositor gives that surface the keyboard, though it is already
+        shown; a click never does. When the client sets the interactivity
+        back to none, or the surface loses the keyboard, the compositor gives
+        the keyboard back to the window that had it.
+
+        If the taskbar already has the keyboard, the compositor gives it back
+        instead and sends nothing. output is the monitor of the active
+        window or, without one, the monitor under the pointer, as the
+        client's own wl_output for it; nothing is sent while the session is
+        locked.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+    </event>
+
+    <event name="lock_available" since="9">
+      <description summary="whether a lock request will be answered">
+        Whether the session can be locked now: 1 when the compositor runs
+        the program that starts the lock screen, 0 otherwise (in a window of
+        another session, or without that program). Sent once after the
+        object is bound and again whenever it changes.
+      </description>
+      <arg name="available" type="uint" summary="1 or 0"/>
+    </event>
+
+    <enum name="media_key" since="13">
+      <description summary="what a media key of the keyboard asks">
+        The volume, microphone, brightness and media keys, which the compositor
+        takes as shortcuts and the client does.
+      </description>
+      <entry name="volume_up" value="0"/>
+      <entry name="volume_down" value="1"/>
+      <entry name="volume_mute" value="2"/>
+      <entry name="microphone_mute" value="3"/>
+      <entry name="brightness_up" value="4"/>
+      <entry name="brightness_down" value="5"/>
+      <entry name="play_pause" value="6"/>
+      <entry name="next" value="7"/>
+      <entry name="previous" value="8"/>
+      <entry name="stop" value="9"/>
+    </enum>
+
+    <event name="media_key" since="13">
+      <description summary="the user pressed a media key">
+        The user pressed a key that is a shortcut for key. The client does
+        what it asks: it changes the volume, the brightness or the player,
+        and shows what changed. Nothing is sent while the session is locked.
+      </description>
+      <arg name="key" type="uint" enum="media_key"/>
+    </event>
+
+    <event name="screenshot" since="14">
+      <description summary="the compositor took a screenshot">
+        The user took a screenshot with a shortcut (the whole screen, an area
+        or the active window). The compositor already put the picture, a PNG,
+        in the user's Pictures folder and on the clipboard (as image/png);
+        path is the file it made, or empty when the file could not be saved
+        and the picture is only on the clipboard. The client tells the user.
+        Nothing is sent while the session is locked, and no screenshot is
+        taken then.
+      </description>
+      <arg name="path" type="string" summary="the saved file, or empty"/>
+    </event>
+
+    <event name="switcher_entry" since="15">
+      <description summary="a window of the window switcher's list">
+        One entry of the list the next switcher_show shows, in the order it
+        is shown: the windows of every Área de Trabalho, the current Área's
+        first, the most recently used first. The window may be minimised or
+        on an Área that is hidden; the client may ask for its picture as for
+        any window. Sent right before switcher_show, once for each window.
+      </description>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+    </event>
+
+    <event name="switcher_show" since="15">
+      <description summary="show the window switcher, or move its selection">
+        The user holds the switcher's modifier and presses its key: the
+        compositor owns the keyboard until the modifier is let go, chooses
+        the window and does the switch itself; the client only draws. Ends
+        the list of the switcher_entry events before it, and tells which one
+        of them is selected (counted from 0) and the monitor to draw on, the
+        one the user is on.
+
+        Sent again, with the whole list again, each time the selection moves
+        (or the list changes: a window opened or closed meanwhile). The
+        client should not draw at once: a quick tap of the key ends the
+        switcher before it is worth drawing.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+      <arg name="selected" type="uint" summary="the selected entry, from 0"/>
+    </event>
+
+    <event name="switcher_hide" since="15">
+      <description summary="the window switcher is over">
+        The user let the modifier go (the compositor brought the selected
+        window) or cancelled with Esc, or the session was locked: the client
+        takes its switcher down.
+      </description>
+    </event>
+
+    <event name="screen_sharing" since="16">
+      <description summary="the screen is, or stops being, captured">
+        A program the user let see a monitor (the screen-sharing portal) is
+        being given pictures of it, or has not been for a few seconds. Told
+        when it changes, and on binding if it is on; the client shows a sign
+        while it is.
+      </description>
+      <arg name="active" type="uint" summary="1 while pictures are being given, else 0"/>
+    </event>
+
+    <event name="session_locked" since="17">
+      <description summary="the session is, or stops being, locked">
+        The session is locked from the moment a lock screen asks for it, and
+        until that lock screen unlocks it. Told when it changes, and on
+        binding. While it is, the client must not say aloud, or show to
+        anyone who is not at the lock screen, what its notifications and
+        windows hold: the screen is not for them.
+      </description>
+      <arg name="locked" type="uint" summary="1 while the session is locked, else 0"/>
+    </event>
+  </interface>
+
+  <interface name="koema_toplevel_capture_v1" version="17">
+    <description summary="one picture of a window">
+      Made by koema_shell_v1.capture_toplevel, whose version it shares. It gets
+      ready or failed, once, and is then to be destroyed.
+    </description>
+
+    <enum name="error">
+      <entry name="invalid_buffer" value="0"
+             summary="the buffer is not wl_shm, not argb8888, or its rows are too short"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the capture">
+        Before ready or failed, the picture is not taken.
+      </description>
+    </request>
+
+    <event name="ready">
+      <description summary="the picture is in the buffer">
+        The picture is width by height pixels at the buffer's top left corner,
+        premultiplied; the rest of the buffer is transparent.
+      </description>
+      <arg name="width" type="uint"/>
+      <arg name="height" type="uint"/>
+    </event>
+
+    <event name="failed">
+      <description summary="no picture was taken">
+        The window is gone or has nothing drawn yet, the session is locked or
+        hidden, or the compositor could not draw. The buffer is as it was.
+      </description>
+    </event>
+  </interface>
+</protocol>

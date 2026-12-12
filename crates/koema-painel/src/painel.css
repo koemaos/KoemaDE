@@ -1,0 +1,254 @@
+/* The Painel de Configurações' own style sheet: a Tema never reaches it. The colours
+ * (@koema_background, @koema_text, @koema_dimmed, @koema_border, @koema_accent) are defined
+ * above, from the palette of claro or escuro in force. Identity of KoemaOS: Inter; corners of
+ * 4, 8 and 12 px; short movement without bounce. Every selector starts at the window's class. */
+
+.koema-painel {
+  background: @koema_background;
+  color: @koema_text;
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+}
+
+.koema-painel .sidebar {
+  background: mix(@koema_background, @koema_text, 0.04);
+  padding: 12px 8px;
+  min-width: 220px;
+}
+
+.koema-painel .sidebar.narrow {
+  min-width: 0;
+}
+
+.koema-painel .sidebar-pages {
+  background: none;
+  color: inherit;
+}
+
+.koema-painel .sidebar-pages row {
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: inherit;
+  transition: background 150ms ease-out;
+}
+
+.koema-painel .sidebar-pages row:hover {
+  background: alpha(@koema_text, 0.06);
+}
+
+.koema-painel .sidebar-pages row:selected {
+  background: alpha(@koema_accent, 0.18);
+  color: @koema_text;
+}
+
+.koema-painel .sidebar-group {
+  padding: 12px 12px 4px;
+  color: @koema_dimmed;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.koema-painel .content > searchentry {
+  margin: 12px 24px 0;
+}
+
+.koema-painel .page {
+  padding: 24px;
+}
+
+.koema-painel .page-title {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* a group's title on a page in groups (Atalhos) */
+.koema-painel .section-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+/* a combination of keys, and the recorder waiting for one */
+.koema-painel .keys {
+  font-family: monospace;
+}
+
+.koema-painel button.recording {
+  border-color: @koema_accent;
+  box-shadow: 0 0 0 2px alpha(@koema_accent, 0.5);
+}
+
+.koema-painel .card {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid @koema_border;
+  background: mix(@koema_background, @koema_text, 0.03);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.koema-painel .card.highlighted {
+  border-color: @koema_accent;
+  box-shadow: 0 0 0 2px alpha(@koema_accent, 0.5);
+}
+
+.koema-painel .card.dimmed .card-icon,
+.koema-painel .card.dimmed .card-name {
+  opacity: 0.55;
+}
+
+/* what is off keeps the Painel's dimmed colour: GTK's own grey is for its own background, and on
+ * the light scheme it nearly vanishes (the sentence that says why a card is off must be read) */
+.koema-painel label:disabled {
+  color: @koema_dimmed;
+  opacity: 1;
+}
+
+.koema-painel .avatar {
+  border-radius: 999px;
+}
+
+.koema-painel .avatar-button {
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.koema-painel .card-name {
+  font-weight: 600;
+}
+
+.koema-painel .card-description,
+.koema-painel .card-why {
+  color: @koema_dimmed;
+  font-size: 13px;
+}
+
+/* what BlueZ asks of the user while pairing: set apart from the lists around it */
+.koema-painel .pairing-question {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: alpha(currentColor, 0.07);
+}
+
+.koema-painel .results {
+  background: none;
+}
+
+.koema-painel .results row {
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.koema-painel .results row:selected,
+.koema-painel .results row:hover {
+  background: alpha(@koema_accent, 0.18);
+}
+
+.koema-painel button,
+.koema-painel dropdown > button,
+.koema-painel colorbutton > button {
+  border-radius: 8px;
+}
+
+.koema-painel .segmented > button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.koema-painel .segmented > button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.koema-painel .segmented > button:checked,
+.koema-painel switch:checked,
+.koema-painel scale highlight {
+  background: @koema_accent;
+  color: @koema_on_accent;
+}
+
+.koema-painel entry,
+.koema-painel searchentry {
+  border-radius: 8px;
+}
+
+.koema-painel popover > contents {
+  border-radius: 8px;
+}
+
+.koema-painel *:focus-visible {
+  outline-color: alpha(@koema_accent, 0.7);
+}
+
+/* The Barra de Tarefas drawn in the Painel: the bar takes the Tema, scoped to it; behind it, the
+ * papel de parede's default colour (the default image, the Plumagem, is not drawn here), as the
+ * bar is translucent over the desktop. */
+.koema-painel .bar-stage {
+  background: #24364d;
+  border-radius: 8px;
+}
+
+.koema-painel .bar-preview {
+  border-radius: 12px;
+}
+
+/* the Ilha's translucent background over what is behind it for real: the default papel de
+ * parede at the top edge, light or dark with the scheme (@koema_wallpaper) */
+.koema-painel .bar-stage.island-stage {
+  background: @koema_wallpaper;
+}
+
+/* a window of the Tiling page's preview; its border comes from `[tiling]` */
+.koema-painel .tiling-window {
+  padding: 10px 8px;
+  background: @koema_background;
+  color: @koema_text;
+}
+
+.koema-painel .bar-note {
+  padding: 8px 12px;
+  background: @koema_background;
+  color: @koema_text;
+}
+
+.koema-painel .theme-choice {
+  padding: 6px 8px;
+}
+
+.koema-painel .theme-choice:checked {
+  background: alpha(@koema_accent, 0.18);
+  box-shadow: inset 0 0 0 2px @koema_accent;
+  color: @koema_text;
+}
+
+.koema-painel .theme-error {
+  color: @koema_dimmed;
+  font-size: 13px;
+}
+
+.koema-painel .app-row {
+  padding: 2px 0;
+}
+
+/* a Zona's list while a Widget is dragged over it: its heading and rows framed in the accent,
+ * outside them, as an outline moves nothing */
+.koema-painel .island-zone:drop(active) {
+  box-shadow: none;
+  outline: 2px solid @koema_accent;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/* the Widget being dragged, a row lifted off the page */
+.koema-painel.drag-row {
+  padding: 8px 12px;
+  border: 1px solid @koema_border;
+  border-radius: 8px;
+  background: mix(@koema_background, @koema_text, 0.06);
+}
+
+/* the Rede page: a network of the Wi-Fi's list, the one in use marked */
+.koema-painel .network-item {
+  padding: 8px 12px;
+}
+
+.koema-painel .network-item.connected {
+  background: alpha(@koema_accent, 0.18);
+}

@@ -1,0 +1,77 @@
+name: Problema no ambiente gráfico
+description: Algo no koemaWM, no Koema Shell, no Painel de Configurações, no login ou no bloqueio de tela não funciona como deveria.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por avisar. Quanto mais exato o relato, mais fácil achar o problema.
+
+        **Não cole senhas, chaves nem dados pessoais.** Se um registro tiver algo assim (um nome de rede Wi-Fi, um endereço de e-mail, um caminho com o seu nome), apague essa parte antes de colar.
+
+        Problema na instalação, na imagem ou num pacote é da distribuição: abra a issue no [KoemaOS](https://github.com/koemaos/KoemaOS/issues/new/choose).
+  - type: input
+    id: versao
+    attributes:
+      label: Versão
+      description: A versão do KoemaDE (a etiqueta, como `v0.1.0`, ou o commit, se você compilou). No KoemaOS, rode `pacman -Q koemawm koema-shell`.
+    validations:
+      required: true
+  - type: dropdown
+    id: sessao
+    attributes:
+      label: Como você usa
+      options:
+        - Sessão real (entrei pelo login do KoemaOS, sem outro ambiente por baixo)
+        - Modo janela (o koemaWM aberto dentro de outra sessão)
+    validations:
+      required: true
+  - type: textarea
+    id: video
+    attributes:
+      label: Placa de vídeo, driver e monitores
+      description: |
+        O modelo da placa e o driver em uso (`lspci -k | grep -EA3 'VGA|3D'` mostra os dois; `koema-hw` também). Diga quantos monitores, a resolução e a escala.
+      placeholder: |
+        Placa: ...
+        Driver: ...
+        Monitores: ...
+    validations:
+      required: true
+  - type: textarea
+    id: fez
+    attributes:
+      label: O que você fez
+      description: Passo a passo, para quem lê poder repetir.
+    validations:
+      required: true
+  - type: textarea
+    id: esperava
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu
+      description: "Uma foto ou captura de tela ajuda: arraste a imagem para este campo."
+    validations:
+      required: true
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro do koemaWM
+      description: |
+        Na sessão real, o koemaWM e os programas que ele abre escrevem no registro do sistema (o diário do systemd). Num terminal, depois de reproduzir o problema, rode `journalctl -b -t koemawm --no-pager | tail -n 150` (use `-b -1` no lugar de `-b` se o problema foi antes do último reinício).
+
+        No modo janela, o registro sai no terminal de onde você abriu o koemaWM: copie o final dele.
+
+        Apague senhas e dados pessoais antes de colar.
+      render: text
+  - type: checkboxes
+    id: cuidado
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Não colei senha, chave nem dado pessoal.
+          required: true

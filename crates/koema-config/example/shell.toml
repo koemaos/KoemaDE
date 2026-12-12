@@ -1,0 +1,21 @@
+# Exemplo de shell.toml, com cada chave no valor padrão. Copie para ~/.config/koema/ e
+# deixe só as chaves que quer mudar: uma chave ausente vale o padrão.
+
+
+# O Tema da Barra de Tarefas e dos Painéis: o nome de um embutido ("Koema Escuro", "Koema Claro") ou o caminho de um arquivo CSS em themes/. Vazio: o embutido que acompanha claro ou escuro, de appearance.toml.
+theme = ""
+
+# A força do Desfoque da Barra de Tarefas e dos Painéis, de 0 (desligado) a 1 (a que o Tema declara).
+blur_strength = 1.0
+
+# O relógio da Barra de Tarefas e da Ilha: "24h-date" (24 horas e a data), "24h" (só a hora), "12h-date" (12 horas, com AM e PM, e a data) ou "12h".
+clock = "24h-date"
+
+# Se a Barra de Tarefas mostra o alternador de Áreas de Trabalho: um botão por Área do monitor, depois do botão do Menu Iniciar.
+workspace_switcher = true
+
+# Onde ficam o botão do Menu Iniciar, o alternador de Áreas de Trabalho e os aplicativos na Barra de Tarefas: "center" (ao centro) ou "left" (à esquerda).
+taskbar_alignment = "center"
+
+# O tamanho da Barra de Tarefas e dos ícones dela: "small" (pequena), "medium" (média) ou "large" (grande). A altura e o tamanho dos ícones de cada um são do Tema.
+taskbar_size = "medium"

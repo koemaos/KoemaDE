@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problema na instalação, na imagem ou num pacote
+    url: https://github.com/koemaos/KoemaOS/issues/new/choose
+    about: A distribuição fica no repositório KoemaOS.
+  - name: Site do KoemaOS
+    url: https://koemaos.com.br
+    about: Baixar a imagem, ler a Wiki e conhecer o projeto.

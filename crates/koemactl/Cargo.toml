@@ -1,0 +1,16 @@
+[package]
+name = "koemactl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+# The command line of koemaWM's socket: no GTK, no Smithay, none of the files' model.
+[dependencies]
+# the socket speaks JSON lines (the version koemaWM and the Painel de Configurações use)
+serde_json = "1.0.154"
+
+[dev-dependencies]
+# The real binary against an in-process headless koemaWM (tests/with_koemawm.rs).
+koemawm = { path = "../koemawm" }
+smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }

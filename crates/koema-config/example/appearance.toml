@@ -1,0 +1,30 @@
+# Exemplo de appearance.toml, com cada chave no valor padrão. Copie para ~/.config/koema/ e
+# deixe só as chaves que quer mudar: uma chave ausente vale o padrão.
+
+
+# Claro ("light") ou escuro ("dark"): a Barra de Tarefas, os Painéis, a Moldura das janelas e os aplicativos que seguem a preferência do sistema.
+color_scheme = "dark"
+
+[accessibility]
+
+# O tamanho do texto: 1.0 (normal), 1.25 ou 1.5. Vale para o Koema Shell, o Painel, o login, o bloqueio e os aplicativos GTK. No CSS só o font-size em px é multiplicado; um Tema seu com outra unidade não muda.
+text_scale = 1.0
+
+# Alto contraste: o Tema do Koema com texto de contraste alto, bordas visíveis e sem vidro nem desfoque atrás do texto, e as bordas das janelas mais fortes. Não vale para um Tema que é um arquivo CSS seu.
+high_contrast = false
+
+# Menos movimento: desliga as animações do koemaWM, do Koema Shell e do Painel, e as dos aplicativos. O que está em [animations] fica como está.
+reduce_motion = false
+
+# Se o leitor de tela (Orca) está ligado: o koemaWM o inicia com a sessão e o encerra ao desligar; vale também para a tela de login. Atalho: Super+Alt+S.
+screen_reader = false
+
+[wallpaper]
+
+# A imagem do papel de parede: o caminho do arquivo, completo ou a partir de ~/.config/koema/; vazio ("") para só a cor; sem esta chave, a Plumagem do Koema, clara ou escura como color_scheme.
+
+# Como a imagem ocupa o monitor: "fill" (preencher, cortando as sobras), "fit" (ajustar, inteira, com a cor em volta) ou "center" (centralizar, no tamanho original).
+mode = "fill"
+
+# A cor do fundo sem imagem e em volta dela, como "#24364d" (vermelho, verde e azul).
+color = "#24364d"

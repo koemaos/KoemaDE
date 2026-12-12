@@ -1,0 +1,362 @@
+# Exemplo de koemawm.toml, com cada chave no valor padrão. Copie para ~/.config/koema/ e
+# deixe só as chaves que quer mudar: uma chave ausente vale o padrão.
+
+[keyboard]
+
+# Quanto tempo, em milissegundos, uma tecla fica apertada antes de começar a se repetir.
+repeat_delay = 200
+
+# Quantas vezes por segundo uma tecla apertada se repete.
+repeat_rate = 25
+
+# Se a sessão real começa com o Num Lock ligado, para os dígitos do teclado numérico valerem desde o início, na senha da tela de bloqueio inclusive. A tecla Num Lock continua ligando e desligando.
+numlock = true
+
+# Os layouts do teclado, até 4, o primeiro valendo ao entrar, como [{ layout = "br", variant = "abnt2" }, { layout = "us" }]. Vazio: valem as variáveis XKB_DEFAULT_LAYOUT e XKB_DEFAULT_VARIANT.
+layouts = []
+
+# As opções do XKB, como ["caps:escape"]. Vazio: vale a variável XKB_DEFAULT_OPTIONS.
+options = []
+
+[mouse]
+
+# A velocidade do ponteiro do mouse, de -1 (a mais lenta) a 1 (a mais rápida), como speed = 0.5. Sem a chave, a do próprio mouse.
+
+# Se o ponteiro do mouse vai mais longe quando o mouse se move mais rápido: acceleration = false desliga. Sem a chave, o padrão do próprio mouse.
+
+# left_handed = true troca os botões esquerdo e direito do mouse, para canhotos. Sem a chave, o padrão do próprio mouse.
+
+# Rolagem natural no mouse: o conteúdo acompanha o movimento da roda, como numa tela de toque.
+natural_scroll = false
+
+[touchpad]
+
+# A velocidade do ponteiro do touchpad, de -1 (a mais lenta) a 1 (a mais rápida), como speed = 0.5. Sem a chave, a do próprio touchpad.
+
+# Se o ponteiro vai mais longe quando o dedo se move mais rápido no touchpad: acceleration = false desliga. Sem a chave, o padrão do próprio touchpad.
+
+# two_finger_click = true: apertar o touchpad com dois dedos vale o botão direito; false: o botão direito é apertar o canto de baixo à direita. Sem a chave, o padrão do próprio touchpad.
+
+# disable_while_typing = true desativa o touchpad enquanto se digita, para a mão não mover o ponteiro sem querer. Sem a chave, o padrão do próprio touchpad.
+
+# Rolagem natural no touchpad: o conteúdo acompanha o movimento dos dedos, como numa tela de toque.
+natural_scroll = false
+
+# Um toque leve no touchpad vale um clique.
+tap_to_click = true
+
+[frame]
+
+# O raio dos cantos das janelas, em pixels, de 0 (cantos retos) a 16.
+corner_radius = 8
+
+# Se as janelas têm sombra.
+shadow = true
+
+[workspaces]
+
+# Com quantas Áreas de Trabalho cada monitor começa, de 1 a 10.
+initial = 1
+
+[effects]
+
+# A qualidade dos efeitos: "auto" (o koemaWM escolhe: baixa no desenho por software, alta numa placa de vídeo), "high", "medium" (o Desfoque mais leve) ou "low" (o mais leve de todos, para máquinas sem aceleração: o Vidro Líquido sem a refração e sem a sombra, e o Gênio vira encolhimento).
+quality = "auto"
+
+# De onde vem a luz da tela, que decide o lado do brilho de borda e o da sombra do Vidro Líquido: "top", "top_right", "right", "bottom_right", "bottom", "bottom_left", "left" ou "top_left" (padrão: de cima e da esquerda).
+light = "top_left"
+
+[animations]
+
+# Se o koemaWM anima as janelas. false: cada mudança aparece de uma vez, já no lugar final.
+enabled = true
+
+# Multiplica a duração das animações, de 0 (sem animação, como enabled = false) a 4 (quatro vezes mais devagar): 1 é a duração normal, 0.5 a metade.
+duration_factor = 1.0
+
+# Como a janela vai até o ícone dela ao minimizar e volta dele ao restaurar: "shrink" (encolhe, o padrão) ou "genie" (o Gênio: a janela afunila até o ícone; no nível de qualidade baixo, encolhe).
+minimize = "shrink"
+
+[tiling]
+
+# O layout de uma Área de Trabalho na primeira vez que o Tiling é ligado nela: "bsp" (o padrão: cada janela fica com metade do que sobra), "columns" (colunas), "rows" (linhas), "vertical_stack" (a principal à esquerda, as outras empilhadas à direita), "horizontal_stack" (a principal em cima, as outras lado a lado embaixo), "ultrawide_vertical_stack" (a principal no meio, a segunda à esquerda, as outras empilhadas à direita), "grid" (grade) ou o nome de um layout da pasta layouts/. Uma Área que já tem layout fica com ele.
+default_layout = "bsp"
+
+# O espaço entre duas janelas do layout, de borda a borda, em pixels, de 0 a 100. Cada Área de Trabalho começa com este.
+gap = 8
+
+# O espaço entre as janelas do layout e a beira da tela (ou das barras), em pixels, de 0 a 100. Cada Área de Trabalho começa com este.
+margin = 8
+
+# A largura da borda das janelas numa Área de Trabalho em Tiling, em pixels, de 0 (sem borda) a 16.
+border_width = 2
+
+# A cor da borda da janela do layout em foco, como "#42a5f5".
+border_active = "#42a5f5"
+
+# A cor da borda das janelas sem foco numa Área de Trabalho em Tiling, como "#808080".
+border_unfocused = "#808080"
+
+# A cor da borda da janela em monóculo, em foco, como "#ff3399".
+border_monocle = "#ff3399"
+
+# A cor da borda da janela flutuante em foco numa Área de Trabalho em Tiling, como "#f5f5a5".
+border_floating = "#f5f5a5"
+
+# A cor da aba da janela mostrada na barra de abas de uma Pilha, como "#42a5f5".
+tab_active = "#42a5f5"
+
+# A cor do título na aba da janela mostrada de uma Pilha, como "#000000". As outras abas têm as cores da barra de título.
+tab_active_text = "#000000"
+
+# Se, numa Área de Trabalho em Tiling, a janela em que o ponteiro entra ganha o foco do teclado sem clique. Ela não vem para a frente, e uma janela que aparece sob o ponteiro parado não ganha o foco.
+focus_follows_mouse = false
+
+# Se o ponteiro vai para o meio da janela em foco quando um atalho ou um comando do koemactl passa o foco a outra janela ou muda a janela em foco de lugar. Um clique e uma janela que abre nunca o levam.
+mouse_follows_focus = false
+
+# Se as janelas sem foco do layout de uma Área de Trabalho em Tiling ficam levemente transparentes, com a barra de título; a borda continua opaca. As flutuantes, a janela em monóculo, maximizada ou em tela cheia ficam opacas.
+transparent_unfocused = false
+
+# A opacidade das janelas sem foco com transparent_unfocused ligado, em por cento, de 50 a 100 (opaca).
+unfocused_opacity = 90
+
+[idle]
+
+# Depois de quantos segundos sem ninguém mexer a sessão bloqueia e a tela apaga. 0: nunca.
+lock_after = 300
+
+# Depois de quantos segundos sem ninguém mexer o computador suspende, só na bateria: na tomada ele nunca suspende sozinho. 0: nunca.
+suspend_on_battery_after = 900
+
+[night_light]
+
+# Se a tela fica mais quente, para descansar a vista à noite: "off" (desligada, o padrão), "on" (sempre) ou "schedule" (das horas de from até as de to, entrando e saindo aos poucos).
+mode = "off"
+
+# A hora, no relógio do computador, em que a luz noturna liga no modo "schedule", como "20:00".
+from = "20:00"
+
+# A hora em que a luz noturna desliga no modo "schedule", como "06:00". Pode ser a da manhã seguinte: de 20:00 a 06:00 atravessa a meia-noite.
+to = "06:00"
+
+# A temperatura de cor da tela com a luz noturna ligada, em kelvin, de 2500 (a mais quente) a 6500 (sem mudança).
+temperature = 4000
+
+[shortcuts]
+
+# Se um toque de Super sozinho abre o Menu Iniciar, na sessão real.
+super_tap = true
+
+# O terminal que o atalho de abrir o terminal abre, pelo nome do arquivo de aplicativo dele, como "org.kde.konsole.desktop". Vazio: o da variável TERMINAL, ou o foot, ou o primeiro terminal instalado, pela ordem do nome.
+terminal = ""
+
+# O navegador que o atalho de abrir o navegador abre, pelo nome do arquivo de aplicativo dele, como "firefox.desktop". Vazio: o navegador padrão do sistema para páginas da web.
+browser = ""
+
+# Abre o terminal.
+open_terminal = "Mod+Return"
+
+# Abre o navegador.
+open_browser = ""
+
+# Fecha a janela ativa.
+close_window = "Alt+F4"
+
+# Maximiza a janela ativa.
+maximize_window = "Mod+Up"
+
+# Restaura a janela ativa.
+restore_window = "Mod+Down"
+
+# Traz de volta a última janela minimizada do monitor.
+unminimize_window = "Mod+Shift+M"
+
+# Envia a janela ativa ao monitor da esquerda.
+window_to_left_monitor = "Mod+Shift+Left"
+
+# Envia a janela ativa ao monitor da direita.
+window_to_right_monitor = "Mod+Shift+Right"
+
+# Cria uma Área de Trabalho depois da atual e vai para ela.
+new_workspace = "Mod+Ctrl+D"
+
+# Vai para a Área de Trabalho anterior.
+previous_workspace = "Mod+Ctrl+Left"
+
+# Vai para a Área de Trabalho seguinte.
+next_workspace = "Mod+Ctrl+Right"
+
+# Move a janela ativa para a Área de Trabalho anterior e vai junto.
+move_window_to_previous_workspace = "Mod+Ctrl+Shift+Left"
+
+# Move a janela ativa para a Área de Trabalho seguinte e vai junto.
+move_window_to_next_workspace = "Mod+Ctrl+Shift+Right"
+
+# Envia a janela ativa à Área de Trabalho anterior, sem ir junto.
+send_window_to_previous_workspace = ""
+
+# Envia a janela ativa à Área de Trabalho seguinte, sem ir junto.
+send_window_to_next_workspace = ""
+
+# Remove a Área de Trabalho atual; as janelas dela passam para a vizinha. Padrão: Mod+Ctrl+F4 na sessão real, Mod+Ctrl+W no modo janela.
+remove_workspace = "Mod+Ctrl+F4"
+
+# Abre ou fecha o Menu Iniciar. Padrão: Mod+S no modo janela; na sessão real, nenhum, porque o Menu abre com um toque de Super.
+start_menu = ""
+
+# Liga ou desliga o Tiling na Área de Trabalho atual.
+toggle_tiling = "Mod+T"
+
+# Passa o foco à janela da esquerda, numa Área em Tiling.
+focus_left = "Mod+H"
+
+# Passa o foco à janela de baixo, numa Área em Tiling.
+focus_down = "Mod+J"
+
+# Passa o foco à janela de cima, numa Área em Tiling.
+focus_up = "Mod+K"
+
+# Passa o foco à janela da direita, numa Área em Tiling.
+focus_right = "Mod+L"
+
+# Troca a janela ativa de lugar com a da esquerda, numa Área em Tiling.
+move_window_left = "Mod+Shift+H"
+
+# Troca a janela ativa de lugar com a de baixo, numa Área em Tiling.
+move_window_down = "Mod+Shift+J"
+
+# Troca a janela ativa de lugar com a de cima, numa Área em Tiling.
+move_window_up = "Mod+Shift+K"
+
+# Troca a janela ativa de lugar com a da direita, numa Área em Tiling.
+move_window_right = "Mod+Shift+L"
+
+# Aumenta a janela ativa na horizontal, numa Área em Tiling.
+grow_horizontally = "Mod+equal"
+
+# Diminui a janela ativa na horizontal, numa Área em Tiling.
+shrink_horizontally = "Mod+minus"
+
+# Aumenta a janela ativa na vertical, numa Área em Tiling.
+grow_vertically = "Mod+Shift+equal"
+
+# Diminui a janela ativa na vertical, numa Área em Tiling.
+shrink_vertically = "Mod+Shift+minus"
+
+# Passa a Área de Trabalho ao próximo layout do Tiling. Padrão: Mod+space na sessão real, Mod+Ctrl+space no modo janela.
+next_tiling_layout = "Mod+space"
+
+# Passa a Área de Trabalho ao layout anterior do Tiling.
+previous_tiling_layout = "Mod+Shift+space"
+
+# Tira a janela ativa do layout, flutuando, ou a põe de volta nele, numa Área em Tiling.
+toggle_floating = "Mod+F"
+
+# Mostra só a janela ativa, na área inteira, ou volta ao layout, numa Área em Tiling.
+toggle_monocle = "Mod+Shift+F"
+
+# Empilha a janela ativa com a da esquerda, numa pilha que ocupa um pedaço só, numa Área em Tiling.
+stack_left = "Mod+Ctrl+H"
+
+# Empilha a janela ativa com a de baixo, numa pilha que ocupa um pedaço só, numa Área em Tiling.
+stack_down = "Mod+Ctrl+J"
+
+# Empilha a janela ativa com a de cima, numa pilha que ocupa um pedaço só, numa Área em Tiling.
+stack_up = "Mod+Ctrl+K"
+
+# Empilha a janela ativa com a da direita, numa pilha que ocupa um pedaço só, numa Área em Tiling.
+stack_right = "Mod+Ctrl+L"
+
+# Tira a janela ativa da pilha dela, para um pedaço próprio logo depois, numa Área em Tiling.
+unstack = "Mod+U"
+
+# Desfaz todas as pilhas da Área de Trabalho atual, cada janela no seu pedaço, numa Área em Tiling.
+unstack_all = "Mod+Shift+U"
+
+# Empilha todas as janelas do layout numa pilha só, mostrando a ativa, numa Área em Tiling.
+stack_all = "Mod+Ctrl+S"
+
+# Mostra a janela seguinte da pilha da janela ativa, dando a volta, numa Área em Tiling.
+stack_next = "Mod+bracketright"
+
+# Mostra a janela anterior da pilha da janela ativa, dando a volta, numa Área em Tiling.
+stack_previous = "Mod+bracketleft"
+
+# Leva a janela ativa uma posição adiante na ordem da pilha dela, numa Área em Tiling.
+stack_move_next = "Mod+Shift+bracketright"
+
+# Leva a janela ativa uma posição atrás na ordem da pilha dela, numa Área em Tiling.
+stack_move_previous = "Mod+Shift+bracketleft"
+
+# Liga ou desliga, na Área de Trabalho atual, o modo em que cada janela nova entra na pilha da janela ativa, numa Área em Tiling.
+toggle_stack_new_windows = "Mod+Ctrl+A"
+
+# Leva o teclado à Barra de Tarefas do monitor: as setas andam pelos itens dela, Enter faz o clique e Esc devolve o teclado à janela; apertado de novo, também devolve.
+focus_taskbar = "Mod+B"
+
+# Mostra a área de trabalho: minimiza todas as janelas à vista da Área de Trabalho do monitor; pedida de novo, devolve as mesmas janelas.
+show_desktop = "Mod+D"
+
+# Abre o Painel de Configurações na lista de todos os atalhos. Padrão: Mod+Shift+A.
+show_shortcuts = "Mod+Shift+A"
+
+# Alterna entre as janelas de todas as Áreas de Trabalho, a usada mais recentemente primeiro: segure o modificador e aperte a tecla de novo para avançar (com Shift, para voltar); soltar o modificador escolhe a janela e Esc cancela. Padrão: Alt+Tab na sessão real; no modo janela, Mod+Ctrl+Tab, porque o Alt+Tab é do sistema hospedeiro.
+switch_windows = "Alt+Tab"
+
+# Alterna para o próximo layout do teclado.
+switch_layout = ""
+
+# Liga ou desliga o leitor de tela (Orca), na sessão, na tela de login e na de bloqueio, e avisa em voz alta. Padrão: Super+Alt+S (na janela, sem atalho).
+toggle_screen_reader = "Super+Alt+S"
+
+# Bloqueia a sessão: a tela de bloqueio pede a senha para devolvê-la. Padrão: Mod+Escape na sessão real; no modo janela, nenhum, porque lá ela não bloqueia nada.
+lock = "Mod+Escape"
+
+# Encerra a sessão. Não pode ficar sem atalho.
+quit = "Mod+Shift+E"
+
+# Captura a tela inteira em que o ponteiro está, sem o ponteiro: a imagem vai para a pasta Imagens e para a área de transferência. Padrão: a tecla Print.
+screenshot = "Print"
+
+# Captura uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela). Padrão: Shift+Print.
+screenshot_area = "Shift+Print"
+
+# Captura a janela ativa, com a barra de título e as bordas. Padrão: Alt+Print.
+screenshot_window = "Alt+Print"
+
+# Aumenta o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume mais.
+volume_up = "XF86AudioRaiseVolume"
+
+# Diminui o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume menos.
+volume_down = "XF86AudioLowerVolume"
+
+# Silencia a saída de som, ou devolve o som, e mostra na tela. Padrão: a tecla de mudo.
+volume_mute = "XF86AudioMute"
+
+# Silencia o microfone padrão, ou o devolve, e mostra na tela. Padrão: a tecla de microfone mudo.
+microphone_mute = "XF86AudioMicMute"
+
+# Aumenta o brilho da tela, 5% por vez, e mostra na tela. Padrão: a tecla de brilho mais.
+brightness_up = "XF86MonBrightnessUp"
+
+# Diminui o brilho da tela, 5% por vez, e mostra na tela. Padrão: a tecla de brilho menos.
+brightness_down = "XF86MonBrightnessDown"
+
+# Toca ou pausa o tocador de mídia em uso. Padrão: a tecla de tocar.
+media_play_pause = "XF86AudioPlay"
+
+# Passa o tocador de mídia em uso à faixa seguinte. Padrão: a tecla de próxima.
+media_next = "XF86AudioNext"
+
+# Passa o tocador de mídia em uso à faixa anterior. Padrão: a tecla de anterior.
+media_previous = "XF86AudioPrev"
+
+# Para o tocador de mídia em uso. Padrão: a tecla de parar.
+media_stop = "XF86AudioStop"
+
+# O arranjo dos monitores, um [[arrangement]] por conjunto de monitores, com um [[arrangement.monitor]] para cada um: make, model e serial (ou só connector), enabled, x, y, width, height, refresh em Hz, scale (de 1 a 3, ou "auto") e rotation (0, 90, 180 ou 270 graus, no sentido em que o usuário vê a imagem girar: horário); mirror faz o monitor mostrar a imagem de outro, sem Áreas de Trabalho, barra nem lugar próprios: o conector dele, como "DP-1", ou { make = "…", model = "…", serial = "…" }.
+
+# As regras por aplicativo numa Área de Trabalho em Tiling, um [[tiling.rules]] para cada, a primeira que casa decidindo: app_id (o app_id no Wayland, a classe no X11) e/ou title, cada um um texto que precisa ser igual (ou { equals = "…" }) ou uma comparação: { starts_with = "…" }, { ends_with = "…" }, { contains = "…" } ou { regex = "…" } (em qualquer parte do texto, a menos que use ^ e $), com maiúsculas e minúsculas contando; e action: "float" (abre flutuando; Mod+F a põe no layout) ou "ignore" (sempre flutua, sem a borda do Tiling), e/ou workspace: o número da Área de Trabalho, de 1 a 10, em que a janela abre, no monitor em que ela abriria e em qualquer Modo de Janelas, sem mostrar a Área nem levar o foco. Como: [[tiling.rules]] app_id = "org.gnome.Calculator" action = "float". Vale para as janelas que abrirem depois de salvar.
+
+# Os atalhos do usuário, um [[shortcuts.custom]] para cada: keys, como "Mod+B", e command, o programa e os argumentos dele, como ["firefox", "--new-window"].

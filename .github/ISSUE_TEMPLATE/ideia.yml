@@ -1,0 +1,35 @@
+name: Ideia ou pedido
+description: Uma ideia ou uma melhoria para o koemaWM, o Koema Shell, o Painel de Configurações, o login ou o bloqueio de tela.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pela ideia. **Não cole senhas, chaves nem dados pessoais.**
+
+        Ideia sobre pacotes, imagem ou instalador é da distribuição: abra a issue no [KoemaOS](https://github.com/koemaos/KoemaOS/issues/new/choose).
+  - type: textarea
+    id: pedido
+    attributes:
+      label: O que você gostaria
+      description: Descreva a ideia ou o pedido com suas palavras.
+    validations:
+      required: true
+  - type: textarea
+    id: motivo
+    attributes:
+      label: Para que serve
+      description: Que problema isso resolve para você? O que você faz hoje no lugar?
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Outras saídas que você pensou
+      description: Se pensou em outro jeito de resolver, ou viu isso em outro programa, conte aqui.
+  - type: checkboxes
+    id: cuidado
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Não colei senha, chave nem dado pessoal.
+          required: true
