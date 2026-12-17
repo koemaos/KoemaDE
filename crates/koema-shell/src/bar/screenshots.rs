@@ -1,4 +1,4 @@
-//! The aviso of a screenshot: koemaWM takes it, saves it and puts it on the
+//! The aviso of a screenshot: Koema Comp takes it, saves it and puts it on the
 //! clipboard, then tells the Shell where the file is. The Shell posts one Notificação of its
 //! own, "Captura salva", as any app does, with `Notify` on the session bus, so the server's
 //! rules hold for it (the Não perturbe sends it to the Histórico) and it is the server that is
@@ -16,7 +16,7 @@ use gettextrs::gettext;
 use gtk4::{gio, glib, prelude::*};
 use koema_shell::notifications::dbus::{NAME, PATH};
 
-use crate::koemawm::Koemawm;
+use crate::koema_comp::KoemaComp;
 
 /// How long `Notify` is waited for.
 const TIMEOUT_MS: i32 = 2000;
@@ -30,8 +30,8 @@ struct Shown {
     path: RefCell<String>,
 }
 
-/// Tells of each screenshot koemaWM tells of, now and from now on, on `session`.
-pub fn follow(koemawm: &Rc<Koemawm>, session: &gio::DBusConnection) {
+/// Tells of each screenshot Koema Comp tells of, now and from now on, on `session`.
+pub fn follow(koema_comp: &Rc<KoemaComp>, session: &gio::DBusConnection) {
     let shown: Rc<Shown> = Rc::default();
     let subscription = session.subscribe_to_signal(
         None,
@@ -52,16 +52,16 @@ pub fn follow(koemawm: &Rc<Koemawm>, session: &gio::DBusConnection) {
             }
         },
     );
-    let (weak, session) = (Rc::downgrade(koemawm), session.clone());
+    let (weak, session) = (Rc::downgrade(koema_comp), session.clone());
     // kept as long as the Shell runs
     let subscription = RefCell::new(Some(subscription));
-    koemawm.on_dispatch(move |_| {
-        let Some(koemawm) = weak.upgrade() else {
+    koema_comp.on_dispatch(move |_| {
+        let Some(koema_comp) = weak.upgrade() else {
             // the Shell is going away
             subscription.take();
             return;
         };
-        for path in std::mem::take(&mut koemawm.received.borrow_mut().screenshots) {
+        for path in std::mem::take(&mut koema_comp.received.borrow_mut().screenshots) {
             post(&session, &shown, path);
         }
     });
@@ -73,6 +73,11 @@ fn open(path: &str) {
         return;
     }
     let uri = gio::File::for_path(path).uri();
+    // the program for the picture is the default one: it is not opened if it is blocked
+    let viewer = gio::AppInfo::default_for_type("image/png", false);
+    if viewer.is_some_and(|app| !koema_shell::accounts::parental::current().allows(&app)) {
+        return;
+    }
     if let Err(error) = gio::AppInfo::launch_default_for_uri(&uri, None::<&gio::AppLaunchContext>) {
         eprintln!("{} {error}", gettext("Koema Shell: captura de tela:"));
     }

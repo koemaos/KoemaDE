@@ -1,4 +1,4 @@
-//! The Koema protocol, koemaWM's own Wayland protocol, and its generated bindings.
+//! The Koema protocol, Koema Comp's own Wayland protocol, and its generated bindings.
 //!
 //! `protocol/koema-effects-v1.xml`: background effects (Efeitos de Fundo) drawn by the
 //! compositor behind a region of a client's surface.

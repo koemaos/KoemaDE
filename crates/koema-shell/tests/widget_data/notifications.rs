@@ -369,6 +369,57 @@ fn the_pointer_over_an_aviso_holds_its_time() {
     assert_eq!((avisos.on_screen(), avisos.next()), (vec![2], None));
 }
 
+/// A time of twenty seconds, which an app asks of its Aviso, is twenty seconds of the Aviso being
+/// on screen and not under the pointer: a hold takes away exactly the time it lasted, however
+/// many times it comes, and a replacement counts the twenty again. (An Aviso seen once to stay
+/// past a minute in a machine with no pointer in it was no hold: only a replacement or a pointer
+/// keeps one longer.)
+#[test]
+fn an_aviso_of_twenty_seconds_leaves_after_twenty_seconds_less_what_the_pointer_held() {
+    let twenty = Timeout::Millis(20_000);
+    let mut avisos = Avisos::default();
+    avisos.arrived(&numbered(1, twenty), ms(1000));
+    assert_eq!(avisos.next(), Some(ms(21_000)));
+    assert_eq!(avisos.expired(ms(20_999)), [0; 0]);
+    // the pointer comes and goes, three times, and what it held is given back
+    avisos.hover(1, true, ms(5000));
+    avisos.hover(1, false, ms(8000));
+    assert_eq!(avisos.next(), Some(ms(24_000)));
+    avisos.hover(1, true, ms(9000));
+    avisos.hover(1, false, ms(9500));
+    avisos.hover(1, true, ms(10_000));
+    avisos.hover(1, false, ms(30_000));
+    // on screen from 1 s, held for 3 s, 0.5 s and 20 s: 20 s and 23.5 s of holds after it came
+    assert_eq!(avisos.next(), Some(ms(44_500)));
+    assert_eq!(avisos.expired(ms(44_499)), [0; 0]);
+    assert_eq!(avisos.expired(ms(44_500)), [1]);
+    // replaced, it counts its twenty seconds again from then
+    avisos.arrived(&numbered(2, twenty), ms(50_000));
+    avisos.arrived(&numbered(2, twenty), ms(60_000));
+    assert_eq!(avisos.next(), Some(ms(80_000)));
+    assert_eq!(avisos.expired(ms(80_000)), [2]);
+}
+
+/// A hold lets go of the room it kept. Three Avisos that stay, all held, and a fourth that waits:
+/// when the holds go, the oldest leaves for the fourth, as it would have with none.
+#[test]
+fn when_the_holds_go_the_oldest_aviso_that_stays_leaves_for_the_one_that_waited() {
+    let mut avisos = Avisos::default();
+    for id in 1..=3 {
+        avisos.arrived(&numbered(id, Timeout::Never), ms(0));
+    }
+    for id in 1..=3 {
+        avisos.hover(id, true, ms(100));
+    }
+    avisos.arrived(&numbered(4, Timeout::Default), ms(200));
+    assert_eq!(avisos.on_screen(), [1, 2, 3], "held, none leaves for the fourth");
+    assert_eq!(avisos.next(), None);
+    avisos.hover(1, false, ms(1000));
+    assert_eq!(avisos.next(), Some(ms(1000)), "the oldest, now free, goes");
+    assert_eq!(avisos.expired(ms(1000)), [1]);
+    assert_eq!(avisos.on_screen(), [2, 3, 4]);
+}
+
 #[test]
 fn one_that_takes_anothers_place_keeps_its_time_and_an_emptied_historico_ends_the_passing_ones_too() {
     let mut notifications = Notifications::default();
@@ -487,6 +538,85 @@ fn the_nao_perturbe_turned_on_takes_the_avisos_that_are_not_urgent_and_those_tha
     avisos.ended(2, ms(10));
     assert_eq!(avisos.on_screen(), [3, 5]);
     assert_eq!(avisos.silence(), [0; 0]);
+}
+
+/// A Lembrete of the calendar: it stays until it is dismissed, and is not urgent.
+fn reminder(id: u32) -> Notification {
+    Notification {
+        category: Some(koema_shell::notifications::REMINDER.to_owned()),
+        ..numbered(id, Timeout::Never)
+    }
+}
+
+#[test]
+fn with_the_screen_full_of_avisos_that_stay_the_oldest_leaves_for_one_that_arrives() {
+    let mut avisos = Avisos::default();
+    for id in 1..=3 {
+        avisos.arrived(&reminder(id), ms(0));
+    }
+    assert_eq!((avisos.on_screen(), avisos.next()), (vec![1, 2, 3], None));
+    // none would leave by itself: the oldest goes now, and the one that came takes the room
+    avisos.arrived(&numbered(4, Timeout::Millis(50)), ms(1000));
+    assert_eq!(avisos.next(), Some(ms(1000)));
+    assert_eq!(avisos.expired(ms(1000)), [1]);
+    assert_eq!(avisos.on_screen(), [2, 3, 4]);
+    // with one on the screen that leaves by itself, the next waits for it, as always
+    avisos.arrived(&reminder(5), ms(1001));
+    assert_eq!(avisos.on_screen(), [2, 3, 4]);
+    assert_eq!(avisos.expired(ms(1050)), [4]);
+    assert_eq!(avisos.on_screen(), [2, 3, 5]);
+    // two that arrive together take the room of the two oldest, one after the other
+    avisos.arrived(&reminder(6), ms(2000));
+    avisos.arrived(&reminder(7), ms(2000));
+    assert_eq!(avisos.expired(ms(2000)), [2]);
+    assert_eq!(avisos.expired(ms(2000)), [3]);
+    assert_eq!(avisos.on_screen(), [5, 6, 7]);
+    // the one under the pointer is not the one that leaves
+    avisos.hover(5, true, ms(3000));
+    avisos.arrived(&reminder(8), ms(3000));
+    assert_eq!(avisos.expired(ms(3000)), [6]);
+    assert_eq!(avisos.on_screen(), [5, 7, 8]);
+    // an urgent one never leaves for another: with the three of them, a Lembrete waits
+    let mut avisos = Avisos::default();
+    for id in 1..=3 {
+        avisos.arrived(&urgent(id), ms(0));
+    }
+    avisos.arrived(&reminder(4), ms(0));
+    assert_eq!((avisos.on_screen(), avisos.next()), (vec![1, 2, 3], None));
+    // and with two urgent ones and a Lembrete, it is the Lembrete that leaves
+    let mut avisos = Avisos::default();
+    avisos.arrived(&urgent(1), ms(0));
+    avisos.arrived(&reminder(2), ms(0));
+    avisos.arrived(&urgent(3), ms(0));
+    avisos.arrived(&reminder(4), ms(10));
+    assert_eq!(avisos.expired(ms(10)), [2]);
+    assert_eq!(avisos.on_screen(), [1, 3, 4]);
+    // a passing one that stays would end with its Aviso: it is the next that leaves
+    let mut avisos = Avisos::default();
+    avisos.arrived(
+        &Notification {
+            transient: true,
+            ..numbered(1, Timeout::Never)
+        },
+        ms(0),
+    );
+    avisos.arrived(&reminder(2), ms(0));
+    avisos.arrived(&reminder(3), ms(0));
+    avisos.arrived(&reminder(4), ms(10));
+    assert_eq!(avisos.expired(ms(10)), [2]);
+    assert_eq!(avisos.on_screen(), [1, 3, 4]);
+}
+
+#[test]
+fn a_lembrete_comes_through_the_nao_perturbe_and_stays_when_it_is_turned_on() {
+    let mut avisos = Avisos::default();
+    avisos.arrived(&reminder(1), ms(0));
+    avisos.arrived(&numbered(2, Timeout::Default), ms(0));
+    avisos.set_quiet(true);
+    assert_eq!(avisos.silence(), [2]);
+    assert!(avisos.arrived(&reminder(3), ms(10)));
+    assert!(!avisos.arrived(&numbered(4, Timeout::Default), ms(10)));
+    assert_eq!(avisos.on_screen(), [1, 3]);
 }
 
 #[test]

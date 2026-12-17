@@ -1,4 +1,5 @@
-//! The Aparência page: claro ou escuro and the papel de parede, from `appearance.toml`.
+//! The Aparência page: the papel de parede, from `appearance.toml`. Claro ou escuro is the
+//! Tema's, on the Temas page.
 
 use std::path::Path;
 
@@ -34,22 +35,16 @@ pub fn page(dir: &Path) -> Page {
     }
     Page {
         id: ID,
-        group: gettext("Aparência do compositor"),
+        group: gettext("Personalização"),
         icon: "preferences-desktop-appearance-symbolic",
         name: gettext("Aparência"),
+        about: gettext("A imagem do fundo da tela. O claro ou escuro vem do Tema."),
         settings: vec![
-            file.setting(
-                &["color_scheme"],
-                "weather-clear-night-symbolic",
-                gettext("Claro ou escuro"),
-                gettext("A Barra de Tarefas, os Painéis, a Moldura das janelas e o Painel de Configurações."),
-                Control::Segmented(vec![("light", gettext("Claro")), ("dark", gettext("Escuro"))]),
-            ),
             file.setting(
                 IMAGE,
                 "image-x-generic-symbolic",
                 gettext("Imagem do papel de parede"),
-                gettext("O fundo da tela: a Plumagem do Koema, clara ou escura, uma imagem sua ou só a cor."),
+                gettext("O fundo da tela: a Plumagem do Koema, uma imagem sua ou só a cor."),
                 Control::Image,
             ),
             mode,
@@ -64,6 +59,7 @@ pub fn page(dir: &Path) -> Page {
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![(0, gettext("Papel de parede"))])
 }
 
 /// What the image card's button says for the key's `value`: the Plumagem when the file leaves

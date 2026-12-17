@@ -22,7 +22,7 @@ const GENERIC_ICON: &str = "system-lock-screen-symbolic";
 
 /// Under every Tema: one written before this window existed still leaves it legible.
 const FALLBACK_CSS: &str = ".password-backdrop { background: rgba(0, 0, 0, 0.45); } \
-    .password-window { padding: 18px; border-radius: 12px; background: rgb(26, 31, 39); color: rgb(230, 233, 239); }";
+    .password-window { padding: 18px; border-radius: 12px; background: rgb(26, 31, 39); color: rgb(241, 244, 248); }";
 
 struct Shown {
     window: gtk::ApplicationWindow,

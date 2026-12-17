@@ -1,9 +1,9 @@
 //! The Barra de Tarefas from the keyboard. The bar never asks for the
-//! keyboard, so a click on it never takes it; koemaWM's taskbar gesture (Mod+B) tells the Koema
-//! Shell, which makes that monitor's bar ask for it, and koemaWM gives it then. The arrows go
+//! keyboard, so a click on it never takes it; Koema Comp's taskbar gesture (Mod+B) tells the Koema
+//! Shell, which makes that monitor's bar ask for it, and Koema Comp gives it then. The arrows go
 //! along the bar's items in screen order, Home and End to its ends; Enter and Space do what a
 //! click does; the menu key and Shift+F10 open an item's menu, Up an app's prévia de janela; Esc
-//! lets the keyboard go, and koemaWM gives it back to the window.
+//! lets the keyboard go, and Koema Comp gives it back to the window.
 //!
 //! An item is a button on the bar, or a widget made one by [`item`]; [`action`] gives an item
 //! its menu or its preview.
@@ -56,7 +56,7 @@ fn actions(widget: &gtk::Widget) -> gio::SimpleActionGroup {
 }
 
 /// Does the item's action `name`, if it has one: whether it had.
-fn act(widget: &gtk::Widget, name: &str) -> bool {
+pub(super) fn act(widget: &gtk::Widget, name: &str) -> bool {
     // Safety: as in `actions`
     let group = unsafe {
         widget
@@ -81,12 +81,16 @@ fn act(widget: &gtk::Widget, name: &str) -> bool {
 
 /// The items of the bar in `window`, in screen order: its buttons and its [`item`]s that are
 /// shown, not those of a menu or a preview open from it.
-fn items(window: &gtk::Window) -> Vec<gtk::Widget> {
+pub(super) fn items(window: &gtk::Window) -> Vec<gtk::Widget> {
     fn walk(widget: &gtk::Widget, found: &mut Vec<gtk::Widget>) {
         if widget.is::<gtk::Popover>() || !widget.is_mapped() {
             return;
         }
-        if (widget.is::<gtk::Button>() || widget.has_css_class(ITEM)) && widget.is_sensitive() {
+        // a label with no text (the title of no window) has nothing for the keyboard to read
+        let blank = widget
+            .downcast_ref::<gtk::Label>()
+            .is_some_and(|label| label.text().is_empty());
+        if (widget.is::<gtk::Button>() || widget.has_css_class(ITEM)) && widget.is_sensitive() && !blank {
             found.push(widget.clone());
             return;
         }
@@ -105,7 +109,7 @@ fn items(window: &gtk::Window) -> Vec<gtk::Widget> {
 
 /// The item the keyboard was last on, to find it again once the bar made its items anew.
 #[derive(Default)]
-struct Last {
+pub(super) struct Last {
     at: usize,
     name: Option<String>,
 }
@@ -114,18 +118,13 @@ fn name(widget: &gtk::Widget) -> Option<String> {
     widget.tooltip_text().map(Into::into)
 }
 
-/// Makes the bar `window` follow the keyboard once koemaWM gives it: the keys, the item that
+/// Makes the bar `window` follow the keyboard once Koema Comp gives it: the keys, the item that
 /// gets it first, and letting it go when it leaves.
 pub fn follow(window: &gtk::ApplicationWindow) {
     let last = Rc::new(RefCell::new(Last::default()));
 
-    // GTK takes the outline off 3 s after it showed it: with the keyboard on the bar, the outline
-    // is where the keyboard is, as long as it is there
-    window.connect_focus_visible_notify(|window| {
-        if !window.gets_focus_visible() && window.keyboard_mode() != KeyboardMode::None {
-            window.set_focus_visible(true);
-        }
-    });
+    // the outline stays as long as the keyboard is there: the session tells GTK not to take it off
+    // after a few seconds (`koema_shell::accessibility::apply_to_gtk_with`)
     window.connect_is_active_notify({
         move |window| {
             // a menu or the preview taking the keyboard makes the bar inactive and active again:
@@ -260,7 +259,7 @@ fn place(window: &gtk::ApplicationWindow) {
 
 /// The keyboard on the item `widget`. A label, as the clock, refuses to take it unless its text
 /// can be selected: the bar gives it to it then.
-fn focus_on(widget: &gtk::Widget) {
+pub(super) fn focus_on(widget: &gtk::Widget) {
     if !widget.grab_focus()
         && let Some(root) = widget.root()
     {
@@ -269,14 +268,14 @@ fn focus_on(widget: &gtk::Widget) {
 }
 
 /// Where the item the keyboard was last on is now: itself, or the one at its place.
-fn again(last: &Last, items: &[gtk::Widget]) -> Option<usize> {
+pub(super) fn again(last: &Last, items: &[gtk::Widget]) -> Option<usize> {
     let named = items
         .iter()
         .position(|w| last.name.is_some() && name(w) == last.name);
     named.or_else(|| items.len().checked_sub(1).map(|end| last.at.min(end)))
 }
 
-fn remember(last: &RefCell<Last>, items: &[gtk::Widget], focus: &gtk::Widget) {
+pub(super) fn remember(last: &RefCell<Last>, items: &[gtk::Widget], focus: &gtk::Widget) {
     let at = items.iter().position(|w| w == focus).unwrap_or_default();
     *last.borrow_mut() = Last {
         at,
@@ -284,13 +283,13 @@ fn remember(last: &RefCell<Last>, items: &[gtk::Widget], focus: &gtk::Widget) {
     };
 }
 
-/// How long after koemaWM's taskbar gesture a bar without the keyboard asks for it still.
+/// How long after Koema Comp's taskbar gesture a bar without the keyboard asks for it still.
 const FORGET_AFTER: Duration = Duration::from_millis(1500);
 
 thread_local! {
-    /// When koemaWM's taskbar gesture last came. A leave of the keyboard sooner than
+    /// When Koema Comp's taskbar gesture last came. A leave of the keyboard sooner than
     /// [`FORGET_AFTER`] after it may be an older one's, which came late: the bar asks still, and
-    /// the gesture's own timer forgets it if koemaWM gave it nothing.
+    /// the gesture's own timer forgets it if Koema Comp gave it nothing.
     static LAST_TAKE: Cell<Option<Instant>> = const { Cell::new(None) };
     /// The item a menu or the preview open now was opened from, for the keyboard to go back to.
     static BACK_TO: RefCell<Option<Last>> = const { RefCell::new(None) };
@@ -329,7 +328,7 @@ fn in_popover(widget: &gtk::Widget) -> bool {
 }
 
 /// Whether a menu or the preview hangs open from `widget` or within it.
-fn popover_open(widget: &gtk::Widget) -> bool {
+pub(super) fn popover_open(widget: &gtk::Widget) -> bool {
     let mut child = widget.first_child();
     while let Some(widget) = child {
         if (widget.is::<gtk::Popover>() && widget.is_visible()) || popover_open(&widget) {
@@ -340,7 +339,7 @@ fn popover_open(widget: &gtk::Widget) -> bool {
     false
 }
 
-/// koemaWM's taskbar gesture, on `monitor`: its bar asks for the keyboard, which koemaWM then
+/// Koema Comp's taskbar gesture, on `monitor`: its bar asks for the keyboard, which Koema Comp then
 /// gives it, within a second.
 pub fn take(monitor: &gdk::Monitor) {
     LAST_TAKE.set(Some(Instant::now()));
@@ -358,7 +357,7 @@ pub fn take(monitor: &gdk::Monitor) {
             }
             continue;
         }
-        // still asking, from a gesture the bar had no time to forget: asked anew, for koemaWM to
+        // still asking, from a gesture the bar had no time to forget: asked anew, for Koema Comp to
         // see it asked after this gesture
         if bar.keyboard_mode() != KeyboardMode::None {
             bar.set_keyboard_mode(KeyboardMode::None);
@@ -366,7 +365,7 @@ pub fn take(monitor: &gdk::Monitor) {
         bar.set_keyboard_mode(KeyboardMode::OnDemand);
         forget_once_left(bar.downgrade(), FORGET_AFTER);
         // a bar GTK holds active still, the keyboard's leave not seen, is told of no change when
-        // koemaWM gives the keyboard: placed now
+        // Koema Comp gives the keyboard: placed now
         if bar.is_active() && PLACE.replace(false) {
             place(&bar);
         }

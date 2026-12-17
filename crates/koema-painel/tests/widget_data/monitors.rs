@@ -1,4 +1,4 @@
-//! The Monitores page: koemaWM's answers (as the query channel writes them) and `koemawm.toml`
+//! The Monitores page: Koema Comp's answers (as the query channel writes them) and `koema-comp.toml`
 //! go in; the drawing, the lists, the snap when a monitor is dragged, the confirmation countdown
 //! on a simulated clock and what the page says where it does not apply come out.
 
@@ -7,14 +7,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use koema_config::koemawm::{Koemawm, MonitorId};
+use koema_config::koema_comp::{KoemaComp, MonitorId};
 use koema_painel::monitors::{Change, Monitors, Place, refresh_label, rotation_label, scale_label, scales};
 use koema_painel::query;
 use serde_json::Value;
 
 use super::config_dir;
 
-/// koemaWM's `outputs` answer: a 4K Dell at 1.5 on the left, the laptop's panel at 1 on its
+/// Koema Comp's `outputs` answer: a 4K Dell at 1.5 on the left, the laptop's panel at 1 on its
 /// right, bottoms not aligned, and an HDMI monitor plugged in but off.
 const OUTPUTS: &str = r#"{"version":1,"ok":[
   {"connector":"DP-1","make":"Dell Inc.","model":"DELL U2720Q","serial":"A1",
@@ -38,7 +38,7 @@ const OUTPUTS: &str = r#"{"version":1,"ok":[
 const REAL_SESSION: &str = r#"{"version":1,"ok":{"mode":"real-session","modifier":"super"}}"#;
 const WINDOW: &str = r#"{"version":1,"ok":{"mode":"window","modifier":"alt"}}"#;
 
-/// The two halves of a koemaWM window with `--monitors 2`.
+/// The two halves of a Koema Comp window with `--monitors 2`.
 const WINDOW_OUTPUTS: &str = r#"{"version":1,"ok":[
   {"connector":"winit-0","make":"Smithay","model":"Winit","serial":"0",
    "id":{"make":"Smithay","model":"Winit","serial":"0"},"enabled":true,
@@ -77,9 +77,9 @@ fn rects(monitors: &Monitors) -> Vec<(String, i32, i32, i32, i32)> {
         .collect()
 }
 
-/// The arrangement koemaWM would read from the file now, for the three monitors.
+/// The arrangement Koema Comp would read from the file now, for the three monitors.
 fn in_file(dir: &Path) -> Vec<(MonitorId, bool, i32, i32)> {
-    let loaded = koema_config::load(dir, &Koemawm::default());
+    let loaded = koema_config::load(dir, &KoemaComp::default());
     assert_eq!(loaded.errors, [], "the file reads clean");
     let Some(entry) = loaded.config.arrangement.first() else {
         return Vec::new();
@@ -104,7 +104,7 @@ fn dell() -> MonitorId {
 }
 
 #[test]
-fn without_the_file_the_monitors_are_drawn_where_koemawm_has_them() {
+fn without_the_file_the_monitors_are_drawn_where_koema_comp_has_them() {
     let monitors = real(&config_dir("monitors-drawn"));
     assert_eq!(monitors.place, Place::RealSession);
     assert_eq!(monitors.dimmed, None);
@@ -143,7 +143,7 @@ fn without_the_file_the_monitors_are_drawn_where_koemawm_has_them() {
 fn the_file_entry_of_the_set_plugged_in_is_what_is_drawn() {
     let dir = config_dir("monitors-file");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "\
 # só o notebook
 [[arrangement]]
@@ -173,7 +173,7 @@ enabled = false
         rects(&monitors),
         [
             ("DP-1".into(), 0, 1080, 1920, 1080),
-            // automatic, which koemaWM says is 1 for this mode
+            // automatic, which Koema Comp says is 1 for this mode
             ("eDP-1".into(), 0, 0, 1920, 1080),
         ]
     );
@@ -305,7 +305,7 @@ fn dragging_a_monitor_snaps_it_edge_to_edge_without_overlap_or_gap() {
 fn of_three_monitors_the_one_dragged_never_leaves_the_other_two_apart() {
     let dir = config_dir("monitors-three");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "\
 [[arrangement]]
 [[arrangement.monitor]]
@@ -395,15 +395,15 @@ fn a_larger_scale_brings_the_neighbour_against_the_smaller_monitor() {
         None,
         "a scale needs no confirmation"
     );
-    let loaded = koema_config::load(&dir, &Koemawm::default());
+    let loaded = koema_config::load(&dir, &KoemaComp::default());
     assert_eq!(loaded.config.arrangement[0].monitors[0].scale, Some(2.0));
 }
 
 #[test]
-fn an_automatic_scale_is_taken_from_koemawm_only_once_it_had_time_to_apply_it() {
+fn an_automatic_scale_is_taken_from_koema_comp_only_once_it_had_time_to_apply_it() {
     let dir = config_dir("monitors-automatic");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "\
 [[arrangement]]
 [[arrangement.monitor]]
@@ -432,16 +432,16 @@ enabled = false
             now,
         )
         .unwrap();
-    // 1.5 is the scale chosen, not the automatic one: as 1 until koemaWM says
+    // 1.5 is the scale chosen, not the automatic one: as 1 until Koema Comp says
     let automatic_unknown = [
         ("DP-1".into(), 0, 0, 3840, 2160),
         ("eDP-1".into(), 3840, 360, 1920, 1080),
     ];
     assert_eq!(rects(&monitors), automatic_unknown);
-    // asked again before koemaWM read the file: its answer still has the 1.5 chosen
+    // asked again before Koema Comp read the file: its answer still has the 1.5 chosen
     monitors.answered(answer(REAL_SESSION), answer(OUTPUTS));
     assert_eq!(rects(&monitors), automatic_unknown);
-    // asked again later: koemaWM's automatic scale for the Dell is 2
+    // asked again later: Koema Comp's automatic scale for the Dell is 2
     let applied = OUTPUTS
         .replace("\"scale\":1.5", "\"scale\":2.0")
         .replace("\"width\":2560,\"height\":1440", "\"width\":1920,\"height\":1080");
@@ -484,7 +484,7 @@ fn the_last_monitor_on_cannot_be_turned_off() {
         monitors.can_turn_off(1),
         Err("É o único monitor ligado.".to_owned())
     );
-    let before = std::fs::read_to_string(dir.join("koemawm.toml")).unwrap();
+    let before = std::fs::read_to_string(dir.join("koema-comp.toml")).unwrap();
     monitors
         .change(
             Change::Enabled {
@@ -495,13 +495,16 @@ fn the_last_monitor_on_cannot_be_turned_off() {
         )
         .unwrap();
     assert!(monitors.layout[1].monitor.enabled);
-    assert_eq!(std::fs::read_to_string(dir.join("koemawm.toml")).unwrap(), before);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("koema-comp.toml")).unwrap(),
+        before
+    );
 }
 
 #[test]
 fn a_change_of_mode_or_place_counts_down_15_seconds_and_without_confirmation_goes_back() {
     let dir = config_dir("monitors-countdown");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let mine = "# o meu arquivo\n[keyboard]\nrepeat_delay = 300\n";
     std::fs::write(&file, mine).unwrap();
     let mut monitors = real(&dir);
@@ -536,7 +539,7 @@ fn a_change_of_mode_or_place_counts_down_15_seconds_and_without_confirmation_goe
         )
         .unwrap();
     assert_eq!(monitors.seconds_left(at(10.0)), Some(15));
-    // koemaWM asked again while it counts: it still counts
+    // Koema Comp asked again while it counts: it still counts
     monitors.answered(answer(REAL_SESSION), answer(OUTPUTS));
     assert_eq!(monitors.seconds_left(at(11.0)), Some(14));
     assert!(!monitors.tick(at(24.9)).unwrap());
@@ -578,7 +581,7 @@ fn confirming_keeps_the_change() {
 #[test]
 fn closing_the_painel_while_it_counts_writes_the_arrangement_before_back() {
     let dir = config_dir("monitors-close");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let before = "\
 [[arrangement]]
 # o notebook à direita
@@ -606,7 +609,7 @@ enabled = false
     monitors.undo().unwrap();
     assert_eq!(monitors.seconds_left(Instant::now()), None);
     let after = std::fs::read_to_string(&file).unwrap();
-    assert_eq!(koema_config::load(&dir, &Koemawm::default()).errors, []);
+    assert_eq!(koema_config::load(&dir, &KoemaComp::default()).errors, []);
     assert!(after.contains("enabled = false"), "{after}");
     assert!(after.contains("x = 2560"), "{after}");
     // nothing pending: closing writes nothing
@@ -628,6 +631,10 @@ fn in_the_window_mode_only_the_scale_changes_and_the_page_says_why() {
         )
     );
     assert!(monitors.fixed());
+    // each line the window mode fixes says so itself, and not the reason of another
+    let why = monitors.lists_why(0);
+    assert_eq!(why.as_deref(), Some("No modo janela só a escala vale."));
+    assert_eq!(monitors.fixed_why(), why);
     assert_eq!(rects(&monitors).len(), 2);
     let now = Instant::now();
     monitors
@@ -650,7 +657,7 @@ fn in_the_window_mode_only_the_scale_changes_and_the_page_says_why() {
         )
         .unwrap();
     assert!(
-        !dir.join("koemawm.toml").exists(),
+        !dir.join("koema-comp.toml").exists(),
         "nothing but the scale is written"
     );
     monitors
@@ -663,7 +670,7 @@ fn in_the_window_mode_only_the_scale_changes_and_the_page_says_why() {
         )
         .unwrap();
     assert_eq!(monitors.seconds_left(now), None);
-    let arrangement = koema_config::load(&dir, &Koemawm::default()).config.arrangement;
+    let arrangement = koema_config::load(&dir, &KoemaComp::default()).config.arrangement;
     let scales: Vec<_> = arrangement[0].monitors.iter().map(|m| m.scale).collect();
     assert_eq!(scales, [Some(2.0), None]);
 }
@@ -671,9 +678,9 @@ fn in_the_window_mode_only_the_scale_changes_and_the_page_says_why() {
 #[test]
 fn a_question_on_the_channel_gets_its_result_and_an_error_gets_none() {
     use std::io::{BufRead, BufReader, Write};
-    let socket = config_dir("monitors-channel").join("koemawm.sock");
+    let socket = config_dir("monitors-channel").join("koema-comp.sock");
     let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
-    let koemawm = std::thread::spawn(move || {
+    let koema_comp = std::thread::spawn(move || {
         let mut asked = Vec::new();
         for answer in [REAL_SESSION, r#"{"version":1,"error":"unknown query \"nope\""}"#] {
             let (stream, _) = listener.accept().unwrap();
@@ -690,7 +697,7 @@ fn a_question_on_the_channel_gets_its_result_and_an_error_gets_none() {
     );
     assert_eq!(query::ask_at(&socket, "nope"), None);
     assert_eq!(
-        koemawm.join().unwrap(),
+        koema_comp.join().unwrap(),
         ["{\"query\":\"session\"}\n", "{\"query\":\"nope\"}\n"]
     );
     assert_eq!(query::parse(r#"{"version":2,"ok":{}}"#), None, "another version");
@@ -698,14 +705,14 @@ fn a_question_on_the_channel_gets_its_result_and_an_error_gets_none() {
 }
 
 #[test]
-fn outside_koemawm_the_page_says_it_only_applies_inside() {
+fn outside_koema_comp_the_page_says_it_only_applies_inside() {
     let monitors = Monitors::read(&config_dir("monitors-outside"), None, None);
     assert_eq!(monitors.place, Place::Outside);
     assert!(monitors.layout.is_empty());
     let dimmed = monitors.dimmed.unwrap();
     assert_eq!(
         dimmed.why,
-        "Fora do koemaWM o Painel de Configurações não sabe quais monitores há: \
+        "Fora do Koema Comp o Painel de Configurações não sabe quais monitores há: \
          esta página só vale dentro dele."
     );
     assert_eq!(dimmed.leads_to, None);
@@ -714,7 +721,7 @@ fn outside_koemawm_the_page_says_it_only_applies_inside() {
 #[test]
 fn an_arrangement_in_error_in_the_file_is_never_overwritten() {
     let dir = config_dir("monitors-error");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let broken = "\
 [[arrangement]]
 [[arrangement.monitor]]
@@ -754,7 +761,7 @@ fn an_off_monitor_says_why_its_lists_are_greyed() {
 #[test]
 fn a_rotation_is_written_turns_the_drawing_and_goes_back_without_confirmation() {
     let dir = config_dir("monitors-rotation");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let mut monitors = real(&dir);
     let start = Instant::now();
     // the Dell at 1.5 shows 2560 x 1440; the laptop's panel is at its right
@@ -774,7 +781,7 @@ fn a_rotation_is_written_turns_the_drawing_and_goes_back_without_confirmation() 
     assert_eq!(rects(&monitors)[1].1, 1440);
     let written = std::fs::read_to_string(&file).unwrap();
     assert!(written.contains("rotation = 90"), "{written}");
-    let loaded = koema_config::load(&dir, &Koemawm::default());
+    let loaded = koema_config::load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, []);
     assert_eq!(loaded.config.arrangement[0].monitors[0].rotation, 90);
     assert_eq!(loaded.config.arrangement[0].monitors[1].rotation, 0);
@@ -831,13 +838,53 @@ fn in_the_window_mode_the_rotation_is_not_changed() {
         )
         .unwrap();
     assert_eq!(monitors.layout[0].monitor.rotation, 0);
-    assert!(!dir.join("koemawm.toml").exists());
+    assert!(!dir.join("koema-comp.toml").exists());
+}
+
+/// The mirror is drawn inside its source at the share of it the page always gave it (four fifths),
+/// and its top edge goes under the two lines of the source's own text (its name and its
+/// resolution), so that the rectangle never crosses them, at any size of the drawing.
+#[test]
+fn the_mirror_leaves_the_text_of_its_source_readable() {
+    let dir = config_dir("monitors-mirror-text");
+    let mut monitors = real(&dir);
+    monitors
+        .change(
+            Change::Mirror {
+                monitor: 1,
+                of: Some(0),
+            },
+            Instant::now(),
+        )
+        .unwrap();
+    for (width, height) in [(480.0, 400.0), (300.0, 220.0)] {
+        let fit = monitors.fit(width, height);
+        let drawn = monitors.drawn(&fit);
+        let (source, mirror) = (&drawn[0], &drawn[1]);
+        assert!(mirror.mirror && !source.mirror);
+        assert!(
+            mirror.y >= source.y + koema_painel::monitors::LABEL_HEIGHT,
+            "the top edge under the source's text, in a drawing {width} x {height}: {source:?} {mirror:?}"
+        );
+        assert!(
+            mirror.x > source.x
+                && mirror.x + mirror.width < source.x + source.width
+                && mirror.y + mirror.height < source.y + source.height
+                && mirror.height > 0.0,
+            "{source:?} {mirror:?}"
+        );
+        // as wide as before, four fifths of the source
+        assert!(
+            (mirror.width - source.width * 0.8).abs() < 1e-9,
+            "{source:?} {mirror:?}"
+        );
+    }
 }
 
 #[test]
 fn a_mirror_is_written_drawn_over_its_source_without_place_or_scale_and_goes_back() {
     let dir = config_dir("monitors-mirror");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let mut monitors = real(&dir);
     let start = Instant::now();
     assert_eq!(
@@ -870,7 +917,7 @@ fn a_mirror_is_written_drawn_over_its_source_without_place_or_scale_and_goes_bac
     assert_eq!(monitors.mirrored(1), Some(0));
     let written = std::fs::read_to_string(&file).unwrap();
     assert!(written.contains("mirror = "), "{written}");
-    let loaded = koema_config::load(&dir, &Koemawm::default());
+    let loaded = koema_config::load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, []);
     assert_eq!(loaded.config.arrangement[0].monitors[1].mirror, Some(dell()));
     assert_eq!(
@@ -1015,5 +1062,5 @@ fn in_the_window_mode_a_mirror_is_not_chosen() {
         )
         .unwrap();
     assert_eq!(monitors.mirrored(1), None);
-    assert!(!dir.join("koemawm.toml").exists());
+    assert!(!dir.join("koema-comp.toml").exists());
 }

@@ -605,9 +605,11 @@ fn avisos_come_stay_their_time_and_go_and_only_what_ends_is_told_to_the_app() {
         assert_eq!(on_screen(&service), ["fica, de novo"]);
         assert_eq!(summaries(service.history()), ["segura", "fica, de novo"]);
 
-        // three at most; the fourth waits, and comes in when the user dismisses one
+        // three at most; the fourth waits, and comes in when the user dismisses one. The third
+        // leaves by itself, long after the test: with none on screen that does, the oldest would
+        // leave for the fourth
         let second = notify(context, &client, (0, "", "dois", ""), &[], Hints::new(), 0);
-        let third = notify(context, &client, (0, "", "três", ""), &[], Hints::new(), 0);
+        let third = notify(context, &client, (0, "", "três", ""), &[], Hints::new(), 600_000);
         let fourth = notify(context, &client, (0, "", "quatro", ""), &[], Hints::new(), 0);
         assert_eq!(on_screen(&service), ["fica, de novo", "dois", "três"]);
         // the middle one replaced: in its place, not at the end
@@ -644,6 +646,42 @@ fn avisos_come_stay_their_time_and_go_and_only_what_ends_is_told_to_the_app() {
         a_while(context);
         assert_eq!(*heard.borrow(), [(second, 2), (third, 3), (fourth, 2), (kept, 2)]);
         assert_eq!(on_screen(&service), [""; 0]);
+    });
+}
+
+/// An Aviso that asks for twenty seconds: seen once to stay over a minute in a machine of a
+/// capture. It leaves twenty seconds after it came, plus what a hold of the pointer lasted: this
+/// is the whole run, on the real clock, with the hold in the middle.
+#[test]
+fn an_aviso_that_asks_for_twenty_seconds_leaves_after_twenty_seconds_plus_the_hold() {
+    in_own_context(|context| {
+        let bus = Bus::start("notifications-vinte-segundos");
+        let service = started(context, &bus);
+        let client = bus.connect();
+        let came = Instant::now();
+        let id = notify(context, &client, (0, "", "vinte", ""), &[], Hints::new(), 20_000);
+        // the context runs until `moment`, and says whether the Aviso is on screen
+        let on_screen = |until: Duration| {
+            while came.elapsed() < until {
+                while context.iteration(false) {}
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            !service.on_screen().is_empty()
+        };
+        assert!(on_screen(Duration::from_secs(3)));
+        service.hover(id, true);
+        assert!(on_screen(Duration::from_millis(4500)));
+        service.hover(id, false);
+        // 20 s from the start and 1.5 s held: on screen at 21.2 s, gone by 22.3 s
+        assert!(
+            on_screen(Duration::from_millis(21_200)),
+            "a hold adds what it lasted"
+        );
+        assert!(
+            !on_screen(Duration::from_millis(22_300)),
+            "it leaves after its twenty seconds"
+        );
+        assert_eq!(service.history().len(), 1, "it stays in the Histórico");
     });
 }
 
@@ -765,6 +803,39 @@ fn an_action_chosen_reaches_its_app_alone_token_first_and_the_notification_goes_
                 said("NotificationClosed", stays, "2")
             ]
         );
+    });
+}
+
+/// With the three places taken by Avisos that stay until dismissed, the oldest leaves the screen for
+/// one that arrives: it stays in the Histórico, and its app is told nothing. A Lembrete comes
+/// through the Não perturbe, which takes the others.
+#[test]
+fn the_oldest_aviso_that_stays_leaves_for_one_that_arrives_and_a_lembrete_comes_through_the_nao_perturbe() {
+    in_own_context(|context| {
+        let bus = Bus::start("notifications-oldest-leaves");
+        let service = started(context, &bus);
+        let client = bus.connect();
+        let (heard, _kept) = closed_heard(&client);
+        let on_screen = |service: &Service| summaries(service.on_screen());
+        for summary in ["um", "dois", "três"] {
+            notify(context, &client, (0, "", summary, ""), &[], Hints::new(), 0);
+        }
+        assert_eq!(on_screen(&service), ["um", "dois", "três"]);
+        notify(context, &client, (0, "", "quatro", ""), &[], Hints::new(), 0);
+        until(context, "the oldest leaves for the fourth", || {
+            on_screen(&service) == ["dois", "três", "quatro"]
+        });
+        a_while(context);
+        assert!(heard.borrow().is_empty(), "it left the screen: it did not end");
+        assert!(summaries(service.history()).contains(&"um".to_owned()));
+
+        service.set_do_not_disturb(true);
+        assert_eq!(on_screen(&service), [""; 0]);
+        let reminder: Hints = [("category", koema_shell::notifications::REMINDER.to_variant())].into();
+        notify(context, &client, (0, "", "lembrete", ""), &[], reminder, 0);
+        notify(context, &client, (0, "", "outra", ""), &[], Hints::new(), 0);
+        a_while(context);
+        assert_eq!(on_screen(&service), ["lembrete"]);
     });
 }
 

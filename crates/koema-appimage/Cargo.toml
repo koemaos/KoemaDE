@@ -1,0 +1,32 @@
+[package]
+name = "koema-appimage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The squashfs an AppImage carries, read by a program of its own inside bubblewrap
+# (src/bin/koema-appimage-leitor.rs), never by the Loja or the Painel. Only the compressions
+# AppImages use.
+backhand = { version = "0.25.5", default-features = false, features = ["gzip", "xz", "zstd"] }
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# Files, SHA-256 (glib::Checksum), addresses (glib::Uri) and child processes; the versions gtk4
+# already uses. No GTK here: the Loja and the Painel link this.
+gio = "0.22.11"
+glib = { version = "0.22.11", features = ["v2_68"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+# The HTTP client of the weather, for the downloads and the forges' answers.
+soup3 = { version = "0.9.0", features = ["v3_4"] }
+
+[features]
+# Plain http and loopback addresses for the tests' own server (`net::Client::local`). Nothing but
+# the tests turns it on.
+test-server = []
+
+[dev-dependencies]
+proptest.workspace = true
+koema-appimage = { path = ".", features = ["test-server"] }
+# The made-up AccountsService of koema-shell's tests (tests/atualizar.rs) draws a user's photo: the same version the Loja's tests use.
+png = "0.18"

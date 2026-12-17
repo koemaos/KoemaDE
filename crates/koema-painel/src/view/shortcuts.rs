@@ -5,7 +5,7 @@
 //! While the recorder waits for a combination it takes every key of its window before the
 //! window's own handling (search, Ctrl+F, Tab), and asks the compositor for the keys of its
 //! shortcuts too (`gdk::Toplevel::inhibit_system_shortcuts`, the standard
-//! keyboard-shortcuts-inhibit protocol, which koemaWM grants only to the Painel de
+//! keyboard-shortcuts-inhibit protocol, which Koema Comp grants only to the Painel de
 //! Configurações). Esc, the button losing the keyboard (a click on a field, another button) or
 //! the window losing the focus stops it. A key alone is taken only if no app types or moves
 //! with it (`Keys::written`): typing a letter while it waits does nothing.
@@ -30,7 +30,7 @@ use super::{Painel, Write, clear};
 
 impl Painel {
     /// The run mode of the files as last read, which the Atalhos page's buttons act for: never
-    /// the one their page was built with, which an unanswered question leaves outside koemaWM's.
+    /// the one their page was built with, which an unanswered question leaves outside Koema Comp's.
     pub(super) fn mode(&self) -> Modifier {
         (self.pages.borrow().iter().flat_map(|page| &page.settings))
             .find_map(|setting| match setting.control {
@@ -40,7 +40,7 @@ impl Painel {
             .unwrap_or(Modifier::Super)
     }
 
-    /// Writes `changes` to `koemawm.toml` in one step and shows the files as they are then.
+    /// Writes `changes` to `koema-comp.toml` in one step and shows the files as they are then.
     fn apply(self: &Rc<Self>, mode: Modifier, changes: &[Change]) {
         if self.updating.get() {
             return;
@@ -227,7 +227,7 @@ fn start(button: &gtk::Button, mode: Modifier, done: impl Fn(Keys) + 'static) {
     }));
 }
 
-/// The key pressed with `held`, as the file writes it for `mode`: the key koemaWM matches in any
+/// The key pressed with `held`, as the file writes it for `mode`: the key Koema Comp matches in any
 /// layout ([`matched_key`]), from the unshifted keysym of the key in each layout of the keymap.
 fn pressed(
     controller: &gtk::EventControllerKey,

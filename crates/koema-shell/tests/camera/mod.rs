@@ -1,12 +1,12 @@
-//! Pictures of a headless koemaWM's monitor, for a person to look at: the monitor
-//! drawn as koemaWM draws it, by `BackgroundEffects::draw`, on Mesa's software EGL device (as
-//! `crates/koemawm/tests/common/mod.rs` does), saved as a PNG in the folder `KOEMA_PICTURES`
+//! Pictures of a headless Koema Comp's monitor, for a person to look at: the monitor
+//! drawn as Koema Comp draws it, by `BackgroundEffects::draw`, on Mesa's software EGL device (as
+//! `crates/koema-comp/tests/common/mod.rs` does), saved as a PNG in the folder `KOEMA_PICTURES`
 //! names. Nothing is compared: the picture tests that use it are `#[ignore]`d. A [`Screen`]
-//! draws a monitor frame after frame, as koemaWM's loop does, for the tests that compare.
+//! draws a monitor frame after frame, as Koema Comp's loop does, for the tests that compare.
 
 use std::path::PathBuf;
 
-use koemawm::{State, render::BackgroundEffects};
+use koema_comp::{State, render::BackgroundEffects};
 use smithay::{
     backend::{
         allocator::Fourcc,
@@ -21,7 +21,7 @@ use smithay::{
     utils::Rectangle,
 };
 
-/// A renderer on Mesa's software EGL device, as koemaWM's tests draw with.
+/// A renderer on Mesa's software EGL device, as Koema Comp's tests draw with.
 pub fn software_renderer() -> GlesRenderer {
     let device = EGLDevice::enumerate()
         .unwrap()
@@ -54,7 +54,7 @@ pub fn save(path: &std::path::Path, (w, h): (i32, i32), rgba: &[u8]) {
     encoder.write_header().unwrap().write_image_data(rgba).unwrap();
 }
 
-/// A monitor drawn frame after frame as koemaWM's loop draws it: one buffer kept across frames
+/// A monitor drawn frame after frame as Koema Comp's loop draws it: one buffer kept across frames
 /// (age 1), its damage tracker and its Efeitos de Fundo, which keep what a closing picture is
 /// drawn from.
 pub struct Screen {
@@ -111,7 +111,7 @@ impl Screen {
             .unwrap();
         let mut framebuffer = renderer.bind(&mut texture).unwrap();
         let mut damage = OutputDamageTracker::from_output(&self.output);
-        let no_effects: koemawm::render::CompileBlur =
+        let no_effects: koema_comp::render::CompileBlur =
             |_| Err(smithay::backend::renderer::gles::GlesError::ShaderCompileError);
         BackgroundEffects::with_compiler(no_effects)
             .draw(
@@ -142,6 +142,16 @@ impl Camera {
             renderer: software_renderer(),
             dir,
         })
+    }
+
+    /// Pictures into `dir` whatever `KOEMA_PICTURES` says: for the tests of a crate that keeps its
+    /// pictures in a folder of its own.
+    pub fn in_dir(dir: PathBuf) -> Self {
+        std::fs::create_dir_all(&dir).unwrap();
+        Self {
+            renderer: software_renderer(),
+            dir,
+        }
     }
 
     /// Draws `output` from scratch, saves it as `name`.png and gives its pixels, RGBA, row by row.

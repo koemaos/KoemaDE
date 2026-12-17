@@ -3,26 +3,38 @@
 //! `themes/koema-escuro.css`.
 
 mod apps;
+mod battery;
 mod bluetooth;
 mod brightness;
 mod calendar;
+mod caps_lock_feedback;
+mod card;
 mod clock;
+pub mod island_keys;
 mod keyboard_layout;
 pub mod keys;
 mod media;
 mod media_keys;
 mod network;
 mod notices;
-mod panel;
+pub(crate) mod panel;
+mod panel_parts;
 mod power_menu;
 mod preview;
+mod privacy;
 mod quick_row;
 mod quick_settings;
 mod screenshots;
 mod sharing;
 mod start_menu;
 mod switcher;
+mod tiling_feedback;
+mod tiling_switch;
+mod timer;
+mod usage;
 mod volume;
+mod weather;
+mod widget_panel;
 
 pub use clock::follow_format as follow_clock;
 pub use workspaces::follow as follow_workspace_switcher;
@@ -45,6 +57,21 @@ pub fn follow_layout(alignment: Alignment, size: Size) {
     });
 }
 
+/// How much of `monitor`'s height the Barra de Tarefas takes at the bottom, as it is on screen;
+/// nothing when the monitor has none.
+pub(crate) fn taskbar_height_on(monitor: &gtk::gdk::Monitor) -> i32 {
+    // a bar being made or laid out again has it borrowed: that moment's height is not known yet
+    LAYOUT.with(|layout| {
+        let Ok(layout) = layout.try_borrow() else { return 0 };
+        let windows = layout.2.iter().filter_map(|bar| bar.upgrade()?.root());
+        let on = windows.filter_map(|root| root.downcast::<gtk::Window>().ok());
+        on.filter(|window| gtk4_layer_shell::LayerShell::monitor(window).as_ref() == Some(monitor))
+            .map(|window| window.height())
+            .max()
+            .unwrap_or(0)
+    })
+}
+
 fn lay_out(bar: &gtk::Box, alignment: Alignment, size: Size) {
     zones::size(bar, size);
     if let Some(zones) = bar.first_child().and_downcast::<gtk::CenterBox>() {
@@ -62,39 +89,57 @@ use gtk4::{self as gtk, gio, prelude::*};
 
 use koema_shell::{notifications::dbus as notifications, zones};
 
-use crate::koemawm::Koemawm;
+use crate::koema_comp::KoemaComp;
 
 /// The data sources every bar and the Ilha read, one of each for the whole shell, and its one
 /// Painel.
 #[derive(Clone)]
 pub struct Sources {
     pub clocks: clock::Clocks,
-    /// None when koemaWM offers no window list (a shell started by hand elsewhere).
+    /// The events of the calendar and the next one, which the clock, the Ilha's Widget and the
+    /// Painel do calendário all show.
+    calendars: calendar::Calendars,
+    /// None when Koema Comp offers no window list (a shell started by hand elsewhere).
     open_apps: Option<apps::OpenApps>,
     panels: panel::Panels,
     start_buttons: start_menu::Buttons,
+    /// What the Menu Iniciar draws on besides the apps.
+    start: start_menu::Parts,
     trays: tray::Trays,
-    /// None when koemaWM's protocols are not there (GTK not on Wayland).
+    /// None when Koema Comp's protocols are not there (GTK not on Wayland).
     pub keyboard_layouts: Option<keyboard_layout::KeyboardLayouts>,
     /// For the Ilha's Áreas de Trabalho.
-    pub koemawm: Option<Rc<Koemawm>>,
+    pub koema_comp: Option<Rc<KoemaComp>>,
     /// The Ilha's media Widget's players; none without a session bus.
     pub media: media::Media,
     /// The Ilha's volume; with no sound server, no output.
     pub volumes: volume::Volumes,
+    /// The Ilha's timer, stopwatch and Pomodoro, which count for the whole Shell.
+    timers: timer::Timers,
+    /// The weather of the city chosen, asked of nobody until one is.
+    weathers: weather::Weathers,
+    /// What uses the microphone and the camera and whether the screen is captured, which the
+    /// Ilha's privacy Widget and the sign on the Barra de Tarefas show.
+    privacies: privacy::Privacies,
     /// The Bluetooth; without a system bus, or BlueZ on it, absent.
     bluetooths: bluetooth::Bluetooths,
     /// The network; without a system bus, or NetworkManager on it, absent.
     networks: network::Networks,
+    /// The Ilha's processor, memory and network speed, sampled while a Widget or a Painel looks.
+    usages: usage::Usages,
     /// The brightness of a screen the system dims; without one, nothing.
     brightnesses: brightness::Brightnesses,
+    /// The battery and the power plan, which the Ilha's battery Widget shows; a machine without a
+    /// battery has none.
+    batteries: battery::Batteries,
     /// The power menu; without a system bus, or logind on it, absent.
     powers: power_menu::PowerMenus,
     /// The Notificações the apps send; none without a session bus.
     pub notifications: Option<notifications::Service>,
     /// The Ilha's Widgets of the Notificações; none without a session bus.
     pub notices: Option<Rc<notices::Notices>>,
-    /// Looks for updates and tells of them; none without a session bus. Kept to go on.
+    /// Looks for updates and tells of them; none without a session bus, or with `shell.toml`'s
+    /// `updates_notice` off. Kept to go on.
     _updates_notice: Option<Rc<koema_shell::updates::notice::Notice>>,
     /// Tells of USB sticks and external disks plugged in; none without both buses. Kept to go on.
     _disks_notice: Option<Rc<koema_shell::disks::Notice>>,
@@ -105,55 +150,94 @@ pub struct Sources {
 /// The click on the aviso de atualizações: the Painel de Configurações on its Atualizações page,
 /// or brought there if it is open.
 fn open_updates_page() {
-    let command = format!("koema-painel --pagina {}", koema_shell::updates::notice::PAGE);
-    let launched = gio::AppInfo::create_from_commandline(&command, None, gio::AppInfoCreateFlags::NONE)
-        .and_then(|info| info.launch(&[], None::<&gio::AppLaunchContext>));
+    open_page(koema_shell::updates::notice::PAGE);
+}
+
+/// The Painel de Configurações on the page `page`, or brought there if it is open.
+pub(crate) fn open_page(page: &str) {
+    let command = format!("koema-painel --pagina {page}");
+    let launched = koema_shell::accounts::parental::launch_command(&command);
     if let Err(error) = launched {
-        eprintln!("{} {error}", gettext("Koema Shell: atualizações:"));
+        eprintln!(
+            "{} {error}",
+            gettext("Koema Shell: não abriu o Painel de Configurações:")
+        );
     }
 }
 
 impl Sources {
-    /// `koemawm`: koemaWM's protocols, if GTK is on Wayland; `bus`: the session bus, if there
+    /// `koema-comp`: Koema Comp's protocols, if GTK is on Wayland; `bus`: the session bus, if there
     /// is one; `system_bus`: the system's, if there is one.
     pub fn start(
-        koemawm: Option<Rc<Koemawm>>,
+        koema_comp: Option<Rc<KoemaComp>>,
         bus: Option<gio::DBusConnection>,
         system_bus: Option<gio::DBusConnection>,
     ) -> Self {
-        let keyboard_layouts = koemawm.as_ref().map(keyboard_layout::KeyboardLayouts::start);
-        let open_apps = koemawm.clone().and_then(apps::OpenApps::start);
-        let panels = panel::Panels::new(koemawm.clone());
+        let keyboard_layouts = koema_comp.as_ref().map(keyboard_layout::KeyboardLayouts::start);
+        // before anything lists or launches an app: they obey it
+        koema_shell::accounts::parental::start_session(system_bus.as_ref(), koema_shell::accounts::own_uid());
+        let open_apps = koema_comp.clone().and_then(apps::OpenApps::start);
+        let panels = panel::Panels::new(koema_comp.clone());
         let start_buttons = start_menu::Buttons::default();
-        // koemaWM's taskbar gesture: that monitor's bar asks for the keyboard
-        if let Some(koemawm) = &koemawm {
-            let weak = Rc::downgrade(koemawm);
-            koemawm.on_dispatch(move |_| {
-                let Some(koemawm) = weak.upgrade() else {
+        let powers = power_menu::PowerMenus::start(system_bus.as_ref(), koema_comp.clone());
+        let watchers = start_menu::AccountWatchers::default();
+        let on_account = watchers.clone();
+        let start = start_menu::Parts {
+            panels: panels.clone(),
+            powers: powers.clone(),
+            account: koema_shell::accounts::dbus::Source::start(
+                system_bus.as_ref(),
+                koema_shell::accounts::own_uid(),
+                move |source| on_account.borrow_mut().retain(|show| show(source)),
+            ),
+            watchers,
+        };
+        // Koema Comp's taskbar gesture: that monitor's bar asks for the keyboard
+        if let Some(koema_comp) = &koema_comp {
+            let weak = Rc::downgrade(koema_comp);
+            koema_comp.on_dispatch(move |_| {
+                let Some(koema_comp) = weak.upgrade() else {
                     return;
                 };
-                let asked = std::mem::take(&mut koemawm.received.borrow_mut().taskbar_keyboards);
+                let (asked, island_asked) = {
+                    let mut received = koema_comp.received.borrow_mut();
+                    (
+                        std::mem::take(&mut received.taskbar_keyboards),
+                        std::mem::take(&mut received.island_keyboards),
+                    )
+                };
                 let monitors = gtk::gdk::Display::default().map(|d| d.monitors());
-                for output in asked {
-                    let monitor = monitors
+                let find = |output: &wayland_client::protocol::wl_output::WlOutput| {
+                    monitors
                         .iter()
                         .flat_map(|list| list.iter::<gtk::gdk::Monitor>().flatten())
                         .find(|m| {
                             m.downcast_ref::<gdk4_wayland::WaylandMonitor>()
                                 .and_then(|m| m.wl_output())
                                 .as_ref()
-                                == Some(&output)
-                        });
-                    if let Some(monitor) = monitor {
+                                == Some(output)
+                        })
+                };
+                for output in asked {
+                    if let Some(monitor) = find(&output) {
                         keys::take(&monitor);
+                    }
+                }
+                for output in island_asked {
+                    // the Ilha is behind a window in tela cheia, and a keyboard on a bar nobody
+                    // sees is a trap: the window keeps it
+                    if koema_comp.received.borrow().fullscreen_in_front() {
+                        continue;
+                    }
+                    if let Some(monitor) = find(&output) {
+                        island_keys::take(&monitor);
                     }
                 }
             });
         }
         if let Some(open_apps) = &open_apps {
-            let (panels, start_buttons) = (panels.clone(), start_buttons.clone());
-            open_apps
-                .on_start_menu(move |open_apps, output| start_buttons.toggle(&panels, open_apps, output));
+            let (start, start_buttons) = (start.clone(), start_buttons.clone());
+            open_apps.on_start_menu(move |open_apps, output| start_buttons.toggle(&start, open_apps, output));
         }
         let notifications = bus.as_ref().and_then(|bus| {
             notifications::Service::start(bus, |service| {
@@ -167,14 +251,16 @@ impl Sources {
             std::env::var_os("KOEMA_BACKLIGHT_DIR").unwrap_or_else(|| "/sys/class/backlight".into());
         // the program that speaks to external monitors over the cable; likewise
         let ddcutil = std::env::var_os("KOEMA_DDCUTIL").unwrap_or_else(|| "ddcutil".into());
-        let updates_notice = bus.as_ref().map(|bus| {
-            Rc::new(koema_shell::updates::notice::Notice::start(
+        let updates_notice = bus.as_ref().and_then(|bus| {
+            koema_shell::updates::notice::Notice::start_if_wanted(
+                &koema_config::dir(),
                 bus,
                 system_bus.as_ref(),
                 koema_shell::updates::notice::Timing::DEFAULT,
                 koema_shell::updates::notice::memory_path(),
                 open_updates_page,
-            ))
+            )
+            .map(Rc::new)
         });
         let disks_notice = bus.as_ref().and_then(|bus| {
             koema_shell::disks::Notice::start(
@@ -193,35 +279,51 @@ impl Sources {
         let brightnesses =
             brightness::Brightnesses::start(system_bus.as_ref(), backlights.into(), ddcutil.into());
         let (media, volumes) = (media::Media::start(bus.clone()), volume::Volumes::start());
-        // the volume, microphone, brightness and media keys koemaWM takes as shortcuts
-        if let Some(koemawm) = &koemawm {
-            media_keys::follow(koemawm, volumes.clone(), brightnesses.clone(), media.clone());
-            // the window switcher koemaWM runs, drawn
-            switcher::follow(koemawm);
-            // the screenshots koemaWM takes, told as an aviso
+        let timers = timer::Timers::start(bus.clone());
+        let privacies = privacy::Privacies::start(&volumes, koema_comp.clone());
+        // the volume, microphone, brightness and media keys Koema Comp takes as shortcuts
+        if let Some(koema_comp) = &koema_comp {
+            media_keys::follow(koema_comp, volumes.clone(), brightnesses.clone(), media.clone());
+            // the window switcher Koema Comp runs, drawn
+            switcher::follow(koema_comp);
+            // what the screen says when the Tiling turns on or off
+            tiling_feedback::follow(koema_comp);
+            // and when Caps Lock does
+            caps_lock_feedback::follow(koema_comp);
+            // the screenshots Koema Comp takes, told as an aviso
             if let Some(bus) = &bus {
-                screenshots::follow(koemawm, bus);
+                screenshots::follow(koema_comp, bus);
             }
         }
+        let networks = network::Networks::start(system_bus.as_ref());
+        // the events of the calendar, and the Avisos of their reminders
+        let calendars = calendar::Calendars::start(bus.clone(), panels.clone(), notifications.clone());
         Self {
+            usages: usage::Usages::start(networks.clone()),
             _updates_notice: updates_notice,
             _disks_notice: disks_notice,
             _printers_notice: printers_notice,
             brightnesses,
+            batteries: battery::Batteries::start(system_bus.as_ref()),
             notices: notifications.as_ref().map(notices::Notices::start),
             notifications,
             clocks: clock::Clocks::start(),
+            calendars,
             open_apps,
             panels,
             start_buttons,
             media,
             trays: tray::Trays::start(bus),
             keyboard_layouts,
-            powers: power_menu::PowerMenus::start(system_bus.as_ref(), koemawm.clone()),
-            koemawm,
+            powers,
+            start,
+            koema_comp,
             volumes,
+            timers,
+            weathers: weather::Weathers::start(),
+            privacies,
             bluetooths: bluetooth::Bluetooths::start(system_bus.as_ref()),
-            networks: network::Networks::start(system_bus.as_ref()),
+            networks,
         }
     }
 
@@ -238,20 +340,99 @@ impl Sources {
         });
     }
 
-    /// The Ilha's network, which opens the Ajustes rápidos below it.
+    /// The Ilha's network: a click opens the Painel do Wi-Fi below it.
     pub fn network(&self) -> gtk::Button {
         let button = self.networks.view();
-        self.opens_quick_settings(&button);
+        let (panels, networks) = (self.panels.clone(), self.networks.clone());
+        button.connect_clicked(move |button| {
+            let name = gettext("Rede");
+            panels.toggle(button.upcast_ref(), panel::WIDGET_PANEL, &name, || {
+                networks.panel(&panels)
+            });
+        });
         button
     }
 
-    /// The Ilha's Bluetooth, which opens the Ajustes rápidos below it.
+    /// The Ilha's Bluetooth: a click opens the Painel do Bluetooth below it.
     pub fn bluetooth(&self) -> gtk::Button {
         let button = self.bluetooths.view();
-        self.opens_quick_settings(&button);
+        let (panels, bluetooths) = (self.panels.clone(), self.bluetooths.clone());
+        button.connect_clicked(move |button| {
+            let name = gettext("Bluetooth");
+            panels.toggle(button.upcast_ref(), panel::WIDGET_PANEL, &name, || {
+                bluetooths.panel(&panels)
+            });
+        });
         button
     }
 
+    /// The Ilha's media: a click on its title opens the Painel de mídia below it, the buttons ask
+    /// the player.
+    pub fn media(&self) -> gtk::Box {
+        self.media.view(&self.panels)
+    }
+
+    /// The Ilha's volume: a click opens the Painel do volume below it, the middle button mutes,
+    /// the wheel changes the volume.
+    pub fn volume(&self) -> gtk::Button {
+        let button = self.volumes.view();
+        let (panels, volumes) = (self.panels.clone(), self.volumes.clone());
+        button.connect_clicked(move |button| {
+            let name = gettext("Volume");
+            panels.toggle(button.upcast_ref(), panel::WIDGET_PANEL, &name, || {
+                volumes.panel(&panels)
+            });
+        });
+        button
+    }
+
+    /// The Ilha's battery: not there on a machine without one; a click opens its Painel below it.
+    pub fn battery(&self) -> gtk::Button {
+        self.batteries.view(&self.panels)
+    }
+
+    /// The Ilha's brightness: the wheel changes it, a click opens its Painel below it.
+    pub fn brightness(&self) -> gtk::Button {
+        self.brightnesses.view(&self.panels)
+    }
+
+    /// The Ilha's processor and memory: a click opens the Painel of both below it.
+    pub fn cpu_memory(&self) -> gtk::Button {
+        self.usages.cpu_memory(&self.panels)
+    }
+
+    /// The Ilha's network speed: a click opens its Painel below it.
+    pub fn network_speed(&self) -> gtk::Button {
+        self.usages.network_speed(&self.panels)
+    }
+
+    /// The Ilha's privacy Widget on `monitor`: what uses the microphone and the camera and
+    /// whether the screen is captured, gone while nothing is; a click opens its Painel below it.
+    pub fn privacy(&self, monitor: &gtk::gdk::Monitor) -> gtk::Button {
+        self.privacies.view(monitor, &self.panels)
+    }
+
+    /// The Ilha's timer: a click opens its Painel below it, the middle button pauses and
+    /// continues what it shows.
+    pub fn timer(&self) -> gtk::Button {
+        self.timers.view(&self.panels)
+    }
+
+    /// The Ilha's weather: the temperature of the city chosen, which a click turns into the
+    /// Painel below it.
+    pub fn weather(&self) -> gtk::Button {
+        self.weathers.view(&self.panels)
+    }
+
+    /// The Ilha's Widget of the Tiling on `monitor`: a click opens its Painel do Widget, the
+    /// middle button turns the Tiling on and off. None without Koema Comp's protocols.
+    pub fn tiling(&self, monitor: &gtk::gdk::Monitor) -> Option<gtk::Button> {
+        Some(tiling_switch::view(
+            self.koema_comp.as_ref()?,
+            &self.panels,
+            monitor,
+        ))
+    }
     /// The Ilha's button of the Ajustes rápidos, which opens them below it.
     pub fn quick_settings(&self) -> gtk::Button {
         let button = zones::island_quick_settings();
@@ -259,16 +440,38 @@ impl Sources {
         button
     }
 
-    /// The Ilha's count of Notificações, which opens the calendar Painel with the Histórico
-    /// below it; `None` without a session bus.
-    pub fn notification_count(&self) -> Option<gtk::Button> {
-        let count = self.notices.as_ref()?.count();
-        let (panels, notifications) = (self.panels.clone(), self.notifications.clone());
-        count.connect_clicked(move |count| {
+    /// The Ilha's calendar: the date and the next event, which opens the Painel do calendário
+    /// below it, the one the clock of the Barra de Tarefas opens.
+    pub fn calendar(&self) -> gtk::Button {
+        let button = self.calendars.widget();
+        self.opens_the_calendar(&button);
+        button
+    }
+
+    /// Makes a click on `button`, a Widget of the Ilha, open and close the Painel do calendário.
+    fn opens_the_calendar(&self, button: &gtk::Button) {
+        let (panels, calendars, notifications) = (
+            self.panels.clone(),
+            self.calendars.clone(),
+            self.notifications.clone(),
+        );
+        button.connect_clicked(move |button| {
             let name = gettext("Calendário");
-            panels.toggle(count.upcast_ref(), "calendar-panel", &name, || {
-                calendar::content(notifications.as_ref())
+            panels.toggle(button.upcast_ref(), panel::WIDGET_PANEL, &name, || {
+                calendars.content(&panels, notifications.as_ref())
             });
+        });
+    }
+
+    /// The Ilha's count of Notificações, which opens the Painel with the Histórico in it; `None`
+    /// without a session bus.
+    pub fn notification_count(&self) -> Option<gtk::Button> {
+        let notices = self.notices.clone()?;
+        let count = notices.count();
+        let panels = self.panels.clone();
+        count.connect_clicked(move |count| {
+            let name = gettext("Notificações");
+            panels.toggle(count.upcast_ref(), panel::WIDGET_PANEL, &name, || notices.panel());
         });
         Some(count)
     }
@@ -288,10 +491,12 @@ impl Sources {
         }
     }
 
-    /// The Ilha's title of the active window on `monitor`, cut to `max_length` letters; hidden
-    /// for good without the window list.
+    /// The Ilha's title of the active window on `monitor`, cut to `max_length` letters; empty
+    /// for good without the window list. It is always as wide as the longest title it shows, so
+    /// that the Widgets beside it keep their places whatever the title says.
     pub fn window_title(&self, monitor: &gtk::gdk::Monitor, max_length: u32) -> gtk::Label {
         let label = zones::island_window_title(None);
+        zones::keep_title_width(&label, max_length);
         if let Some(open_apps) = &self.open_apps {
             open_apps.show_window_title(&label, monitor, max_length);
         }
@@ -302,27 +507,35 @@ impl Sources {
 /// Fills a bar with its zones, as in Windows 11: in the centre the Menu Iniciar button and the
 /// apps, on the right the tray, the button of the Ajustes rápidos and the clock.
 pub fn fill(bar: &gtk::Box, sources: &Sources, monitor: &gtk::gdk::Monitor) {
-    let start_button = start_menu::button(&sources.panels, sources.open_apps.clone());
+    let start_button = start_menu::button(&sources.start, sources.open_apps.clone());
     sources.start_buttons.add(&start_button, monitor);
     // the pinned and open apps
     let apps = match &sources.open_apps {
         Some(open_apps) => open_apps.view(monitor),
         None => zones::zone("taskbar-apps"),
     };
-    let clock = sources.clocks.view();
-    sources
-        .panels
-        .opens(&clock, "calendar-panel", gettext("Calendário"), {
-            let notifications = sources.notifications.clone();
-            move || calendar::content(notifications.as_ref())
+    let clock = sources.clocks.view(sources.calendars.says_to_the_clock());
+    sources.calendars.opens_from(&clock);
+    {
+        let (panels, calendars, notifications) = (
+            sources.panels.clone(),
+            sources.calendars.clone(),
+            sources.notifications.clone(),
+        );
+        clock.connect_clicked(move |clock| {
+            let name = gettext("Calendário");
+            panels.toggle(clock.upcast_ref(), "calendar-panel", &name, || {
+                calendars.content(&panels, notifications.as_ref())
+            });
         });
+    }
     let quick = zones::quick_settings_button();
     sources.opens_quick_settings(&quick);
-    let koemawm = sources
-        .koemawm
+    let koema_comp = sources
+        .koema_comp
         .as_ref()
-        .filter(|koemawm| koemawm.can_show_desktop());
-    let show_desktop = koemawm.map(|koemawm| show_desktop_strip(koemawm, monitor));
+        .filter(|koema_comp| koema_comp.can_show_desktop());
+    let show_desktop = koema_comp.map(|koema_comp| show_desktop_strip(koema_comp, monitor));
     // the tray: the apps in the background
     let zones = zones::zones(
         &start_button,
@@ -332,14 +545,16 @@ pub fn fill(bar: &gtk::Box, sources: &Sources, monitor: &gtk::gdk::Monitor) {
         &clock,
         show_desktop.as_ref(),
         sources
-            .koemawm
+            .koema_comp
             .as_ref()
-            .map(|koemawm| workspaces::view(koemawm, monitor))
+            .map(|koema_comp| workspaces::view(koema_comp, monitor))
             .as_ref(),
     );
     // the sign of a captured screen, first on the right
-    if let (Some(koemawm), Some(right)) = (&sources.koemawm, zones.end_widget().and_downcast::<gtk::Box>()) {
-        right.prepend(&sharing::view(koemawm));
+    if let (Some(koema_comp), Some(right)) =
+        (&sources.koema_comp, zones.end_widget().and_downcast::<gtk::Box>())
+    {
+        right.prepend(&sharing::view(koema_comp, monitor, &sources.privacies));
     }
     bar.append(&zones);
     sources.panels.closed_by_presses_on(bar);
@@ -349,22 +564,22 @@ pub fn fill(bar: &gtk::Box, sources: &Sources, monitor: &gtk::gdk::Monitor) {
     });
 }
 
-/// The strip at the edge of `monitor`'s bar: a press asks koemaWM for that monitor's desktop, and
-/// its name follows what koemaWM says a press does.
-fn show_desktop_strip(koemawm: &Rc<Koemawm>, monitor: &gtk::gdk::Monitor) -> gtk::Button {
-    let strip = zones::show_desktop_strip(koemawm.desktop_is_shown(monitor));
-    let (weak, on) = (Rc::downgrade(koemawm), monitor.clone());
+/// The strip at the edge of `monitor`'s bar: a press asks Koema Comp for that monitor's desktop, and
+/// its name follows what Koema Comp says a press does.
+fn show_desktop_strip(koema_comp: &Rc<KoemaComp>, monitor: &gtk::gdk::Monitor) -> gtk::Button {
+    let strip = zones::show_desktop_strip(koema_comp.desktop_is_shown(monitor));
+    let (weak, on) = (Rc::downgrade(koema_comp), monitor.clone());
     strip.connect_clicked(move |_| {
-        if let Some(koemawm) = weak.upgrade() {
-            koemawm.show_desktop(&on);
+        if let Some(koema_comp) = weak.upgrade() {
+            koema_comp.show_desktop(&on);
         }
     });
-    let (weak, on, named) = (Rc::downgrade(koemawm), monitor.clone(), strip.downgrade());
+    let (weak, on, named) = (Rc::downgrade(koema_comp), monitor.clone(), strip.downgrade());
     // shortcut: a bar made anew leaves this callback registered, idle once its strip is gone;
     // unregister it if bars come to be made anew often
-    koemawm.on_dispatch(move |changed| {
-        if let (true, Some(koemawm), Some(strip)) = (changed, weak.upgrade(), named.upgrade()) {
-            zones::set_desktop_shown(&strip, koemawm.desktop_is_shown(&on));
+    koema_comp.on_dispatch(move |changed| {
+        if let (true, Some(koema_comp), Some(strip)) = (changed, weak.upgrade(), named.upgrade()) {
+            zones::set_desktop_shown(&strip, koema_comp.desktop_is_shown(&on));
         }
     });
     strip

@@ -1,5 +1,5 @@
-//! What the pages learn of koemaWM: a socket answering as the canal de consultas does
-//! (`docs/canal-de-consultas.md`) goes in, what koemaWM is running comes out.
+//! What the pages learn of Koema Comp: a socket answering as the canal de consultas does
+//! (`docs/canal-de-consultas.md`) goes in, what Koema Comp is running comes out.
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -13,25 +13,25 @@ use std::{
 };
 
 use koema_config::{
-    koemawm::{Level, Quality},
+    koema_comp::{Level, Quality},
     shortcuts::Modifier,
 };
 use koema_painel::query::{self, Running};
 
 use super::config_dir;
 
-/// A socket that answers each request with the line given for its query, as koemaWM would, and
-/// a query not given with an error, as an older koemaWM does.
-fn koemawm(name: &str, answers: &'static [(&'static str, &'static str)]) -> PathBuf {
-    koemawm_counting(name, answers).0
+/// A socket that answers each request with the line given for its query, as Koema Comp would, and
+/// a query not given with an error, as an older Koema Comp does.
+fn koema_comp(name: &str, answers: &'static [(&'static str, &'static str)]) -> PathBuf {
+    koema_comp_counting(name, answers).0
 }
 
-/// [`koemawm`], and how many connections it took.
-fn koemawm_counting(
+/// [`koema-comp`], and how many connections it took.
+fn koema_comp_counting(
     name: &str,
     answers: &'static [(&'static str, &'static str)],
 ) -> (PathBuf, Arc<AtomicUsize>) {
-    let socket = config_dir(name).join("koemawm.sock");
+    let socket = config_dir(name).join("koema-comp.sock");
     let listener = UnixListener::bind(&socket).unwrap();
     let connections = Arc::new(AtomicUsize::new(0));
     let counted = connections.clone();
@@ -55,7 +55,7 @@ fn koemawm_counting(
 
 #[test]
 fn the_real_session_answers_its_mode_its_touchpads_and_its_layouts() {
-    let socket = koemawm(
+    let socket = koema_comp(
         "query-real",
         &[
             (
@@ -89,7 +89,7 @@ fn the_real_session_answers_its_mode_its_touchpads_and_its_layouts() {
 
 #[test]
 fn in_window_mode_the_touchpads_are_not_known() {
-    let socket = koemawm(
+    let socket = koema_comp(
         "query-window",
         &[
             (
@@ -116,14 +116,14 @@ fn in_window_mode_the_touchpads_are_not_known() {
 }
 
 #[test]
-fn no_socket_or_a_socket_nobody_answers_is_outside_koemawm() {
+fn no_socket_or_a_socket_nobody_answers_is_outside_koema_comp() {
     let dir = config_dir("query-none");
     assert_eq!(query::running_at(&dir.join("gone.sock")), None);
-    // a file left behind by a koemaWM that is gone
+    // a file left behind by a Koema Comp that is gone
     std::fs::write(dir.join("stale.sock"), "").unwrap();
     assert_eq!(query::running_at(&dir.join("stale.sock")), None);
     // an answer that is not the canal's
-    let socket = koemawm(
+    let socket = koema_comp(
         "query-wrong",
         &[
             ("session", r#"{"version":1,"error":"unknown query"}"#),
@@ -134,11 +134,11 @@ fn no_socket_or_a_socket_nobody_answers_is_outside_koemawm() {
     assert_eq!(query::running_at(&socket), None);
 }
 
-/// Review, item 13: what the pages learn of koemaWM is asked on one connection, the run mode's
+/// Review, item 13: what the pages learn of Koema Comp is asked on one connection, the run mode's
 /// modifier with it, as the window waits for the answers.
 #[test]
-fn the_pages_ask_koemawm_once() {
-    let (socket, connections) = koemawm_counting(
+fn the_pages_ask_koema_comp_once() {
+    let (socket, connections) = koema_comp_counting(
         "query-once",
         &[
             (
@@ -154,11 +154,11 @@ fn the_pages_ask_koemawm_once() {
     assert_eq!(connections.load(Ordering::SeqCst), 1);
 }
 
-/// The quality koemaWM read in the file, the level it draws at and its renderer, for
-/// the Efeitos de Fundo page; a koemaWM without the query still answers the rest.
+/// The quality Koema Comp read in the file, the level it draws at and its renderer, for
+/// the Efeitos de Fundo page; a Koema Comp without the query still answers the rest.
 #[test]
 fn the_effects_answer_says_the_quality_read_the_level_in_force_and_the_renderer() {
-    let socket = koemawm(
+    let socket = koema_comp(
         "query-effects",
         &[
             (
@@ -183,7 +183,7 @@ fn the_effects_answer_says_the_quality_read_the_level_in_force_and_the_renderer(
         )
     );
 
-    let older = koemawm(
+    let older = koema_comp(
         "query-effects-older",
         &[
             (

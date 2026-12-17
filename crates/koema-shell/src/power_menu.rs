@@ -1,6 +1,6 @@
-//! The power menu at the foot of the Ajustes rápidos: suspend, restart and power off, which
-//! are logind's to do, and lock and quit, which are koemaWM's. Here is what the row shows and what a
-//! click may ask; [`dbus`] speaks to logind.
+//! The power menu at the foot of the Ajustes rápidos and of the Menu Iniciar: suspend, restart and
+//! power off, which are logind's to do, and lock and quit, which are Koema Comp's. Here is what the
+//! row shows and what a click may ask; [`dbus`] speaks to logind.
 //!
 //! logind is asked beforehand whether each action is free. Only one that is free is offered:
 //! nothing here ever makes the system ask a password.
@@ -11,12 +11,12 @@ use gettextrs::gettext;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    /// Locks the session: koemaWM asks for it, as by its shortcut.
+    /// Locks the session: Koema Comp asks for it, as by its shortcut.
     Lock,
     Suspend,
     Restart,
     PowerOff,
-    /// Ends the session: koemaWM quits.
+    /// Ends the session: Koema Comp quits.
     Quit,
 }
 
@@ -66,13 +66,13 @@ pub struct Shown {
     pub error: Option<String>,
 }
 
-/// What koemaWM does of the row.
+/// What Koema Comp does of the row.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Session {
-    /// Whether koemaWM takes the request to quit; with one that does not, there is no button
+    /// Whether Koema Comp takes the request to quit; with one that does not, there is no button
     /// for it.
     pub can_quit: bool,
-    /// Whether koemaWM says a lock asked for will be answered; the button is dimmed otherwise.
+    /// Whether Koema Comp says a lock asked for will be answered; the button is dimmed otherwise.
     pub can_lock: bool,
 }
 
@@ -108,7 +108,7 @@ pub fn shown(service: Service, session: Session, error: Option<&str>) -> Shown {
         }
     };
     let of_logind = service.unwrap_or([Can::No; 3]);
-    // koemaWM's, whatever logind says: always there, so that the row keeps its buttons
+    // Koema Comp's, whatever logind says: always there, so that the row keeps its buttons
     let lock = ButtonShown {
         sensitive: session.can_lock,
         why: match session.can_lock {

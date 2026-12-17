@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 use gtk4::{self as gtk, gdk, glib, prelude::*};
 use koema_shell::zones;
 
-use crate::koemawm::Koemawm;
+use crate::koema_comp::KoemaComp;
 
 type Shown = (bool, Vec<glib::WeakRef<gtk::Box>>);
 
@@ -29,22 +29,22 @@ pub fn follow(on: bool) {
 
 /// `monitor`'s alternador. The wheel over it shows the next Área, down, or the one before, up,
 /// and stops at the first and at the last.
-pub fn view(koemawm: &Rc<Koemawm>, monitor: &gdk::Monitor) -> gtk::Box {
-    let areas = crate::island_bars::workspaces::view_as(koemawm, monitor, |visible, activate| {
+pub fn view(koema_comp: &Rc<KoemaComp>, monitor: &gdk::Monitor) -> gtk::Box {
+    let areas = crate::island_bars::workspaces::view_as(koema_comp, monitor, |visible, activate| {
         zones::taskbar_workspaces(visible, move |place| activate(place))
     });
-    // the Áreas hide themselves while koemaWM told none: the key's switch is one box out
+    // the Áreas hide themselves while Koema Comp told none: the key's switch is one box out
     let view = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     view.append(&areas);
     let wheel = gtk::EventControllerScroll::new(
         gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
     );
-    let (weak, on) = (Rc::downgrade(koemawm), monitor.clone());
+    let (weak, on) = (Rc::downgrade(koema_comp), monitor.clone());
     wheel.connect_scroll(move |_, _, dy| {
-        let Some(koemawm) = weak.upgrade() else {
+        let Some(koema_comp) = weak.upgrade() else {
             return glib::Propagation::Proceed;
         };
-        let areas = koemawm.areas_on(&on);
+        let areas = koema_comp.areas_on(&on);
         let shown = areas.iter().position(|(_, visible)| *visible);
         let to = shown.and_then(|at| {
             if dy > 0.0 {
@@ -54,7 +54,7 @@ pub fn view(koemawm: &Rc<Koemawm>, monitor: &gdk::Monitor) -> gtk::Box {
             }
         });
         if let Some((area, _)) = to.and_then(|to| areas.get(to)) {
-            koemawm.activate(area);
+            koema_comp.activate(area);
         }
         glib::Propagation::Stop
     });

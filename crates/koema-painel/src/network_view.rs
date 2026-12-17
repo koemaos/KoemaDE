@@ -24,34 +24,52 @@ use koema_shell::network::{
     enterprise::{Eap, Field, Form, Provisioning},
 };
 
+use crate::{
+    layout::{self, Group, Line},
+    service::{self, ServiceLine},
+};
+
 /// A network in the list: its name's bytes and whether it has a password, and its button.
 type Listed = Vec<((Vec<u8>, bool), gtk::Button)>;
 
 struct View {
     source: Source,
-    wifi: gtk::Box,
-    status: gtk::Label,
+    /// The Wi-Fi's line: its status where its description is, its switch at its end.
+    wifi: ServiceLine,
     switch: gtk::Switch,
     /// Set while the switch is given what NetworkManager says, which its handler must not send.
     updating: Cell<bool>,
     why: gtk::Label,
     error: gtk::Label,
-    nothing: gtk::Label,
+    /// The networks in range, a section while the Wi-Fi is on, and its card.
+    in_range: (gtk::Box, Group),
+    nothing: Line,
     list: gtk::Box,
     listed: RefCell<Listed>,
     password: Password,
+    hidden_line: ServiceLine,
     hidden_open: gtk::Button,
     hidden: Hidden,
     company: Company,
     details: DetailsView,
-    saved_title: gtk::Label,
-    saved_list: gtk::Box,
-    /// The saved connections listed, by path, with the button that forgets each.
-    saved_rows: RefCell<Vec<(String, gtk::Button)>>,
+    /// The saved networks, a section and its card; under it, the question before one is forgotten.
+    saved: (gtk::Box, Group),
+    /// The saved connections listed, by path, each with the button that forgets it, its line and
+    /// the label of its name.
+    saved_rows: RefCell<Vec<SavedRow>>,
     forget: Forget,
-    cable: gtk::Box,
-    cable_status: gtk::Label,
+    /// The cable: a section with its line, and the details of its connection under it.
+    cable: (gtk::Box, Group),
+    cable_line: ServiceLine,
     cable_details: DetailsView,
+}
+
+/// A saved connection in its list.
+struct SavedRow {
+    path: String,
+    button: gtk::Button,
+    root: gtk::Box,
+    name: gtk::Label,
 }
 
 /// Where the hidden network's name and password are asked: below the list.
@@ -80,7 +98,9 @@ struct Forget {
 /// What the service says of a connection that is up, read only: one line each, cut with an
 /// ellipsis, the whole in its tooltip.
 struct DetailsView {
-    root: gtk::Box,
+    section: gtk::Box,
+    group: Group,
+    lines: RefCell<Vec<gtk::Box>>,
     shown: RefCell<Option<network::Details>>,
 }
 
@@ -107,35 +127,31 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
                     view.show(&source.shown());
                 }
             }),
-            wifi: card(),
-            status: status_label(),
+            wifi: ServiceLine::new("network-wireless-symbolic", &gettext("Wi-Fi"), ""),
             switch: gtk::Switch::builder().valign(gtk::Align::Center).build(),
             updating: Cell::new(false),
             why: wrapped(),
             error: wrapped(),
-            nothing: gtk::Label::builder()
-                .label(gettext("Nenhuma rede ao alcance"))
-                .xalign(0.0)
-                .visible(false)
-                .build(),
-            list: gtk::Box::new(gtk::Orientation::Vertical, 2),
+            in_range: layout::section(&gettext("Redes ao alcance")),
+            nothing: service::item(None, &gettext("Nenhuma rede ao alcance"), ""),
+            list: gtk::Box::new(gtk::Orientation::Vertical, 0),
             listed: RefCell::default(),
             password: Password::new(),
+            hidden_line: ServiceLine::new(
+                "list-add-symbolic",
+                &gettext("Rede oculta"),
+                &gettext("Entra numa rede que não aparece na lista, pelo nome dela."),
+            ),
             hidden_open: gtk::Button::with_label(&gettext("Entrar em uma rede oculta…")),
             hidden: Hidden::new(),
             company: Company::new(),
-            details: DetailsView::new(),
-            saved_title: gtk::Label::builder()
-                .label(gettext("Redes salvas"))
-                .xalign(0.0)
-                .visible(false)
-                .build(),
-            saved_list: gtk::Box::new(gtk::Orientation::Vertical, 2),
+            details: DetailsView::new(&gettext("Detalhes do Wi-Fi")),
+            saved: layout::section(&gettext("Redes salvas")),
             saved_rows: RefCell::default(),
             forget: Forget::new(),
-            cable: card(),
-            cable_status: status_label(),
-            cable_details: DetailsView::new(),
+            cable: layout::section(&gettext("Cabo")),
+            cable_line: ServiceLine::new("network-wired-symbolic", &gettext("Cabo"), ""),
+            cable_details: DetailsView::new(&gettext("Detalhes do cabo")),
         }
     });
     view.build(column);
@@ -153,10 +169,9 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
     });
 }
 
-pub(crate) fn card() -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    card.add_css_class("card");
-    card
+/// A form that opens in a card, set under the names of the lines above it.
+fn form(root: &gtk::Box) {
+    root.add_css_class("form-row");
 }
 
 /// A line of one row that the page's width never grows: cut with an ellipsis.
@@ -180,30 +195,6 @@ pub(crate) fn wrapped() -> gtk::Label {
     label
 }
 
-/// A card's head: its icon, its name and its status line, and what is at its end.
-pub(crate) fn head(icon: &str, name: &str, status: &gtk::Label, end: Option<&gtk::Switch>) -> gtk::Box {
-    let head = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    let icon = crate::view::icon(icon);
-    icon.set_pixel_size(24);
-    icon.add_css_class("card-icon");
-    head.append(&icon);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    text.set_hexpand(true);
-    let name = gtk::Label::builder()
-        .label(name)
-        .xalign(0.0)
-        .ellipsize(pango::EllipsizeMode::End)
-        .build();
-    name.add_css_class("card-name");
-    text.append(&name);
-    text.append(status);
-    head.append(&text);
-    if let Some(end) = end {
-        head.append(end);
-    }
-    head
-}
-
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
         let name = gettext("Wi-Fi");
@@ -219,60 +210,72 @@ impl View {
                 }
             }
         ));
-        self.wifi.append(&head(
-            "network-wireless-symbolic",
-            &name,
-            &self.status,
-            Some(&self.switch),
-        ));
-        self.wifi.append(&self.why);
-        self.wifi.append(&self.error);
-        self.nothing.add_css_class("card-description");
-        self.wifi.append(&self.nothing);
-        self.wifi.append(&self.list);
+        let (section, group) = layout::section(&name);
+        self.wifi.switch(&self.switch);
+        self.wifi.line.text.append(&self.why);
+        self.wifi.line.text.append(&self.error);
+        group.append(self.wifi.root());
+        column.append(&section);
+
+        // the networks in range, and what opens under them
+        let group = &self.in_range.1;
+        self.nothing.root.set_visible(false);
+        group.append(&self.nothing.root);
+        self.list.add_css_class("network-list");
+        group.append(&self.list);
         self.password.build(self);
-        self.wifi.append(&self.password.root);
-        self.hidden_open.set_halign(gtk::Align::Start);
+        form(&self.password.root);
+        group.append(&self.password.root);
+        self.hidden_open.set_valign(gtk::Align::Center);
         self.hidden_open.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
             move |_| view.open_hidden()
         ));
-        self.wifi.append(&self.hidden_open);
+        self.hidden_line.line.end.append(&self.hidden_open);
+        group.append(self.hidden_line.root());
         self.hidden.build(self);
-        self.wifi.append(&self.hidden.root);
+        form(&self.hidden.root);
+        group.append(&self.hidden.root);
         self.company.build(self);
-        self.wifi.append(&self.company.root);
-        self.wifi.append(&self.details.root);
-        self.saved_title.add_css_class("card-description");
-        self.wifi.append(&self.saved_title);
-        self.wifi.append(&self.saved_list);
-        self.forget.build(self);
-        self.wifi.append(&self.forget.root);
-        column.append(&self.wifi);
+        form(&self.company.root);
+        group.append(&self.company.root);
+        self.in_range.0.set_visible(false);
+        column.append(&self.in_range.0);
+        column.append(&self.details.section);
 
-        let name = gettext("Cabo");
-        self.cable
-            .append(&head("network-wired-symbolic", &name, &self.cable_status, None));
-        self.cable.append(&self.cable_details.root);
-        column.append(&self.cable);
+        // the saved networks, and under them the question before one is forgotten
+        self.saved.0.set_visible(false);
+        column.append(&self.saved.0);
+        self.forget.build(self);
+        self.forget.root.add_css_class("card");
+        self.saved.0.append(&self.forget.root);
+
+        // the cable
+        self.cable.1.append(self.cable_line.root());
+        column.append(&self.cable.0);
+        column.append(&self.cable_details.section);
     }
 
     fn show(self: &Rc<Self>, shown: &Shown) {
         self.updating.set(true);
         self.switch.set_active(shown.on);
         self.updating.set(false);
-        self.switch.set_sensitive(shown.switchable);
+        // without a Wi-Fi to switch, the line is dimmed and says why where its description is
+        self.wifi.describe(&shown.status);
+        self.wifi
+            .unavailable((!shown.available).then_some(shown.status.as_str()));
+        self.switch.set_sensitive(shown.available && shown.switchable);
         self.switch
             .set_tooltip_text((!shown.why.is_empty()).then_some(shown.why.as_str()));
         self.switch
             .update_property(&[gtk::accessible::Property::Description(&shown.why)]);
-        // without a Wi-Fi to switch, the card is dimmed and its status says why
-        set_dimmed(&self.wifi, !shown.available);
-        self.status.set_label(&shown.status);
         note(&self.why, Some(&shown.why));
         note(&self.error, shown.error.as_deref());
-        self.nothing.set_visible(shown.on && shown.networks.is_empty());
+        self.in_range.0.set_visible(shown.on);
+        self.nothing
+            .root
+            .set_visible(shown.on && shown.networks.is_empty());
 
         // the field closes when its network leaves, stops being new, or cannot be joined
         let asked = self.password.asked.borrow().clone();
@@ -291,7 +294,7 @@ impl View {
         self.show_networks(&shown.networks);
 
         // a hidden network is joined while the Wi-Fi is on and saving is free
-        self.hidden_open.set_visible(shown.on);
+        self.hidden_line.root().set_visible(shown.on);
         self.hidden_open.set_sensitive(shown.hidden);
         self.hidden_open
             .set_tooltip_text((!shown.hidden_why.is_empty()).then_some(shown.hidden_why.as_str()));
@@ -302,74 +305,67 @@ impl View {
         self.details.show(shown.details.as_ref());
         self.show_saved(&shown.saved);
 
-        // the cable card is not there for a machine without a cable's device
-        self.cable.set_visible(shown.cable.visible);
-        set_dimmed(&self.cable, shown.cable.dimmed);
-        self.cable_status.set_label(&shown.cable.status);
+        // the cable is not there for a machine without a cable's device
+        self.cable.0.set_visible(shown.cable.visible);
+        self.cable_line.describe(&shown.cable.status);
+        self.cable_line
+            .unavailable(shown.cable.dimmed.then_some(shown.cable.status.as_str()));
         self.cable_details.show(shown.cable.details.as_ref());
     }
 
     /// The saved connections, to forget: made anew only when the connections change.
     fn show_saved(self: &Rc<Self>, saved: &[SavedShown]) {
-        self.saved_title.set_visible(!saved.is_empty());
+        self.saved.0.set_visible(!saved.is_empty());
         // the question goes when its connection does
         let asked = self.forget.asked.borrow().clone();
         if asked.is_some_and(|path| !saved.iter().any(|saved| saved.path == path)) {
             self.forget.close();
         }
         let mut rows = self.saved_rows.borrow_mut();
-        let same = rows.len() == saved.len()
-            && rows
-                .iter()
-                .zip(saved)
-                .all(|((path, _), saved)| *path == saved.path);
+        let same =
+            rows.len() == saved.len() && rows.iter().zip(saved).all(|(row, saved)| row.path == saved.path);
         if !same {
-            while let Some(child) = self.saved_list.first_child() {
-                self.saved_list.remove(&child);
+            for row in rows.drain(..) {
+                self.saved.1.remove(&row.root);
             }
             *rows = (saved.iter())
                 .map(|saved| {
-                    let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-                    let name = gtk::Label::builder()
-                        .hexpand(true)
-                        .xalign(0.0)
-                        .ellipsize(pango::EllipsizeMode::End)
-                        .build();
-                    line.append(&name);
+                    let line = service::item(Some("network-wireless-symbolic"), "", "");
+                    line.name.set_use_markup(false);
+                    line.name.set_ellipsize(pango::EllipsizeMode::End);
                     let button = gtk::Button::builder()
                         .child(&gtk::Label::new(Some(&gettext("Esquecer"))))
                         .build();
-                    button.add_css_class("flat");
+                    button.set_valign(gtk::Align::Center);
                     let path = saved.path.clone();
                     button.connect_clicked(glib::clone!(
                         #[weak(rename_to = view)]
                         self,
                         move |_| view.ask_forget(&path)
                     ));
-                    line.append(&button);
-                    self.saved_list.append(&line);
-                    (saved.path.clone(), button)
+                    line.end.append(&button);
+                    self.saved.1.append(&line.root);
+                    SavedRow {
+                        path: saved.path.clone(),
+                        button,
+                        root: line.root,
+                        name: line.name,
+                    }
                 })
                 .collect();
         }
-        for ((_, button), saved) in rows.iter().zip(saved) {
-            let name = button
-                .parent()
-                .and_then(|line| line.first_child())
-                .and_downcast::<gtk::Label>();
-            if let Some(name) = name {
-                // plain text, whatever the name has in it
-                name.set_use_markup(false);
-                name.set_label(&saved.name);
-            }
+        for (row, saved) in rows.iter().zip(saved) {
+            // plain text, whatever the name has in it
+            row.name.set_label(&saved.name);
             // TRANSLATORS: the button that forgets a saved Wi-Fi network, {network} its name
             let label = gettext("Esquecer {network}").replace("{network}", &saved.name);
-            button.update_property(&[
+            row.button.update_property(&[
                 gtk::accessible::Property::Label(&label),
                 gtk::accessible::Property::Description(&saved.why),
             ]);
-            button.set_tooltip_text((!saved.why.is_empty()).then_some(saved.why.as_str()));
-            button.set_sensitive(saved.forgettable);
+            row.button
+                .set_tooltip_text((!saved.why.is_empty()).then_some(saved.why.as_str()));
+            row.button.set_sensitive(saved.forgettable);
         }
     }
 
@@ -401,8 +397,8 @@ impl View {
     /// Cancelar, and Esc, in the question: the keyboard back on the Esquecer of its network.
     fn give_up_forgetting(&self) {
         let Some(path) = self.forget.close() else { return };
-        if let Some((_, button)) = self.saved_rows.borrow().iter().find(|(saved, _)| *saved == path) {
-            button.grab_focus();
+        if let Some(row) = self.saved_rows.borrow().iter().find(|row| row.path == path) {
+            row.button.grab_focus();
         }
     }
 
@@ -530,14 +526,6 @@ impl View {
         if let Some((_, button)) = listed.iter().find(|(key, _)| key.0 == ssid && key.1) {
             button.grab_focus();
         }
-    }
-}
-
-pub(crate) fn set_dimmed(card: &gtk::Box, dimmed: bool) {
-    if dimmed {
-        card.add_css_class("dimmed");
-    } else {
-        card.remove_css_class("dimmed");
     }
 }
 
@@ -1008,11 +996,13 @@ impl Forget {
 }
 
 impl DetailsView {
-    fn new() -> Self {
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        root.set_visible(false);
+    fn new(title: &str) -> Self {
+        let (section, group) = layout::section(title);
+        section.set_visible(false);
         Self {
-            root,
+            section,
+            group,
+            lines: RefCell::default(),
             shown: RefCell::default(),
         }
     }
@@ -1023,19 +1013,13 @@ impl DetailsView {
             return;
         }
         *self.shown.borrow_mut() = details.cloned();
-        while let Some(child) = self.root.first_child() {
-            self.root.remove(&child);
+        for line in self.lines.borrow_mut().drain(..) {
+            self.group.remove(&line);
         }
         let Some(details) = details else {
-            self.root.set_visible(false);
+            self.section.set_visible(false);
             return;
         };
-        let title = gtk::Label::builder()
-            .label(gettext("Detalhes"))
-            .xalign(0.0)
-            .build();
-        title.add_css_class("card-description");
-        self.root.append(&title);
         let lines = [
             (gettext("Endereço IPv4"), &details.ipv4),
             (gettext("Endereço IPv6"), &details.ipv6),
@@ -1043,23 +1027,16 @@ impl DetailsView {
             (gettext("DNS"), &details.dns),
         ];
         for (key, values) in lines.iter().filter(|(_, values)| !values.is_empty()) {
-            let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-            let key = gtk::Label::builder().label(key).xalign(0.0).build();
             let all = values.join(", ");
+            let line = service::item(None, key, &all);
             // plain text, cut with an ellipsis: the whole is in the tooltip
-            let value = gtk::Label::builder()
-                .label(&all)
-                .use_markup(false)
-                .xalign(1.0)
-                .hexpand(true)
-                .ellipsize(pango::EllipsizeMode::End)
-                .tooltip_text(&all)
-                .build();
-            line.append(&key);
-            line.append(&value);
-            self.root.append(&line);
+            line.description.set_use_markup(false);
+            line.description.set_ellipsize(pango::EllipsizeMode::End);
+            line.description.set_tooltip_text(Some(&all));
+            self.group.append(&line.root);
+            self.lines.borrow_mut().push(line.root);
         }
-        self.root.set_visible(true);
+        self.section.set_visible(true);
     }
 }
 

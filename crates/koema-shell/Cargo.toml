@@ -17,19 +17,20 @@ gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
 gdk4-wayland = { version = "0.11.5", features = ["wayland_crate"] }
 wayland-client.workspace = true
 koema-protocol = { path = "../koema-protocol", features = ["client"] }
-# koemaWM's window list, on GTK's connection too (already in Cargo.lock through koemaWM's tests).
+# Koema Comp's window list, on GTK's connection too (already in Cargo.lock through Koema Comp's tests).
 wayland-protocols-wlr = { workspace = true, features = ["client"] }
-# koemaWM's Área list (ext-workspace), on GTK's connection too; xdg-shell for the tests' windows.
+# Koema Comp's Área list (ext-workspace), on GTK's connection too; xdg-shell for the tests' windows.
 wayland-protocols = { workspace = true, features = ["client", "staging"] }
 # The window class an app file declares (DesktopAppInfo left gio for gio-unix in 0.22); it
 # links gio-unix-2.0, which libglib2.0-dev already ships.
 gio-unix = "0.22.11"
-# The configuration files in ~/.config/koema/, read and written as koemaWM and the Painel de
+# The configuration files in ~/.config/koema/, read and written as Koema Comp and the Painel de
 # Configurações do.
 koema-config = { path = "../koema-config" }
 serde = { version = "1.0.229", features = ["derive"] }
 # The widget models' plain GLib types (dates and times), without GTK; the one gtk4 already uses.
-glib = "0.22.11"
+# `v2_68` is `TimeZone::from_identifier`, which the calendar looks zones up with.
+glib = { version = "0.22.11", features = ["v2_68"] }
 # The tray's D-Bus source (src/tray/dbus.rs), with the gio gtk4 already uses.
 gio = "0.22.11"
 # The clock's wake-up: a realtime timerfd (rustix, already in Cargo.lock) watched by GLib's
@@ -41,14 +42,18 @@ glib-unix = "0.22.8"
 # GLib's main loop (libpulse-dev to build).
 libpulse-binding = "2.30.1"
 libpulse-glib-binding = "2.29.0"
+# The weather's HTTP client (src/weather/system/soup.rs): libsoup 3 on GLib's main loop, with the
+# system's TLS, proxy and certificates (libsoup3 to build; glib-networking at run time). 3.4 is
+# the first with the signal that counts the bytes of an answer as they come.
+soup3 = { version = "0.9.0", features = ["v3_4"] }
+# The weather's cache file and the service's answers (src/weather), the version Koema Comp uses.
+serde_json = "1.0.154"
 
 [dev-dependencies]
-# The real shell against an in-process headless koemaWM (tests/with_koemawm.rs).
-koemawm = { path = "../koemawm" }
+# The real shell against an in-process headless Koema Comp (tests/with_koema_comp.rs).
+koema-comp = { path = "../koema-comp" }
 smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
-# The picture tests' PNGs (tests/camera), the version koemaWM's tests already use.
+# The picture tests' PNGs (tests/camera), the version Koema Comp's tests already use.
 png = "0.18"
-# koemaWM's log in a test (tests/with_koemawm.rs), the version koemaWM already uses.
+# Koema Comp's log in a test (tests/with_koema_comp.rs), the version Koema Comp already uses.
 tracing-subscriber = "0.3.16"
-# What koemaWM answers on its socket, read in a test (tests/with_koemawm.rs), the version koemaWM uses.
-serde_json = "1.0.154"

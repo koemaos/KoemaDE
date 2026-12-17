@@ -19,7 +19,11 @@ use std::{
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, gdk, gio, glib, prelude::*};
-use koema_shell::power_menu::{self, Action, Session, dbus::Source as Power};
+use koema_config::appearance::ColorScheme;
+use koema_shell::{
+    power_menu::{self, Action, Session, dbus::Source as Power},
+    wallpaper::plumagem,
+};
 
 use crate::{
     greetd::{Client, MessageType, Request, Response},
@@ -29,8 +33,8 @@ use crate::{
 /// Where the Tema's rules go: the same priority as in the shell, above the user-level ones.
 const TEMA_PRIORITY: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 2;
 /// Under every Tema: one written before this screen existed still leaves it legible.
-const FALLBACK_CSS: &str = ".password-backdrop { background: rgb(15, 18, 23); } \
-    .password-window { padding: 18px; border-radius: 12px; background: rgb(26, 31, 39); color: rgb(230, 233, 239); }";
+const FALLBACK_CSS: &str = ".password-backdrop { background: rgb(22, 27, 34); } \
+    .password-window { padding: 18px; border-radius: 12px; background: rgb(26, 31, 39); color: rgb(241, 244, 248); }";
 
 pub struct Config {
     /// greetd's socket, `GREETD_SOCK`.
@@ -39,6 +43,8 @@ pub struct Config {
     pub session: Vec<String>,
     /// The Tema's CSS.
     pub css: String,
+    /// Claro ou escuro, the Tema's: which Plumagem is behind the card.
+    pub scheme: ColorScheme,
     /// Acessibilidade, as the system's file has it.
     pub accessibility: koema_config::appearance::Accessibility,
 }
@@ -235,7 +241,13 @@ fn build(app: &gtk::Application, config: &Config) {
     let backdrop = gtk::Box::new(gtk::Orientation::Vertical, 0);
     backdrop.add_css_class("password-backdrop");
     backdrop.append(&card);
-    window.set_child(Some(&backdrop));
+    let screen = gtk::Overlay::new();
+    if !config.accessibility.high_contrast {
+        screen.set_child(Some(&wallpaper(config.scheme)));
+    }
+    screen.add_overlay(&backdrop);
+    screen.set_measure_overlay(&backdrop, true);
+    window.set_child(Some(&screen));
 
     let (client, failed) = match Client::connect(&config.socket) {
         Ok(client) => (Some(Arc::new(Mutex::new(client))), None),
@@ -282,6 +294,23 @@ fn build(app: &gtk::Application, config: &Config) {
     window.present();
     ui.user.grab_focus();
     follow_logind(&ui);
+}
+
+/// The Plumagem of `scheme`, whole on the monitor, under the Tema's veil. It is decoded off GTK's
+/// thread and shows when it is ready: the field takes the keys meanwhile.
+fn wallpaper(scheme: ColorScheme) -> gtk::Picture {
+    let picture = gtk::Picture::builder()
+        .content_fit(gtk::ContentFit::Cover)
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build();
+    let shown = picture.downgrade();
+    glib::spawn_future_local(async move {
+        let decode = move || gdk::Texture::from_bytes(&glib::Bytes::from_static(plumagem(scheme)));
+        if let (Ok(Ok(texture)), Some(picture)) = (gio::spawn_blocking(decode).await, shown.upgrade()) {
+            picture.set_paintable(Some(&texture));
+        }
+    });
+    picture
 }
 
 fn connect(ui: &Rc<Ui>) {

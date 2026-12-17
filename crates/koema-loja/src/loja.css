@@ -1,0 +1,266 @@
+/* The Loja's own rules, over the Painel's (painel.css, which the window takes through
+ * `css_in`): only what the Painel does not have. The palette names, the spaces (multiples of 4),
+ * the corners (4, 8 and 12) and the times (83 and 167 ms, no bounce) are the identity's. */
+
+/* a tile of the Início, form A: the icon over the name, in a card */
+.koema-loja .tile {
+  padding: 16px 12px;
+  border-radius: 12px;
+  border: 1px solid @koema_border;
+  background: @koema_card;
+  box-shadow: 0 2px 4px rgba(11, 30, 54, 0.10);
+  transition: border-color 83ms cubic-bezier(0, 0, 0, 1), background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-loja .tile-name {
+  font-weight: 600;
+}
+
+.koema-loja .tile-summary {
+  color: @koema_dimmed;
+  font-size: 12px;
+}
+
+/* a small card of the grid of the form B, of a category and of the results */
+.koema-loja .app-card {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid @koema_border;
+  background: @koema_card;
+  transition: border-color 83ms cubic-bezier(0, 0, 0, 1), background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-loja .app-name {
+  font-weight: 600;
+}
+
+.koema-loja .app-summary {
+  color: @koema_dimmed;
+  font-size: 13px;
+}
+
+.koema-loja flowboxchild {
+  padding: 0;
+  border-radius: 12px;
+  background: none;
+}
+
+.koema-loja flowboxchild:hover .tile,
+.koema-loja flowboxchild:hover .app-card {
+  border-color: @koema_accent;
+}
+
+.koema-loja flowboxchild:focus-visible {
+  outline-offset: -2px;
+}
+
+/* a Destaque: three side by side, on a surface of the accent, so that they read as the important
+ * thing of the page and not as bigger tiles; the whole card is the button */
+.koema-loja .destaque {
+  padding: 24px 16px;
+  border-radius: 12px;
+  border: 1px solid @koema_accent;
+  background: linear-gradient(to bottom, mix(@koema_card, @koema_accent, 0.32), mix(@koema_card, @koema_accent, 0.12));
+  box-shadow: 0 2px 4px rgba(11, 30, 54, 0.10);
+}
+
+.koema-loja .destaque-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.koema-loja .destaque-summary {
+  color: @koema_dimmed;
+  font-size: 13px;
+}
+
+.koema-loja flowboxchild:hover .destaque {
+  border-color: @koema_accent;
+}
+
+.koema-loja flowboxchild.empty-place {
+  opacity: 0;
+}
+
+/* "Ver tudo" ends where the cards under it end */
+.koema-loja button.row-all {
+  padding-right: 0;
+}
+
+/* the titles of the sections start where the cards do: no inset of 4 as in the Painel */
+.koema-loja .section-title {
+  margin: 0;
+}
+
+/* the button that does the main thing of a page */
+.koema-loja button.primary {
+  background: @koema_accent;
+  border-color: @koema_accent;
+  color: @koema_on_accent;
+  font-weight: 600;
+}
+
+.koema-loja button.primary:hover {
+  background: mix(@koema_accent, @koema_text, 0.12);
+}
+
+.koema-loja button.primary:disabled {
+  background: alpha(@koema_text, 0.06);
+  border-color: @koema_border;
+  color: @koema_dimmed;
+}
+
+/* the search on top: the Painel's own margin, 12 over and 32 at the sides */
+.koema-loja .loja-search {
+  margin: 12px 32px 0;
+  background: @koema_card;
+  border: 1px solid @koema_border;
+  color: @koema_text;
+}
+
+.koema-loja .row-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.koema-loja .section-head {
+  margin-top: 4px;
+}
+
+/* a row of a list of apps: the whole row answers the pointer, as a line of a Painel's card does */
+.koema-loja .app-row {
+  padding: 12px 16px;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-loja row.app-row-holder:hover {
+  background: alpha(@koema_text, 0.06);
+}
+
+.koema-loja row.app-row-holder:focus-visible {
+  outline-offset: -2px;
+}
+
+.koema-loja .results-list {
+  background: none;
+}
+
+.koema-loja .screenshot {
+  border-radius: 8px;
+  border: 1px solid @koema_border;
+}
+
+.koema-loja .status-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.koema-loja .status-icon {
+  color: @koema_dimmed;
+}
+
+.koema-loja .warning {
+  color: @koema_text;
+  font-size: 13px;
+}
+
+.koema-loja .description-text {
+  font-size: 14px;
+}
+
+/* the section shown, as the Painel marks its page (GTK's own selection is off in the sidebar) */
+.koema-loja .sidebar-pages row.current {
+  background-color: alpha(@koema_text, 0.09);
+  background-image: linear-gradient(@koema_accent, @koema_accent);
+  background-repeat: no-repeat;
+  background-size: 3px 16px;
+  background-position: 0 50%;
+}
+
+/* a line of the Fila holds the keyboard only while its buttons are replaced: the ring is the button's */
+.koema-loja .task-line:focus-visible {
+  outline: none;
+}
+
+/* the card over the page: a question the person answers before anything else */
+.koema-loja .sheet-scrim {
+  background: rgba(0, 0, 0, 0.5);
+  padding: 24px;
+}
+
+.koema-loja .sheet {
+  padding: 24px;
+  border-radius: 12px;
+  border: 1px solid @koema_border;
+  background: @koema_card;
+  box-shadow: 0 8px 24px rgba(11, 30, 54, 0.30);
+}
+
+.koema-loja .sheet-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* the site a download comes from: large, and the part that says who owns it in bold */
+.koema-loja .host-big {
+  font-size: 26px;
+  font-weight: 400;
+}
+
+/* the text of a file and a field: a well in the card, in the theme's own colours */
+.koema-loja .setting entry,
+.koema-loja .sheet entry,
+.koema-loja textview,
+.koema-loja textview text {
+  background: @koema_background;
+  color: @koema_text;
+}
+
+/* the line of a field is the cards' own: white in high contrast, where the well is the card's black */
+.koema-loja .setting entry,
+.koema-loja .sheet entry {
+  border: 1px solid @koema_border;
+}
+
+/* the stars of the ratings and of the reviews: filled in the accent, empty in the dimmed colour */
+.koema-loja .star {
+  color: @koema_accent;
+}
+
+.koema-loja .star-empty {
+  color: @koema_dimmed;
+}
+
+/* a review of the page of an app: a small card, whose keyboard ring is its own */
+.koema-loja .review {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid @koema_border;
+  background: @koema_card;
+}
+
+/* the box the text of a review is typed in */
+.koema-loja .review-box {
+  border: 1px solid @koema_border;
+  border-radius: 6px;
+}
+
+.koema-loja .review-box:focus-within {
+  border-color: @koema_accent;
+}
+
+/* how many gave each star: the accent over a trough the border's colour */
+.koema-loja levelbar trough {
+  background: @koema_border;
+  border-radius: 4px;
+  min-height: 8px;
+}
+
+.koema-loja levelbar block.filled {
+  background: @koema_accent;
+  border-radius: 4px;
+}
+
+.koema-loja levelbar block.empty {
+  background: none;
+}

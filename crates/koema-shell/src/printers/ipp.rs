@@ -23,6 +23,8 @@ pub const GROUP_PRINTER: u8 = 0x04;
 pub const TAG_INTEGER: u8 = 0x21;
 pub const TAG_BOOLEAN: u8 = 0x22;
 pub const TAG_ENUM: u8 = 0x23;
+pub const TAG_TEXT_LANGUAGE: u8 = 0x35;
+pub const TAG_NAME_LANGUAGE: u8 = 0x36;
 pub const TAG_TEXT: u8 = 0x41;
 pub const TAG_NAME: u8 = 0x42;
 pub const TAG_KEYWORD: u8 = 0x44;
@@ -33,6 +35,7 @@ pub const TAG_MIME: u8 = 0x49;
 
 pub const OP_PRINT_JOB: u16 = 0x0002;
 pub const OP_CANCEL_JOB: u16 = 0x0008;
+pub const OP_GET_JOB_ATTRIBUTES: u16 = 0x0009;
 pub const OP_GET_JOBS: u16 = 0x000a;
 pub const OP_GET_PRINTERS: u16 = 0x4002;
 pub const OP_GET_DEFAULT: u16 = 0x4001;
@@ -179,6 +182,22 @@ fn take<'a>(bytes: &'a [u8], at: &mut usize, n: usize) -> Result<&'a [u8], Strin
     Ok(slice)
 }
 
+/// The text of a `textWithLanguage` or `nameWithLanguage` value: two bytes for the language's
+/// length, the language, two bytes for the text's length, the text.
+fn language_text(value: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
+    let mut at = 0;
+    let language = take(value, &mut at, 2).ok()?;
+    take(
+        value,
+        &mut at,
+        u16::from_be_bytes([language[0], language[1]]).into(),
+    )
+    .ok()?;
+    let text = take(value, &mut at, 2).ok()?;
+    let text = take(value, &mut at, u16::from_be_bytes([text[0], text[1]]).into()).ok()?;
+    Some(String::from_utf8_lossy(text))
+}
+
 /// Reads a message; what follows its end tag (a document) is returned with it.
 pub fn decode(bytes: &[u8]) -> Result<(Message, &[u8]), String> {
     let mut at = 0;
@@ -205,6 +224,11 @@ pub fn decode(bytes: &[u8]) -> Result<(Message, &[u8]), String> {
                     (TAG_INTEGER | TAG_ENUM, 4) => Value::Int(i32::from_be_bytes(value.try_into().unwrap())),
                     (TAG_BOOLEAN, 1) => Value::Bool(value[0] != 0),
                     (0x40..=0x4f, _) => Value::Str(String::from_utf8_lossy(value).into_owned()),
+                    // a text or a name with its language: the language, then the text
+                    (TAG_TEXT_LANGUAGE | TAG_NAME_LANGUAGE, _) => language_text(value).map_or_else(
+                        || Value::Raw(value.to_vec()),
+                        |text| Value::Str(text.into_owned()),
+                    ),
                     _ => Value::Raw(value.to_vec()),
                 };
                 let group = message.groups.last_mut().ok_or("attribute before any group")?;

@@ -1,4 +1,4 @@
-//! The lock screen with a FAKE check, for the tests only (`tests/with_koemawm.rs`): not installed,
+//! The lock screen with a FAKE check, for the tests only (`tests/with_koema_comp.rs`): not installed,
 //! not packaged, and no part of the `koema-lock` binary, whose only check is PAM's. The password
 //! `certa123` unlocks; `travada` is refused with what `pam_faillock` says of a locked account;
 //! any other is refused. It never asks the PAM of the machine it runs on.

@@ -5,6 +5,8 @@
 //! are not in the tree. The shell's tests include this file by path.
 
 use std::{
+    cell::RefCell,
+    panic,
     path::Path,
     process::{Child, Command},
     sync::atomic::Ordering,
@@ -22,7 +24,9 @@ const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
 const CHECKED: u32 = 4;
 const PRESSED: u32 = 20;
 const SELECTED: u32 = 23;
+const EXPANDED: u32 = 10;
 const FOCUSED: u32 = 12;
+const MODAL: u32 = 16;
 const SENSITIVE: u32 = 24;
 const SHOWING: u32 = 25;
 
@@ -49,13 +53,72 @@ pub struct Node {
     pub focused: bool,
     /// A toggle that is down, a mark that is set, or the row chosen in a list.
     pub chosen: bool,
+    /// What opens something (a Painel, a list) and has it open now.
+    #[allow(dead_code)] // only the shell's tests ask
+    pub expanded: bool,
+    /// A dialog that keeps the rest of its window out of reach.
+    #[allow(dead_code)] // only the Loja's tests ask
+    pub modal: bool,
     showing: bool,
     dest: String,
     path: String,
 }
 
 /// What the app's windows show at one moment, in the tree's order.
+#[derive(Clone)]
 pub struct Screen(Vec<Node>);
+thread_local! {
+    /// What [`Seen::screen`] does on this thread.
+    static READING: RefCell<Reading> = const { RefCell::new(Reading::Walks) };
+}
+enum Reading {
+    /// Walks the tree and waits for the app, as it does on every thread but a loop of Koema Comp's.
+    Walks,
+    /// [`asking`]: stops the read before it walks, and notes the `Seen` it was of.
+    Refuses(Option<*const Seen>),
+    /// [`answering`]: gives what was read meanwhile, to a read of that `Seen`.
+    Has(*const Seen, Screen),
+}
+/// What stops a read that [`asking`] refuses.
+struct Refused;
+/// The `Seen` of the read that [`asking`] refused.
+pub struct Wanted(*const Seen);
+/// Runs `ask`, a closure of a loop of Koema Comp's that may read the screen. A read waits for the
+/// app, and the app may be waiting for Koema Comp, which is the thread that is here: so the first
+/// read `ask` makes is refused and ends `ask` before it has read, and the `Seen` it was of comes
+/// back. The loop reads that one with Koema Comp running, and runs `ask` again under [`answering`].
+/// What reads nothing is run as it is.
+#[allow(dead_code)] // only the shell's tests loop on Koema Comp and read the tree
+pub fn asking<T>(ask: impl FnOnce() -> T) -> Result<T, Wanted> {
+    READING.set(Reading::Refuses(None));
+    let result = panic::catch_unwind(panic::AssertUnwindSafe(ask));
+    let Reading::Refuses(wanted) = READING.replace(Reading::Walks) else {
+        unreachable!("only the closure of a refused read changes it, and `answering` is not nested");
+    };
+    match (result, wanted) {
+        (Ok(value), _) => Ok(value),
+        (Err(error), Some(seen)) if error.is::<Refused>() => Err(Wanted(seen)),
+        (Err(error), _) => panic::resume_unwind(error),
+    }
+}
+/// Runs `answer` with `screen`, read of `seen`, as what a read of `seen` gives on this thread.
+#[allow(dead_code)] // only the shell's tests loop on Koema Comp and read the tree
+pub fn answering<T>(seen: &Seen, screen: Screen, answer: impl FnOnce() -> T) -> T {
+    READING.set(Reading::Has(seen, screen));
+    let result = panic::catch_unwind(panic::AssertUnwindSafe(answer));
+    READING.set(Reading::Walks);
+    result.unwrap_or_else(|error| panic::resume_unwind(error))
+}
+impl Wanted {
+    /// The `Seen` the refused read was of: the test's own, which the closure borrowed and which
+    /// outlives the loop that has this.
+    #[allow(dead_code)] // only the shell's tests loop on Koema Comp and read the tree
+    pub fn seen(&self) -> &Seen {
+        // SAFETY: made from the `&Seen` the closure was called on, a borrow of the test's `Seen`,
+        // which is not dropped or moved while the loop that runs the closure is running.
+        unsafe { &*self.0 }
+    }
+}
 
 impl Seen {
     /// `name`: this bus's folder in Cargo's test directory, one per test.
@@ -133,7 +196,7 @@ impl Seen {
 
     fn walk(&self, dest: &str, path: &str, depth: usize, nodes: &mut Vec<Node>) {
         // One call that times out ends the walk, each further call would wait its 5 s too: the
-        // app's main thread may be waiting for koemaWM (a surface's roundtrip when a window
+        // app's main thread may be waiting for Koema Comp (a surface's roundtrip when a window
         // opens), which in the tests is the thread that is here, and only goes on once it gets
         // back to its loop. The caller reads again at its next turn.
         if self.stalled.load(Ordering::Relaxed) {
@@ -168,6 +231,8 @@ impl Seen {
             sensitive: has(SENSITIVE),
             focused: has(FOCUSED),
             chosen: has(CHECKED) || has(PRESSED) || has(SELECTED),
+            expanded: has(EXPANDED),
+            modal: has(MODAL),
             showing: has(SHOWING),
             dest: dest.to_owned(),
             path: path.to_owned(),
@@ -185,9 +250,21 @@ impl Seen {
     /// What every app on the bus (the app under test alone) shows now. When the app does not
     /// answer (see `walk`) it is what it showed at the last whole read, never an empty screen:
     /// a wait for something to be gone, or a read right after a wait, would take that for a
-    /// real answer. Only before any whole read is it empty.
+    /// real answer. Only before any whole read is it empty. In the closure of a loop of Koema Comp's
+    /// that [`asking`] runs, it is the tree read while Koema Comp kept running, and does not wait.
     pub fn screen(&self) -> Screen {
-        // a closure of a test may read the screen more than once before koemaWM gets its turn:
+        let given = READING.with_borrow_mut(|reading| match reading {
+            Reading::Refuses(wanted) => {
+                *wanted = Some(self);
+                panic::resume_unwind(Box::new(Refused))
+            }
+            Reading::Has(seen, screen) if std::ptr::eq(*seen, self) => Some(screen.clone()),
+            _ => None,
+        });
+        if let Some(screen) = given {
+            return screen;
+        }
+        // a closure of a test may read the screen more than once before Koema Comp gets its turn:
         // the reads right after one that gave up would only wait 5 s each for the same thing
         if (*self.gave_up.lock().unwrap()).is_some_and(|at| at.elapsed() < Duration::from_millis(200)) {
             return Screen(self.last.lock().unwrap().clone());
@@ -288,6 +365,34 @@ impl Seen {
             .unwrap_or_default()
     }
 
+    /// The lines `node`, a label, is laid out in, as its layout breaks them (a word broken in two
+    /// is two lines); whatever the label shows past its last line (an ellipsis) is not in them.
+    #[allow(dead_code)] // only the shell's tests ask
+    pub fn lines(&self, node: &Node) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut at = 0i32;
+        // LINE is AT-SPI's granularity 3; a label is never more than a few lines here
+        while lines.len() < 8 {
+            let args = Some((at, 3u32).to_variant());
+            let reply = self.call(
+                &node.dest,
+                &node.path,
+                "org.a11y.atspi.Text",
+                "GetStringAtOffset",
+                args,
+            );
+            let Some((line, _, end)) = reply.and_then(|reply| reply.get::<(String, i32, i32)>()) else {
+                break;
+            };
+            if end <= at || line.is_empty() {
+                break;
+            }
+            lines.push(line.trim_end().to_owned());
+            at = end;
+        }
+        lines
+    }
+
     /// Clicks `node`, as the pointer would: a button's own action, or a switch's. GTK gives one to its buttons
     /// alone: a label only in the role of a button, as the shell's clock, offers copying its
     /// text and the like, which would click nothing, so this fails there.
@@ -354,6 +459,13 @@ impl Screen {
         Screen(found.map(|i| self.within(i).to_vec()).unwrap_or_default())
     }
 
+    /// What is inside the first `role` named `name`, as the items of a list.
+    #[allow(dead_code)] // the shell's tests read no list
+    pub fn named(&self, role: &str, name: &str) -> Screen {
+        let found = (0..self.0.len()).find(|&i| self.0[i].role == role && self.0[i].name == name);
+        Screen(found.map(|i| self.within(i).to_vec()).unwrap_or_default())
+    }
+
     /// What is inside the first `role` that has a label saying `title`, as an option's card.
     pub fn inside(&self, role: &str, title: &str) -> Screen {
         let found = (0..self.0.len())
@@ -365,6 +477,26 @@ impl Screen {
                     .any(|node| node.role == "label" && node.name == title)
             });
         Screen(found.map(<[Node]>::to_vec).unwrap_or_default())
+    }
+
+    /// The place of the innermost `role` that has a label saying `title` inside it.
+    fn innermost(&self, role: &str, title: &str) -> Option<usize> {
+        (0..self.0.len()).rfind(|&i| {
+            self.0[i].role == role
+                && (self.within(i).iter()).any(|node| node.role == "label" && node.name == title)
+        })
+    }
+
+    /// What is inside the innermost `role` that has a label saying `title`, as an option's line:
+    /// a scrolled window is a group too, which holds the whole page.
+    pub fn holding(&self, role: &str, title: &str) -> Screen {
+        let found = self.innermost(role, title);
+        Screen(found.map(|i| self.within(i).to_vec()).unwrap_or_default())
+    }
+
+    /// The innermost `role` that has a label saying `title` inside it: that node, whole.
+    pub fn holder(&self, role: &str, title: &str) -> Option<&Node> {
+        self.innermost(role, title).map(|i| &self.0[i])
     }
 
     /// Every `role`, in order.
@@ -383,6 +515,68 @@ impl Screen {
         (self.0.iter())
             .filter(|node| node.role == role && !node.name.is_empty())
             .map(|node| node.name.as_str())
+            .collect()
+    }
+
+    /// What can be used: the nodes that are sensitive and are in no node that is not (GTK says
+    /// a list that is off is off, and the toggle button inside it is on).
+    #[allow(dead_code)] // only the Painel's search test reads it
+    pub fn usable(&self) -> Vec<&Node> {
+        let mut off: Option<usize> = None;
+        let mut usable = Vec::new();
+        for node in &self.0 {
+            if off.is_some_and(|depth| node.depth <= depth) {
+                off = None;
+            }
+            match (off, node.sensitive) {
+                (None, false) => off = Some(node.depth),
+                (None, true) => usable.push(node),
+                (Some(_), _) => {}
+            }
+        }
+        usable
+    }
+
+    /// The lines of the page shown, as the page mounted them and read off the tree alone, apart
+    /// from anything the Painel's search knows: each a `group` in a section of a page (a tab panel
+    /// of the stack) with no other group between it and the page, as (its place in the tree, the
+    /// title of its section, its name). The title is the first child, a label, of the nearest
+    /// thing around the line that opens with one; the name is the line's first label. What is no
+    /// line: the stack and the title bar (groups too, with no section) and the group a colour
+    /// button has inside its line.
+    #[allow(dead_code)] // only the Painel's search test reads lines
+    pub fn page_lines(&self) -> Vec<(usize, String, String)> {
+        let nodes = &self.0;
+        (0..nodes.len())
+            .filter(|&i| nodes[i].role == "group")
+            .filter_map(|i| {
+                let name = self.within(i).iter().find(|node| node.role == "label")?;
+                let mut depth = nodes[i].depth;
+                let (mut section, mut on_a_page) = (None, false);
+                for j in (0..i).rev() {
+                    // only what is around the line: the nearest thing at each level up
+                    if nodes[j].depth >= depth {
+                        continue;
+                    }
+                    depth = nodes[j].depth;
+                    match nodes[j].role.as_str() {
+                        "tab panel" => {
+                            on_a_page = true;
+                            break;
+                        }
+                        // inside a line, not a line
+                        "group" => return None,
+                        _ => {}
+                    }
+                    let first = nodes.get(j + 1).filter(|first| first.depth == depth + 1);
+                    if section.is_none()
+                        && let Some(first) = first.filter(|first| first.role == "label")
+                    {
+                        section = Some(first.name.clone());
+                    }
+                }
+                Some((i, section.filter(|_| on_a_page)?, name.name.clone()))
+            })
             .collect()
     }
 

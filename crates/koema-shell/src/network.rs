@@ -262,6 +262,13 @@ pub struct Shown {
     pub tooltip: String,
 }
 
+impl Shown {
+    /// There is no connection of any kind to show: the Widget has the icon of that.
+    pub fn offline(&self) -> bool {
+        self.icons == OFFLINE
+    }
+}
+
 const LEVELS: [&str; 5] = [
     "network-wireless-signal-none-symbolic",
     "network-wireless-signal-weak-symbolic",

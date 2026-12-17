@@ -8,8 +8,8 @@ use std::{
 
 use koema_autologin::{Action, Error, System, apply, current_user, edit, parse_args, valid_login};
 
-const FILE: &str = "# the login screen\n[terminal]\nvt = 1\n\n[default_session]\ncommand = \"koemawm --login -c koema-login\"\nuser = \"greeter\"\n";
-const ON_MARIA: &str = "[initial_session]\ncommand = \"koemawm --real-session\"\nuser = \"maria\"\n";
+const FILE: &str = "# the login screen\n[terminal]\nvt = 1\n\n[default_session]\ncommand = \"koema-comp --login -c koema-login\"\nuser = \"greeter\"\n";
+const ON_MARIA: &str = "[initial_session]\ncommand = \"koema-comp --real-session\"\nuser = \"maria\"\n";
 
 fn folder(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("autologin-{name}"));
@@ -72,9 +72,12 @@ fn a_section_is_added_at_the_end_and_removed_again() {
     assert_eq!(current_user(&added).as_deref(), Some("maria"));
     assert_eq!(
         edit(&added, None),
-        format!("{FILE}\n"),
-        "only the blank line separating stays"
+        FILE,
+        "the blank line edit put goes with the section"
     );
+    // a file that had blank lines of its own at the end keeps them
+    let own = format!("{FILE}\n\n");
+    assert_eq!(edit(&edit(&own, Some("maria")), None), own);
     assert_eq!(current_user(FILE), None);
     // a file without the final newline, and an empty one
     assert_eq!(
@@ -182,7 +185,7 @@ fn the_file_is_written_whole_with_its_mode_and_nothing_left_behind() {
     assert_eq!((after.uid(), after.gid()), (before.uid(), before.gid()));
     assert_ne!(after.ino(), before.ino(), "renamed over, not written in place");
     apply(&target, &Action::Off, &system).unwrap();
-    assert_eq!(std::fs::read_to_string(&target).unwrap(), format!("{FILE}\n"));
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), FILE);
     assert_eq!(std::fs::metadata(&target).unwrap().mode() & 0o7777, 0o640);
     let mut left: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
@@ -218,4 +221,27 @@ fn a_link_a_missing_file_and_a_folder_are_refused() {
     );
     assert_eq!(apply(&dir, &on("maria"), &system), Err(Error::NotRegular));
     assert_eq!(Error::NoFile.code(), 5);
+}
+
+mod round_trip {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        // on and off, once or ten times, gives the same bytes back
+        #[test]
+        fn on_and_off_gives_the_file_back(
+            body in "([a-z#=\\[\\]\" ]{0,12}\n){0,6}",
+            blanks in 0usize..4,
+            times in 1usize..10,
+        ) {
+            prop_assume!(current_user(&body).is_none() && !body.contains("initial_session"));
+            let file = format!("{body}{}", "\n".repeat(blanks));
+            let mut text = file.clone();
+            for _ in 0..times {
+                text = edit(&edit(&text, Some("maria")), None);
+            }
+            prop_assert_eq!(text, file);
+        }
+    }
 }

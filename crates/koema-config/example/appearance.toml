@@ -1,10 +1,6 @@
 # Exemplo de appearance.toml, com cada chave no valor padrão. Copie para ~/.config/koema/ e
 # deixe só as chaves que quer mudar: uma chave ausente vale o padrão.
 
-
-# Claro ("light") ou escuro ("dark"): a Barra de Tarefas, os Painéis, a Moldura das janelas e os aplicativos que seguem a preferência do sistema.
-color_scheme = "dark"
-
 [accessibility]
 
 # O tamanho do texto: 1.0 (normal), 1.25 ou 1.5. Vale para o Koema Shell, o Painel, o login, o bloqueio e os aplicativos GTK. No CSS só o font-size em px é multiplicado; um Tema seu com outra unidade não muda.
@@ -13,15 +9,23 @@ text_scale = 1.0
 # Alto contraste: o Tema do Koema com texto de contraste alto, bordas visíveis e sem vidro nem desfoque atrás do texto, e as bordas das janelas mais fortes. Não vale para um Tema que é um arquivo CSS seu.
 high_contrast = false
 
-# Menos movimento: desliga as animações do koemaWM, do Koema Shell e do Painel, e as dos aplicativos. O que está em [animations] fica como está.
+# Menos movimento: desliga as animações do Koema Comp, do Koema Shell e do Painel, e as dos aplicativos, seja qual for o nível de [motion] (vale o mais restrito dos dois). O que está em [motion] e em [animations] fica como está.
 reduce_motion = false
 
-# Se o leitor de tela (Orca) está ligado: o koemaWM o inicia com a sessão e o encerra ao desligar; vale também para a tela de login. Atalho: Super+Alt+S.
+# Se o leitor de tela (Orca) está ligado: o Koema Comp o inicia com a sessão e o encerra ao desligar; vale também para a tela de login. Atalho: Super+Alt+S.
 screen_reader = false
+
+[motion]
+
+# Quanto das animações acontece, no Koema Comp, no Koema Shell e no Painel de Configurações: "all" (todas, e o Painel que nasce de um Widget da Ilha passa um pouco do tamanho antes de assentar), "reduced" (reduzidas: as mesmas, sem esse quique) ou "none" (nenhuma: cada mudança aparece de uma vez). Com "Menos movimento" ligado, vale o mais restrito dos dois.
+level = "all"
+
+# A velocidade das animações, de 0.25 a 4: 1 é a normal, 2 leva metade do tempo e 0.5 o dobro. Vale no Koema Comp e nas transições de CSS do Koema Shell e do Painel de Configurações, as dos Temas também.
+speed = 1.0
 
 [wallpaper]
 
-# A imagem do papel de parede: o caminho do arquivo, completo ou a partir de ~/.config/koema/; vazio ("") para só a cor; sem esta chave, a Plumagem do Koema, clara ou escura como color_scheme.
+# A imagem do papel de parede: o caminho do arquivo, completo ou a partir de ~/.config/koema/; vazio ("") para só a cor; sem esta chave, a Plumagem do Koema, clara ou escura como o Tema.
 
 # Como a imagem ocupa o monitor: "fill" (preencher, cortando as sobras), "fit" (ajustar, inteira, com a cor em volta) ou "center" (centralizar, no tamanho original).
 mode = "fill"

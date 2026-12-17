@@ -1,4 +1,4 @@
-//! The Ilha's Widget of the keyboard layout, fed what koemaWM tells as plain events: what it
+//! The Ilha's Widget of the keyboard layout, fed what Koema Comp tells as plain events: what it
 //! shows for a list of layouts and the one in force, and which layout a click asks for.
 
 use koema_shell::{
@@ -14,7 +14,7 @@ fn layout(layout: &str, variant: &str, name: &str) -> KeyboardLayout {
     }
 }
 
-/// koemaWM told `layouts`, with the one at `active` in force.
+/// Koema Comp told `layouts`, with the one at `active` in force.
 fn told(layouts: &[KeyboardLayout], active: u32) -> Told<u32> {
     let mut told = Told::default();
     for l in layouts {
@@ -68,13 +68,13 @@ fn two_layouts_with_the_same_code_show_the_variant_too() {
 }
 
 #[test]
-fn a_layout_whose_code_koemawm_does_not_know_shows_its_name() {
+fn a_layout_whose_code_koema_comp_does_not_know_shows_its_name() {
     let unknown = [layout("", "", "Custom"), layout("us", "", "English (US)")];
     assert_eq!(text(&told(&unknown, 0)), Some("Custom".into()));
 }
 
 #[test]
-fn with_one_layout_or_before_koemawm_tells_the_widget_does_not_show() {
+fn with_one_layout_or_before_koema_comp_tells_the_widget_does_not_show() {
     assert_eq!(shown(&told(&[layout("us", "", "English (US)")], 0)), None);
     assert_eq!(shown(&Told::<u32>::default()), None, "nothing told");
     let mut list_only = Told::<u32>::default();

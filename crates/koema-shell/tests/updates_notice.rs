@@ -218,6 +218,46 @@ fn without_packagekit_there_is_nothing() {
     });
 }
 
+/// `shell.toml`'s `updates_notice = false` (what the installation image writes for its live
+/// user): PackageKit is never asked, not even to refresh, and nothing is told. Without the key, or
+/// without the file, the watch is on.
+#[test]
+fn with_the_key_off_in_shell_toml_packagekit_is_never_asked() {
+    in_own_context(|context| {
+        let dir = std::env::temp_dir().join(format!("koema-aviso-chave-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let system = Bus::start("updates-notice-system-off");
+        let pk = Packagekit::start(&system.address, two());
+        let session = Bus::start("updates-notice-session-off");
+        let connection = session.connect();
+        let service = Service::start(&connection, |_| {}).expect("the service starts");
+        until(context, "the Koema Shell owns the name", || {
+            service.owner() == Owner::Ours
+        });
+        let start = || {
+            Notice::start_if_wanted(&dir, &connection, Some(&system.connect()), TIMING, None, || {})
+        };
+
+        std::fs::write(dir.join("shell.toml"), "updates_notice = false\n").unwrap();
+        assert!(start().is_none());
+        a_while(context);
+        a_while(context);
+        assert_eq!(methods(&pk), Vec::<String>::new(), "nothing is asked of PackageKit");
+        assert_eq!(service.count(), 0);
+
+        // a key that is not a boolean is an error of the file, and the watch stays on
+        for text in ["updates_notice = \"no\"\n", "theme = \"Koema Claro\"\n"] {
+            std::fs::write(dir.join("shell.toml"), text).unwrap();
+            assert!(start().is_some(), "{text}");
+        }
+        std::fs::remove_file(dir.join("shell.toml")).unwrap();
+        let notice = start().expect("on without the file");
+        until(context, "the notice", || service.count() == 1);
+        drop(notice);
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 #[test]
 fn a_refusal_is_no_notice_and_no_list_is_asked() {
     in_own_context(|context| {

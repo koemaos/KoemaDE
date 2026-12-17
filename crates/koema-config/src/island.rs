@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, ops::RangeInclusive, path::Path};
 use gettextrs::gettext;
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, value};
 
-use crate::{FileError, Key, Model, Rejected, koemawm::MonitorId};
+use crate::{FileError, Key, Model, Rejected, koema_comp::MonitorId};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Island {
@@ -21,9 +21,18 @@ impl Default for Island {
         let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
         Self {
             bars: vec![Bar {
-                left: names(&["workspaces"]),
-                center: names(&["window_title"]),
-                right: names(&["media", "volume", "keyboard_layout"]),
+                left: names(&["workspaces", "tiling"]),
+                // the window's own title bar already shows its title: `window_title` is there to ask for
+                center: names(&["media"]),
+                right: names(&[
+                    "weather",
+                    "privacy",
+                    "network",
+                    "volume",
+                    "battery",
+                    "keyboard_layout",
+                    "notifications",
+                ]),
                 ..Bar::new("main")
             }],
             widgets: BTreeMap::new(),
@@ -129,13 +138,38 @@ pub enum Widget {
     Bluetooth,
     /// The network's state, Wi-Fi or cable; a click opens the Ajustes rápidos.
     Network,
+    /// The processor and the memory in use, in percent; a click opens a Painel with a graph.
+    CpuMemory,
+    /// The speed of the network in use, down and up; a click opens a Painel with a graph.
+    NetworkSpeed,
+    /// The timer, the stopwatch and the Pomodoro: what counts, and the Painel that sets them.
+    Timer,
+    /// The date and the next event; a click opens the Painel do calendário, the one the clock of
+    /// the Barra de Tarefas opens.
+    Calendar,
+    /// The Tiling of the Área de Trabalho the bar's monitor shows, as one icon: on or off and
+    /// the layout. A click opens its Painel do Widget (the switch and the layouts), the middle
+    /// button turns the Tiling on or off.
+    Tiling,
+    /// The temperature of the city chosen in `weather.toml`, under the sky's icon; a click opens
+    /// the Painel with the next 24 hours and the search for a city.
+    Weather,
+    /// Which apps use the microphone, the camera, and whether the screen is captured: gone from
+    /// the bar while nothing is; a click opens a Painel do Widget that names them.
+    Privacy,
+    /// The battery's charge; a click opens a Painel with the time left and the power plan. It is
+    /// not there on a machine without a battery.
+    Battery,
+    /// The brightness of the screen the system dims; the wheel changes it and a click opens a
+    /// Painel with a slider and the luz noturna.
+    Brightness,
 }
 
 impl Widget {
     /// Every type, with its default options.
-    pub const TYPES: [Widget; 14] = [
+    pub const TYPES: [Widget; 23] = [
         Widget::Workspaces,
-        Widget::WindowTitle { max_length: 50 },
+        Widget::WindowTitle { max_length: 30 },
         Widget::Media,
         Widget::Volume,
         Widget::KeyboardLayout,
@@ -152,6 +186,15 @@ impl Widget {
         Widget::QuickSettings,
         Widget::Bluetooth,
         Widget::Network,
+        Widget::CpuMemory,
+        Widget::NetworkSpeed,
+        Widget::Timer,
+        Widget::Calendar,
+        Widget::Tiling,
+        Widget::Weather,
+        Widget::Privacy,
+        Widget::Battery,
+        Widget::Brightness,
     ];
 
     /// What `max_length` of a `window_title` may be.
@@ -174,6 +217,15 @@ impl Widget {
             Widget::QuickSettings => "quick_settings",
             Widget::Bluetooth => "bluetooth",
             Widget::Network => "network",
+            Widget::CpuMemory => "cpu_memory",
+            Widget::NetworkSpeed => "network_speed",
+            Widget::Timer => "timer",
+            Widget::Calendar => "calendar",
+            Widget::Tiling => "tiling",
+            Widget::Weather => "weather",
+            Widget::Privacy => "privacy",
+            Widget::Battery => "battery",
+            Widget::Brightness => "brightness",
         }
     }
 
@@ -252,12 +304,13 @@ impl Model for Island {
                           como [{ connector = \"DP-1\" }] ou [{ make = \"…\", model = \"…\", serial = \"…\" }], todos \
                           sem a chave; e as Zonas left, center e right, cada uma a lista dos Widgets dela. Um Widget \
                           é um tipo (workspaces, window_title, media, volume, keyboard_layout, clock, tiling_layout, stack, \
-                          tiling_control, notifications, do_not_disturb, quick_settings, bluetooth, network) ou o nome de um \
+                          tiling_control, notifications, do_not_disturb, quick_settings, bluetooth, network, cpu_memory, \
+                          network_speed, timer, calendar, tiling, weather, privacy, battery, brightness) ou o nome de um \
                           [widget.<nome>]. bar = [] tira a Ilha.",
             get: |c| Item::ArrayOfTables(c.bars.iter().map(bar_table).collect()),
             // the entries are read by `check`, each with its own line
             set: |_, item| {
-                crate::koemawm::tables(item)
+                crate::koema_comp::tables(item)
                     .map(drop)
                     .ok_or_else(|| gettext("precisa ser uma lista de [[bar]]"))
             },
@@ -265,8 +318,8 @@ impl Model for Island {
         Key {
             path: WIDGET,
             description: "Os Widgets com nome próprio, um [widget.<nome>] para cada, com type, o tipo, e as opções \
-                          dele: window_title tem max_length, quantas letras do título aparecem (de 1 a 200; 50 sem \
-                          a chave); tiling_control tem tiling, monocle e floating, true ou false, que mostram ou \
+                          dele: window_title (que não vem de fábrica) tem max_length, quantas letras do título \
+                          aparecem e a largura que o Widget sempre ocupa (de 1 a 200; 30 sem a chave; a largura para em 60 letras, e o título inteiro se lê na dica); tiling_control tem tiling, monocle e floating, true ou false, que mostram ou \
                           escondem cada botão (true sem a chave). Uma Zona cita o Widget pelo nome, que não pode ser o de um tipo.",
             get: |c| match c.widgets.is_empty() {
                 true => Item::None,
@@ -299,7 +352,7 @@ impl Model for Island {
     ) -> Vec<Rejected> {
         let shaped = document
             .get("bar")
-            .is_none_or(|item| crate::koemawm::tables(item).is_some())
+            .is_none_or(|item| crate::koema_comp::tables(item).is_some())
             && document.get("widget").is_none_or(Item::is_table_like);
         // a wrong shape is the key's error, given already
         match shaped.then(|| read(document, line, warnings)) {
@@ -348,7 +401,7 @@ fn read(
         bars: vec![],
         widgets,
     };
-    match document.get("bar").map(crate::koemawm::tables) {
+    match document.get("bar").map(crate::koema_comp::tables) {
         None => island.bars = Island::default().bars,
         Some(None) => errors.push((BAR, None, gettext("precisa ser uma lista de [[bar]]"))),
         Some(Some(tables)) => {
@@ -515,7 +568,7 @@ fn read_bar(
                             if monitor.iter().any(|(key, _)| !known.contains(&key)) {
                                 return None;
                             }
-                            crate::koemawm::monitor_id(monitor).ok()
+                            crate::koema_comp::monitor_id(monitor).ok()
                         })
                         .collect()
                 });

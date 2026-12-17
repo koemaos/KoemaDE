@@ -10,10 +10,10 @@ license.workspace = true
 # newer version features until then. No libadwaita.
 gtk4 = { version = "0.11.5", features = ["v4_22"] }
 gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
-# The files the Painel de Configurações reads and changes, with koemaWM's and the Koema Shell's
+# The files the Painel de Configurações reads and changes, with Koema Comp's and the Koema Shell's
 # own model of them.
 koema-config = { path = "../koema-config" }
-# koemaWM's query channel: its answers are JSON
+# Koema Comp's query channel: its answers are JSON
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 # The bar's own Temas, pinned apps and clock, for the Temas and Barra de Tarefas pages and the
@@ -24,14 +24,33 @@ koema-autologin = { path = "../koema-autologin" }
 # The system's XKB registry, evdev.xml, for the layouts and options (libxkbregistry's crate needs
 # bindgen); the version already in the tree, through wayland-scanner.
 quick-xml = "0.41.0"
-# The terminals among the installed apps, by their category (koemaWM's and the shell's version).
+# The terminals among the installed apps, by their category (Koema Comp's and the shell's version).
 gio-unix = "0.22.11"
+# Koema Comp's event channel is read from the main loop, as the shell reads its sockets (glib 0.22 moved
+# GLib's fd sources here); the version the shell already uses.
+glib-unix = "0.22.8"
+# What the Atualizações page asks of Flatpak and of the kept AppImages (no GTK, no libflatpak here:
+# only the helper links that), the Loja's own libraries.
+koema-flatpak = { path = "../koema-flatpak" }
+koema-appimage = { path = "../koema-appimage" }
+# The AUR's own question, which of the packages built here have a newer recipe (`Aur::updates`): the
+# section "Atualizações do AUR" of the Atualizações page. The recipe, the checker, the build and the
+# install stay in the Loja (decision P6); the Painel only lists and opens `koema-loja --aur <name>`.
+koema-aur = { path = "../koema-aur" }
+
+[features]
+# For the tests only: the Atualizações page takes its Flatpak helper, its reader of AppImages and
+# its forges from the test's own places (KOEMA_PAINEL_FLATPAK, KOEMA_PAINEL_REDE_LOCAL,
+# KOEMA_PAINEL_PROC) and reaches nothing of this machine's. Only the tests build it, through the
+# dev-dependency below; koema-appimage refuses it in a release build.
+test-server = ["koema-appimage/test-server", "koema-aur/test-server"]
 
 [dev-dependencies]
-# The real Painel against an in-process headless koemaWM (tests/with_koemawm.rs).
-koemawm = { path = "../koemawm" }
+koema-painel = { path = ".", features = ["test-server"] }
+# The real Painel against an in-process headless Koema Comp (tests/with_koema_comp.rs).
+koema-comp = { path = "../koema-comp" }
 smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
-# The picture tests' PNGs (the shell's tests/camera), the version koemaWM's tests already use.
+# The picture tests' PNGs (the shell's tests/camera), the version Koema Comp's tests already use.
 png = "0.18"
 # What the Painel shows, read on a private bus (tests/seen, with the shell's tests/private_bus);
 # the versions gtk4 already uses.

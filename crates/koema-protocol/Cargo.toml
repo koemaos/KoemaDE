@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
-# The Koema protocol's XML and its generated bindings: `server` for koemaWM, `client` for the
+# The Koema protocol's XML and its generated bindings: `server` for Koema Comp, `client` for the
 # Koema Shell and the tests.
 [features]
 client = ["dep:wayland-client", "wayland-protocols/client", "wayland-protocols-wlr/client"]

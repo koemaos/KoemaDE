@@ -254,5 +254,10 @@ fn player(properties: &Variant) -> Player {
         can_pause: flag("CanPause"),
         can_go_previous: flag("CanGoPrevious"),
         can_go_next: flag("CanGoNext"),
+        art_url: metadata
+            .lookup::<String>("mpris:artUrl")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
     }
 }

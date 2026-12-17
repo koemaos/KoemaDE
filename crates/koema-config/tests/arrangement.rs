@@ -1,11 +1,11 @@
-//! "Configuração e Temas", the arrangement of monitors in `koemawm.toml`: one entry per set of
+//! "Configuração e Temas", the arrangement of monitors in `koema-comp.toml`: one entry per set of
 //! monitors, each checked on its own and an error on its own line.
 
 use std::path::{Path, PathBuf};
 
 use koema_config::{
     FileError,
-    koemawm::{Arrangement, Koemawm, Mode, Monitor, MonitorId},
+    koema_comp::{Arrangement, KoemaComp, Mode, Monitor, MonitorId},
     load, set,
 };
 
@@ -71,8 +71,8 @@ scale = 2
 #[test]
 fn each_set_of_monitors_has_its_own_arrangement() {
     let dir = config_dir("two-sets");
-    std::fs::write(dir.join("koemawm.toml"), TWO_SETS).unwrap();
-    let loaded = load::<Koemawm>(&dir, &Koemawm::default());
+    std::fs::write(dir.join("koema-comp.toml"), TWO_SETS).unwrap();
+    let loaded = load::<KoemaComp>(&dir, &KoemaComp::default());
     assert_eq!((loaded.errors, loaded.warnings), (vec![], vec![]));
     let desk = Arrangement {
         line: Some(5),
@@ -112,9 +112,9 @@ fn entries_added_under_the_examples_empty_arrangement_are_read() {
     // a user copies the example file and adds entries under it
     let dir = config_dir("from-example");
     let entries = &TWO_SETS[TWO_SETS.find("# at the desk").unwrap()..];
-    let text = format!("{}\n{entries}", koema_config::example::<Koemawm>());
-    std::fs::write(dir.join("koemawm.toml"), text).unwrap();
-    let loaded = load::<Koemawm>(&dir, &Koemawm::default());
+    let text = format!("{}\n{entries}", koema_config::example::<KoemaComp>());
+    std::fs::write(dir.join("koema-comp.toml"), text).unwrap();
+    let loaded = load::<KoemaComp>(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     assert_eq!(loaded.config.arrangement.len(), 2);
 }
@@ -141,12 +141,12 @@ fn a_monitor_is_known_by_make_model_and_serial_or_else_by_its_connector() {
 #[test]
 fn an_invalid_entry_is_an_error_on_its_own_line_and_the_arrangement_in_force_stays() {
     let dir = config_dir("invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         arrangement: vec![Arrangement {
             line: None,
             monitors: vec![monitor(edid("old"), 0, 0)],
         }],
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     let text = r#"[keyboard]
 repeat_rate = 30
@@ -176,10 +176,10 @@ connector = "DP-4"
 [[arrangement.monitor]]
 connector = "DP-1"
 "#;
-    std::fs::write(dir.join("koemawm.toml"), text).unwrap();
-    let loaded = load::<Koemawm>(&dir, &in_force);
+    std::fs::write(dir.join("koema-comp.toml"), text).unwrap();
+    let loaded = load::<KoemaComp>(&dir, &in_force);
     let error = |line, reason: &str| FileError {
-        file: dir.join("koemawm.toml"),
+        file: dir.join("koema-comp.toml"),
         line: Some(line),
         reason: format!("arrangement: {reason}"),
     };
@@ -197,15 +197,15 @@ connector = "DP-1"
     assert_eq!(loaded.config.arrangement, in_force.arrangement);
 
     // not a list of tables: the key's error, and the arrangement in force stays
-    std::fs::write(dir.join("koemawm.toml"), "arrangement = 3\n").unwrap();
-    let loaded = load::<Koemawm>(&dir, &in_force);
+    std::fs::write(dir.join("koema-comp.toml"), "arrangement = 3\n").unwrap();
+    let loaded = load::<KoemaComp>(&dir, &in_force);
     assert_eq!(loaded.errors.len(), 1);
     assert_eq!(loaded.errors[0].line, Some(1));
     assert_eq!(loaded.config.arrangement, in_force.arrangement);
 }
 
 /// The arrangements of `config` as written in a file, where they have no line.
-fn without_lines(config: &Koemawm) -> Vec<Arrangement> {
+fn without_lines(config: &KoemaComp) -> Vec<Arrangement> {
     let mut arrangement = config.arrangement.clone();
     for set in &mut arrangement {
         set.line = None;
@@ -213,8 +213,8 @@ fn without_lines(config: &Koemawm) -> Vec<Arrangement> {
     arrangement
 }
 
-fn read_back(file: &Path) -> Koemawm {
-    let loaded = load::<Koemawm>(file.parent().unwrap(), &Koemawm::default());
+fn read_back(file: &Path) -> KoemaComp {
+    let loaded = load::<KoemaComp>(file.parent().unwrap(), &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     loaded.config
 }
@@ -222,14 +222,14 @@ fn read_back(file: &Path) -> Koemawm {
 #[test]
 fn the_arrangement_written_as_the_painel_does_reads_back_the_same() {
     let dir = config_dir("written");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     std::fs::write(&file, TWO_SETS).unwrap();
     let mut config = read_back(&file);
     // the Painel turns the laptop's screen off at the desk and writes the whole arrangement
     config.arrangement[0].monitors[1].enabled = false;
     let key = koema_config::Model::KEYS
         .iter()
-        .find(|key: &&koema_config::Key<Koemawm>| key.path == ["arrangement"])
+        .find(|key: &&koema_config::Key<KoemaComp>| key.path == ["arrangement"])
         .unwrap();
     set(&file, &["arrangement"], Some((key.get)(&config))).unwrap();
     let written = read_back(&file);
@@ -240,7 +240,7 @@ fn the_arrangement_written_as_the_painel_does_reads_back_the_same() {
 #[test]
 fn a_monitors_rotation_is_a_quarter_turn_and_reads_back_as_written() {
     let dir = config_dir("rotation");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let entry = |rotation: &str| {
         format!("[[arrangement]]\n[[arrangement.monitor]]\nconnector = \"DP-1\"\n{rotation}\n")
     };
@@ -257,7 +257,7 @@ fn a_monitors_rotation_is_a_quarter_turn_and_reads_back_as_written() {
         config.arrangement[0].monitors[0].rotation = 90;
         let key = koema_config::Model::KEYS
             .iter()
-            .find(|key: &&koema_config::Key<Koemawm>| key.path == ["arrangement"])
+            .find(|key: &&koema_config::Key<KoemaComp>| key.path == ["arrangement"])
             .unwrap();
         set(&file, &["arrangement"], Some((key.get)(&config))).unwrap();
         assert_eq!(read_back(&file).arrangement[0].monitors[0].rotation, 90);
@@ -270,7 +270,7 @@ fn a_monitors_rotation_is_a_quarter_turn_and_reads_back_as_written() {
         "rotation = 90.0",
     ] {
         std::fs::write(&file, entry(bad)).unwrap();
-        let loaded = load::<Koemawm>(&dir, &Koemawm::default());
+        let loaded = load::<KoemaComp>(&dir, &KoemaComp::default());
         assert_eq!(loaded.errors.len(), 1, "{bad}");
         assert!(
             loaded.errors[0]
@@ -280,14 +280,14 @@ fn a_monitors_rotation_is_a_quarter_turn_and_reads_back_as_written() {
         );
         assert_eq!(loaded.config.arrangement, vec![], "{bad}");
     }
-    assert_eq!(koema_config::koemawm::turned((1920, 1080), 90), (1080, 1920));
-    assert_eq!(koema_config::koemawm::turned((1920, 1080), 180), (1920, 1080));
+    assert_eq!(koema_config::koema_comp::turned((1920, 1080), 90), (1080, 1920));
+    assert_eq!(koema_config::koema_comp::turned((1920, 1080), 180), (1920, 1080));
 }
 
 #[test]
 fn a_monitor_mirrors_another_by_connector_or_by_make_model_and_serial() {
     let dir = config_dir("mirror");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let set_of = |second: &str| {
         format!(
             "[[arrangement]]\n[[arrangement.monitor]]\nconnector = \"DP-1\"\n\
@@ -296,7 +296,7 @@ fn a_monitor_mirrors_another_by_connector_or_by_make_model_and_serial() {
     };
     let key = koema_config::Model::KEYS
         .iter()
-        .find(|key: &&koema_config::Key<Koemawm>| key.path == ["arrangement"])
+        .find(|key: &&koema_config::Key<KoemaComp>| key.path == ["arrangement"])
         .unwrap();
     std::fs::write(&file, set_of("")).unwrap();
     assert_eq!(read_back(&file).arrangement[0].monitors[1].mirror, None);
@@ -331,7 +331,7 @@ fn a_monitor_mirrors_another_by_connector_or_by_make_model_and_serial() {
 #[test]
 fn a_mirror_that_cannot_be_is_an_error_on_its_own_line() {
     let dir = config_dir("mirror-errors");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let head = "[[arrangement]]\n[[arrangement.monitor]]\nconnector = \"DP-1\"\n";
     let second = |keys: &str| format!("[[arrangement.monitor]]\nconnector = \"HDMI-A-1\"\n{keys}\n");
     let off = "[[arrangement]]\n[[arrangement.monitor]]\nconnector = \"DP-1\"\nenabled = false\n";
@@ -360,7 +360,7 @@ fn a_mirror_that_cannot_be_is_an_error_on_its_own_line() {
     ];
     for (text, reason) in cases {
         std::fs::write(&file, &text).unwrap();
-        let loaded = load::<Koemawm>(&dir, &Koemawm::default());
+        let loaded = load::<KoemaComp>(&dir, &KoemaComp::default());
         assert_eq!(loaded.errors.len(), 1, "{text}");
         assert!(
             loaded.errors[0].reason.contains(reason),
@@ -372,11 +372,11 @@ fn a_mirror_that_cannot_be_is_an_error_on_its_own_line() {
 
     // a valid one, and a monitor turned off keeps its `mirror` without it being looked at
     std::fs::write(&file, format!("{head}{}", second("mirror = \"DP-1\""))).unwrap();
-    assert_eq!(load::<Koemawm>(&dir, &Koemawm::default()).errors, vec![]);
+    assert_eq!(load::<KoemaComp>(&dir, &KoemaComp::default()).errors, vec![]);
     std::fs::write(
         &file,
         format!("{head}{}", second("enabled = false\nmirror = \"DP-9\"")),
     )
     .unwrap();
-    assert_eq!(load::<Koemawm>(&dir, &Koemawm::default()).errors, vec![]);
+    assert_eq!(load::<KoemaComp>(&dir, &KoemaComp::default()).errors, vec![]);
 }

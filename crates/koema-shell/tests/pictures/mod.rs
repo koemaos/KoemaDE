@@ -1,4 +1,4 @@
-//! Pictures of the real shell's Ilha on a headless koemaWM, for a person to look at
+//! Pictures of the real shell's Ilha on a headless Koema Comp, for a person to look at
 //! what the accessibility tree does not show: colours, sizes, places. `#[ignore]`d, and nothing
 //! is asserted on the pixels; run with the folder for the PNGs in `KOEMA_PICTURES` (the manual,
 //! "Testes"). Each waits through the accessibility tree for what it pictures.
@@ -6,11 +6,64 @@
 use super::*;
 use crate::camera::Camera;
 
+mod avisos;
+mod barra;
+mod battery_brightness;
+pub(crate) mod calendar;
+mod caps_lock;
 pub(crate) mod glass;
+mod ilha_cabe;
+mod ilha_candidatos;
+mod ilha_fabrica;
+mod ilha_sem_titulo;
+mod ilha_teclado;
+mod ilha_vaos;
+mod janela_230;
+mod levels;
+pub(crate) mod menu;
+mod menu_contrast;
+mod menu_loja;
+mod menu_polish;
+mod motion;
+mod privacy;
+mod refine;
+mod switcher;
+mod tema;
+mod tiling;
+mod timer;
+mod usage;
+mod volume_panel;
+mod weather;
+mod widget_painels;
 
 const SIZE: (i32, i32) = (1280, 720);
 
-impl Koemawm {
+/// A Tema of the user's that knows only the Barra de Tarefas, 40 px high: the clock is a button of
+/// two lines, which such a Tema sizes as it sizes the bar, or the bar is as high as the clock.
+const SLIM_TASKBAR: &str = ".taskbar { min-height: 40px; }\n";
+
+/// Chooses, in the `shell.toml` of `config`, the built-in Tema that is `scheme`, "dark" or
+/// "light": the Tema is the only control of claro ou escuro.
+pub(crate) fn choose_scheme(config: &std::path::Path, scheme: &str) {
+    std::fs::write(config.join("shell.toml"), with_scheme(scheme, "")).unwrap();
+}
+
+/// `shell_toml` with the built-in Tema that is `scheme` put in front, unless it chooses a Tema
+/// itself: a `shell.toml` written for the size or the alignment of the bar would otherwise go
+/// back to Koema Escuro.
+pub(crate) fn with_scheme(scheme: &str, shell_toml: &str) -> String {
+    let tema = if scheme == "light" {
+        "Koema Claro"
+    } else {
+        "Koema Escuro"
+    };
+    match shell_toml.contains("theme") {
+        true => shell_toml.to_owned(),
+        false => format!("theme = \"{tema}\"\n{shell_toml}"),
+    }
+}
+
+impl KoemaComp {
     /// Once `ready`, a moment for the shell to draw it, then the first monitor's picture.
     fn picture(
         &mut self,
@@ -25,6 +78,76 @@ impl Koemawm {
         camera.take(&mut self.state, &output, name);
         eprintln!("{name}: the Ilha's bars {:?}", self.island_layout());
     }
+}
+
+/// A Painel opening and then closing in a Tema, as frames: `<name>-abre-<tema>-<ms>.png` for each
+/// of `opening` (ms after it shows) and `<name>-fecha-<tema>-<ms>.png` for each of `closing` (ms
+/// after it is told to go), each the part of the monitor `part_of` gives, in `folder`; `<ms>` has
+/// three digits. Each frame is what the compositor draws at that instant of the animations'
+/// clock, which is held still, and not a photograph in real time. `open` and `close` do what a
+/// person does, and `ready` says the Painel's content is drawn, which is waited for before the
+/// frames, so that they show all of it. `shown_at` is when it opens on the clock.
+#[allow(clippy::too_many_arguments)]
+fn painel_in_motion(
+    koema_comp: &mut KoemaComp,
+    shell: &mut ShellSupervisor,
+    screen: &mut camera::Screen,
+    size: (i32, i32),
+    (folder, name, tema): (&std::path::Path, &str, &str),
+    shown_at: Duration,
+    (opening, closing): (&[u64], &[u64]),
+    part_of: impl Fn(&KoemaComp, &ShellSupervisor, &Panel) -> Rectangle<i32, Logical>,
+    open: impl FnOnce(&mut KoemaComp, &mut ShellSupervisor),
+    close: impl FnOnce(&mut KoemaComp, &mut ShellSupervisor),
+    mut ready: impl FnMut(&KoemaComp, &ShellSupervisor) -> bool,
+) {
+    koema_comp.state.clock = animation::Clock::Fixed(shown_at);
+    screen.frame(&mut koema_comp.state, true);
+    open(koema_comp, shell);
+    let panel = koema_comp.run_until(shell, "the Painel's first buffer", |k, s| {
+        k.origin_when_shown(s)?;
+        k.panels(s).pop()
+    });
+    koema_comp.run_until(shell, "its content", |k, s| ready(k, s).then_some(()));
+    koema_comp.idle(shell);
+    let part = part_of(koema_comp, shell, &panel);
+    let save = |koema_comp: &mut KoemaComp, screen: &mut camera::Screen, what: &str, at: Duration, t: u64| {
+        koema_comp.state.clock = animation::Clock::Fixed(at + Duration::from_millis(t));
+        let frame = screen.frame(&mut koema_comp.state, false);
+        let image = crop(&frame, size.0, part);
+        camera::save(
+            &folder.join(format!("{name}-{what}-{tema}-{t:03}.png")),
+            (part.size.w, part.size.h),
+            &image,
+        );
+        image
+    };
+    for &t in opening {
+        save(koema_comp, screen, "abre", shown_at, t);
+    }
+    // at rest, so that the closing starts from the Painel whole
+    koema_comp.state.clock = animation::Clock::Fixed(shown_at + Duration::from_millis(1000));
+    koema_comp.idle(shell);
+    screen.frame(&mut koema_comp.state, false);
+    let hidden_at = shown_at + Duration::from_millis(2000);
+    koema_comp.state.clock = animation::Clock::Fixed(hidden_at);
+    close(koema_comp, shell);
+    koema_comp.run_until(shell, "the Painel closed", |k, s| k.no_panel(s, None));
+    let mut last = Vec::new();
+    for &t in closing {
+        last = save(koema_comp, screen, "fecha", hidden_at, t);
+    }
+    koema_comp.state.clock = animation::Clock::Fixed(hidden_at + Duration::from_millis(400));
+    let settled = screen.frame(&mut koema_comp.state, false);
+    // the closing is recorded to its end: the last frame is the one where nothing of the Painel
+    // is left, the same as long after it
+    if let Some(end) = closing.last() {
+        assert!(
+            last == crop(&settled, size.0, part),
+            "{name}-fecha-{tema}: the last frame ({end} ms) still has something of the Painel"
+        );
+    }
+    koema_comp.turn(shell);
 }
 
 /// What of the environment of process `pid` says where it is: never the user's display, bus,
@@ -68,7 +191,7 @@ fn pictures_of_the_default_ilha_and_its_widgets() {
     let config = runtime_dir.join("config/koema");
     std::fs::remove_file(config.join("island.toml")).unwrap();
     std::fs::write(
-        config.join("koemawm.toml"),
+        config.join("koema-comp.toml"),
         "[keyboard]\nlayouts = [{ layout = \"br\", variant = \"abnt2\" }, { layout = \"us\" }]\n\n[workspaces]\ninitial = 3\n",
     )
     .unwrap();
@@ -85,105 +208,105 @@ fn pictures_of_the_default_ilha_and_its_widgets() {
         },
     );
     let seen = Seen::start("fotos");
-    let mut koemawm = Koemawm::new();
-    koemawm.state.load_config(&config);
-    assert_eq!(koemawm.state.config_errors, vec![]);
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.state.load_config(&config);
+    assert_eq!(koema_comp.state.config_errors, vec![]);
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     eprintln!("shell: {}", environment(shell.pid().unwrap()));
 
-    let title = "Relatório trimestral de vendas e metas da equipe comercial — versão final";
-    let mut app = TestWindow::open(&mut koemawm, &mut shell, "org.koemaos.TestApp", title);
-    let window = koemawm.state.space.elements().next().unwrap().clone();
-    koemawm.state.space.map_element(window.clone(), (440, 240), false);
-    app.sync(&mut koemawm, &mut shell);
+    let title = "Relatório trimestral";
+    let mut app = TestWindow::open(&mut koema_comp, &mut shell, "org.koemaos.TestApp", title);
+    let window = koema_comp.state.space.elements().next().unwrap().clone();
+    koema_comp
+        .state
+        .space
+        .map_element(window.clone(), (440, 240), false);
+    app.sync(&mut koema_comp, &mut shell);
     let bar = || island_window(&seen.screen(), "main", "headless-1");
     let volume = |tooltip: &str| {
         (bar().find("button", "Volume")).is_some_and(|button| seen.description(button) == tooltip)
     };
     let song = "Águas de Março – Elis Regina, Tom Jobim";
-    let everything = |_: &Koemawm, _: &ShellSupervisor| {
+    let everything = |_: &KoemaComp, _: &ShellSupervisor| {
         let bar = bar();
         bar.all("toggle button").len() == 3
-            && bar
-                .names("label")
-                .iter()
-                .any(|label| label.starts_with("Relatório"))
+            // the title of the window is not in the factory Ilha, which would repeat its title bar
+            && !bar.says(title)
             && bar.find("label", song).is_some()
             && bar.find("button", "br").is_some()
             && volume("Volume: 65%")
     };
-    koemawm.picture(&mut shell, &mut camera, "ilha-padrao-escuro", everything);
-    std::fs::write(config.join("appearance.toml"), "color_scheme = \"light\"\n").unwrap();
-    koemawm.state.load_config(&config);
-    koemawm.idle(&mut shell);
-    koemawm.picture(&mut shell, &mut camera, "ilha-padrao-claro", everything);
-    std::fs::write(config.join("appearance.toml"), "color_scheme = \"dark\"\n").unwrap();
-    koemawm.state.load_config(&config);
+    koema_comp.picture(&mut shell, &mut camera, "ilha-padrao-escuro", everything);
+    choose_scheme(&config, "light");
+    koema_comp.state.load_config(&config);
+    koema_comp.idle(&mut shell);
+    koema_comp.picture(&mut shell, &mut camera, "ilha-padrao-claro", everything);
+    choose_scheme(&config, "dark");
+    koema_comp.state.load_config(&config);
     // a Tema of the user's that knows only the taskbar: the Ilha in its fallback style
     let themes = config.join("themes");
     std::fs::create_dir_all(&themes).unwrap();
-    std::fs::write(themes.join("mine.css"), ".taskbar { min-height: 40px; }\n").unwrap();
+    std::fs::write(themes.join("mine.css"), SLIM_TASKBAR).unwrap();
     std::fs::write(config.join("shell.toml"), "theme = \"mine.css\"\n").unwrap();
-    koemawm.run_until(&mut shell, "the taskbar of the user's Tema", |k, s| {
+    koema_comp.run_until(&mut shell, "the taskbar of the user's Tema", |k, s| {
         k.bars(s)[0]
             .as_ref()
             .is_some_and(|bar| bar.geometry.size.h == 40)
             .then_some(())
     });
-    koemawm.picture(&mut shell, &mut camera, "ilha-padrao-tema-sem-ilha", everything);
+    koema_comp.picture(&mut shell, &mut camera, "ilha-padrao-tema-sem-ilha", everything);
     std::fs::remove_file(config.join("shell.toml")).unwrap();
-    koemawm.run_until(&mut shell, "Koema Escuro again", |k, s| k.bars_with_blur(s, 3));
-    koemawm.idle(&mut shell);
+    koema_comp.run_until(&mut shell, "Koema Escuro again", |k, s| k.bars_with_blur(s, 3));
+    koema_comp.idle(&mut shell);
 
     // each Widget in another state, one at a time, in Koema Escuro
     player.set(|state| state.status = "Paused");
-    koemawm.picture(&mut shell, &mut camera, "midia-pausada", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "midia-pausada", |_, _| {
         bar().find("button", "Continuar").is_some()
     });
     sound.pactl(&["set-sink-mute", "saida", "1"]);
-    koemawm.picture(&mut shell, &mut camera, "volume-mudo", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "volume-mudo", |_, _| {
         volume("Volume: 65%, mudo")
     });
     seen.click(bar().find("button", "br").unwrap());
-    koemawm.picture(&mut shell, &mut camera, "layout-us", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "layout-us", |_, _| {
         bar().find("button", "us").is_some()
     });
-    koemawm.state.minimize_window(&window);
-    koemawm.picture(&mut shell, &mut camera, "titulo-sem-janela", |_, _| {
-        !bar()
-            .names("label")
-            .iter()
-            .any(|label| label.starts_with("Relatório"))
-    });
     seen.click(bar().find("toggle button", "Área de Trabalho 3").unwrap());
-    koemawm.picture(&mut shell, &mut camera, "areas-terceira-ativa", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "areas-terceira-ativa", |_, _| {
         (bar().find("toggle button", "Área de Trabalho 3")).is_some_and(|area| area.chosen)
     });
     player.quit();
-    koemawm.picture(&mut shell, &mut camera, "midia-sem-tocador", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "midia-sem-tocador", |_, _| {
         bar().find("label", song).is_none()
     });
     drop(sound);
-    koemawm.picture(&mut shell, &mut camera, "volume-sem-saida", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "volume-sem-saida", |_, _| {
         volume("Nenhuma saída de som")
     });
     // the same in Koema Claro and in the fallback style
-    std::fs::write(config.join("appearance.toml"), "color_scheme = \"light\"\n").unwrap();
-    koemawm.state.load_config(&config);
-    koemawm.idle(&mut shell);
-    koemawm.picture(&mut shell, &mut camera, "volume-sem-saida-claro", |_, _| {
+    choose_scheme(&config, "light");
+    koema_comp.state.load_config(&config);
+    koema_comp.idle(&mut shell);
+    koema_comp.picture(&mut shell, &mut camera, "volume-sem-saida-claro", |_, _| {
         volume("Nenhuma saída de som")
     });
+    // a Tema says it is light itself now
+    std::fs::write(
+        themes.join("mine.css"),
+        format!("* {{\n  -koema-color-scheme: light;\n}}\n{SLIM_TASKBAR}"),
+    )
+    .unwrap();
     std::fs::write(config.join("shell.toml"), "theme = \"mine.css\"\n").unwrap();
-    koemawm.run_until(&mut shell, "the taskbar of the user's Tema", |k, s| {
+    koema_comp.run_until(&mut shell, "the taskbar of the user's Tema", |k, s| {
         k.bars(s)[0]
             .as_ref()
             .is_some_and(|bar| bar.geometry.size.h == 40)
             .then_some(())
     });
-    koemawm.picture(
+    koema_comp.picture(
         &mut shell,
         &mut camera,
         "volume-sem-saida-tema-sem-ilha",
@@ -202,72 +325,78 @@ fn pictures_of_the_ilhas_bars() {
     let config = runtime_dir.join("config/koema");
     std::fs::write(config.join("shell.toml"), "clock = \"24h\"\n").unwrap();
     std::fs::write(
-        config.join("koemawm.toml"),
+        config.join("koema-comp.toml"),
         "[keyboard]\nlayouts = [{ layout = \"br\", variant = \"abnt2\" }, { layout = \"us\" }]\n",
     )
     .unwrap();
     let main = "[[bar]]\nname = \"main\"\nleft = [\"workspaces\"]\ncenter = [\"window_title\"]\nright = [\"keyboard_layout\", \"clock\"]\n";
     island(&runtime_dir, main);
     let seen = Seen::start("fotos-barras");
-    let mut koemawm = Koemawm::new();
-    koemawm.state.load_config(&config);
-    let output = koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.state.load_config(&config);
+    let output = koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     let title = "Planilha de custos";
-    let mut app = TestWindow::open(&mut koemawm, &mut shell, "org.koemaos.TestApp", title);
-    let window = koemawm.state.space.elements().next().unwrap().clone();
-    koemawm.state.space.map_element(window.clone(), (440, 240), false);
-    app.sync(&mut koemawm, &mut shell);
+    let mut app = TestWindow::open(&mut koema_comp, &mut shell, "org.koemaos.TestApp", title);
+    let window = koema_comp.state.space.elements().next().unwrap().clone();
+    koema_comp
+        .state
+        .space
+        .map_element(window.clone(), (440, 240), false);
+    app.sync(&mut koema_comp, &mut shell);
     let says = |name: &str, text: &str| island_window(&seen.screen(), name, "headless-1").says(text);
-    let widths = |k: &Koemawm, s: &ShellSupervisor, count: usize| -> Option<Vec<i32>> {
+    let widths = |k: &KoemaComp, s: &ShellSupervisor, count: usize| -> Option<Vec<i32>> {
         let bars = k.islands_each(s, &[count])?;
         Some(bars[0].iter().map(|bar| bar.geometry.size.w).collect())
     };
 
-    koemawm.picture(&mut shell, &mut camera, "largura-conteudo", |k, s| {
+    koema_comp.picture(&mut shell, &mut camera, "largura-conteudo", |k, s| {
         says("main", "br") && says("main", title) && widths(k, s, 1).is_some()
     });
     let full = main.replace("name = \"main\"\n", "name = \"main\"\nwidth = \"full\"\n");
     island(&runtime_dir, &full);
-    koemawm.picture(&mut shell, &mut camera, "largura-inteira", |k, s| {
+    koema_comp.picture(&mut shell, &mut camera, "largura-inteira", |k, s| {
         widths(k, s, 1).is_some_and(|w| w[0] > SIZE.0 / 2)
     });
     let second = "\n[[bar]]\nname = \"segunda\"\ncenter = [\"workspaces\", \"clock\"]\n";
     island(&runtime_dir, &format!("{main}{second}"));
-    koemawm.picture(&mut shell, &mut camera, "duas-barras", |k, s| {
+    koema_comp.picture(&mut shell, &mut camera, "duas-barras", |k, s| {
         widths(k, s, 2).is_some() && says("segunda", "1")
     });
 
     // nothing to show: no player on a bus that leads nowhere; the window at the top of the room
     island(&runtime_dir, "[[bar]]\nname = \"main\"\nright = [\"media\"]\n");
-    koemawm.run_until(&mut shell, "one bar, not drawn", |k, s| {
+    koema_comp.run_until(&mut shell, "one bar, not drawn", |k, s| {
         k.islands(s, 1).filter(|bars| bars[0][0].blur.is_none())
     });
-    koemawm.idle(&mut shell);
-    let room = koemawm.state.usable_area(&output);
-    koemawm.state.space.map_element(window.clone(), room.loc, false);
-    koemawm.picture(&mut shell, &mut camera, "zonas-vazias", |_, _| true);
+    koema_comp.idle(&mut shell);
+    let room = koema_comp.state.usable_area(&output);
+    koema_comp
+        .state
+        .space
+        .map_element(window.clone(), room.loc, false);
+    koema_comp.picture(&mut shell, &mut camera, "zonas-vazias", |_, _| true);
     eprintln!("zonas-vazias: the room {room:?}, the window at its top left");
-    koemawm.state.space.map_element(window, (440, 240), false);
+    koema_comp.state.space.map_element(window, (440, 240), false);
 
     // a Tema of the user's that knows only the taskbar: the Ilha in its fallback style
     let themes = config.join("themes");
     std::fs::create_dir_all(&themes).unwrap();
-    std::fs::write(themes.join("mine.css"), ".taskbar { min-height: 40px; }\n").unwrap();
+    std::fs::write(themes.join("mine.css"), SLIM_TASKBAR).unwrap();
     std::fs::write(
         config.join("shell.toml"),
         "clock = \"24h\"\ntheme = \"mine.css\"\n",
     )
     .unwrap();
     island(&runtime_dir, main);
-    koemawm.run_until(&mut shell, "the taskbar of the user's Tema", |k, s| {
+    koema_comp.run_until(&mut shell, "the taskbar of the user's Tema", |k, s| {
         k.bars(s)[0]
             .as_ref()
             .is_some_and(|bar| bar.geometry.size.h == 40)
             .then_some(())
     });
-    koemawm.picture(&mut shell, &mut camera, "tema-sem-ilha", |k, s| {
+    koema_comp.picture(&mut shell, &mut camera, "tema-sem-ilha", |k, s| {
         says("main", "br") && says("main", title) && widths(k, s, 1).is_some()
     });
 }
@@ -391,10 +520,10 @@ fn pictures_of_the_media_widget_with_a_real_mpv() {
     eprintln!("mpv: {}", environment(mpv.0.id()));
     let probe = bus.connect();
     let seen = Seen::start("fotos-mpv");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
-    let player = koemawm.run_until(&mut shell, "mpv on the bus", |_, _| players(&probe).pop());
+    let player = koema_comp.run_until(&mut shell, "mpv on the bus", |_, _| players(&probe).pop());
     assert_eq!(
         players(&probe),
         std::slice::from_ref(&player),
@@ -404,25 +533,25 @@ fn pictures_of_the_media_widget_with_a_real_mpv() {
     eprintln!("mpv on the private bus as {player}, {}", status(&player));
     let bar = || island_window(&seen.screen(), "main", "headless-1");
 
-    koemawm.picture(&mut shell, &mut camera, "mpv-tocando", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "mpv-tocando", |_, _| {
         bar().find("label", "Silêncio de teste – Koema").is_some() && bar().find("button", "Pausar").is_some()
     });
     eprintln!("shell: {}", environment(shell.pid().unwrap()));
     seen.click(bar().find("button", "Pausar").unwrap());
-    koemawm.run_until(&mut shell, "mpv paused", |_, _| {
+    koema_comp.run_until(&mut shell, "mpv paused", |_, _| {
         (status(&player) == "Paused").then_some(())
     });
     eprintln!("after the Widget's Pausar, mpv says {}", status(&player));
-    koemawm.picture(&mut shell, &mut camera, "mpv-pausado", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "mpv-pausado", |_, _| {
         bar().find("button", "Continuar").is_some()
     });
     seen.click(bar().find("button", "Continuar").unwrap());
-    koemawm.run_until(&mut shell, "mpv playing", |_, _| {
+    koema_comp.run_until(&mut shell, "mpv playing", |_, _| {
         (status(&player) == "Playing").then_some(())
     });
     eprintln!("after the Widget's Continuar, mpv says {}", status(&player));
     seen.click(bar().find("button", "Próxima").unwrap());
-    koemawm.picture(&mut shell, &mut camera, "mpv-proxima", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "mpv-proxima", |_, _| {
         bar().find("label", "Segunda faixa de teste – Koema").is_some()
     });
     eprintln!("after the Widget's Próxima, mpv says {}", status(&player));
@@ -441,7 +570,7 @@ fn pictures_of_the_media_widget_with_a_real_mpv() {
     );
     let mut mpv = mpv;
     let mut exited = None;
-    koemawm.run_until(&mut shell, "mpv ended", |_, _| {
+    koema_comp.run_until(&mut shell, "mpv ended", |_, _| {
         exited = exited.or_else(|| mpv.0.try_wait().unwrap());
         exited
     });
@@ -449,7 +578,7 @@ fn pictures_of_the_media_widget_with_a_real_mpv() {
         "Quit over MPRIS: {:?}; mpv ended with {exited:?}",
         quit.map(|_| ())
     );
-    koemawm.picture(&mut shell, &mut camera, "mpv-fechado", |k, s| {
+    koema_comp.picture(&mut shell, &mut camera, "mpv-fechado", |k, s| {
         bar().all("button").is_empty() && k.islands(s, 1).is_some_and(|bars| bars[0][0].blur.is_none())
     });
 }
@@ -561,45 +690,45 @@ fn pictures_of_the_media_widget_with_a_real_firefox() {
     eprintln!("firefox: {}", environment(firefox.0.id()));
     let probe = bus.connect();
     let seen = Seen::start("fotos-firefox");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
-    let player = koemawm.run_until(&mut shell, "firefox on the bus", |_, _| players(&probe).pop());
+    let player = koema_comp.run_until(&mut shell, "firefox on the bus", |_, _| players(&probe).pop());
     let status = |name: &str| playback_status(&probe, name);
     eprintln!("firefox on the private bus as {player}, {}", status(&player));
     let bar = || island_window(&seen.screen(), "main", "headless-1");
 
-    koemawm.picture(&mut shell, &mut camera, "firefox-tocando", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "firefox-tocando", |_, _| {
         bar().find("label", "Vídeo de teste do Koema – Koema").is_some()
             && bar().find("button", "Pausar").is_some()
     });
     eprintln!("shell: {}", environment(shell.pid().unwrap()));
     seen.click(bar().find("button", "Pausar").unwrap());
-    koemawm.run_until(&mut shell, "the video paused", |_, _| {
+    koema_comp.run_until(&mut shell, "the video paused", |_, _| {
         (status(&player) == "Paused").then_some(())
     });
     eprintln!("after the Widget's Pausar, firefox says {}", status(&player));
-    koemawm.picture(&mut shell, &mut camera, "firefox-pausado", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "firefox-pausado", |_, _| {
         bar().find("button", "Continuar").is_some()
     });
     seen.click(bar().find("button", "Continuar").unwrap());
-    koemawm.run_until(&mut shell, "the video playing", |_, _| {
+    koema_comp.run_until(&mut shell, "the video playing", |_, _| {
         (status(&player) == "Playing").then_some(())
     });
     eprintln!("after the Widget's Continuar, firefox says {}", status(&player));
 
     // Firefox closed, as a person closing it: its name leaves the bus
     drop(firefox);
-    koemawm.run_until(&mut shell, "firefox gone from the bus", |_, _| {
+    koema_comp.run_until(&mut shell, "firefox gone from the bus", |_, _| {
         players(&probe).is_empty().then_some(())
     });
-    koemawm.picture(&mut shell, &mut camera, "firefox-fechado", |k, s| {
+    koema_comp.picture(&mut shell, &mut camera, "firefox-fechado", |k, s| {
         bar().all("button").is_empty() && k.islands(s, 1).is_some_and(|bars| bars[0][0].blur.is_none())
     });
 }
 
 /// The volume Widget against a private sound server: changed from outside with pactl, then by a
-/// click and the wheel through koemaWM's pointer, each read back with pactl.
+/// click of the middle button and the wheel through Koema Comp's pointer, each read back with pactl.
 #[test]
 #[ignore]
 fn pictures_of_the_volume_against_a_private_sound_server() {
@@ -620,35 +749,35 @@ fn pictures_of_the_volume_against_a_private_sound_server() {
     };
     pactl(&["set-sink-volume", "saida", "50%"]);
     let seen = Seen::start("fotos-volume");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
     let widget = |tooltip: &str| {
         (island_window(&seen.screen(), "main", "headless-1").find("button", "Volume"))
             .is_some_and(|button| seen.description(button) == tooltip)
     };
 
-    koemawm.picture(&mut shell, &mut camera, "volume-50", |_, _| widget("Volume: 50%"));
+    koema_comp.picture(&mut shell, &mut camera, "volume-50", |_, _| widget("Volume: 50%"));
     eprintln!("shell: {}", environment(shell.pid().unwrap()));
     pactl(&["set-sink-volume", "saida", "20%"]);
-    koemawm.picture(&mut shell, &mut camera, "volume-20-de-fora", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "volume-20-de-fora", |_, _| {
         widget("Volume: 20%")
     });
-    let geometry = koemawm.islands(&shell, 1).unwrap()[0][0].geometry;
+    let geometry = koema_comp.islands(&shell, 1).unwrap()[0][0].geometry;
     let centre = geometry.loc.to_f64() + geometry.size.to_f64().downscale(2.0).to_point();
-    koemawm.press_and_release(centre.into());
-    koemawm.run_until(&mut shell, "muted on the server", |_, _| {
+    koema_comp.press_and_release_button(centre.into(), BTN_MIDDLE);
+    koema_comp.run_until(&mut shell, "muted on the server", |_, _| {
         sound
             .pactl(&["get-sink-mute", "saida"])
             .contains("yes")
             .then_some(())
     });
     pactl(&["get-sink-mute", "saida"]);
-    koemawm.picture(&mut shell, &mut camera, "volume-clique-mudo", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "volume-clique-mudo", |_, _| {
         widget("Volume: 20%, mudo")
     });
-    koemawm.press_and_release(centre.into());
-    koemawm.run_until(&mut shell, "unmuted on the server", |_, _| {
+    koema_comp.press_and_release_button(centre.into(), BTN_MIDDLE);
+    koema_comp.run_until(&mut shell, "unmuted on the server", |_, _| {
         sound
             .pactl(&["get-sink-mute", "saida"])
             .contains("no")
@@ -657,38 +786,38 @@ fn pictures_of_the_volume_against_a_private_sound_server() {
     pactl(&["get-sink-mute", "saida"]);
     // the wheel up twice (up is negative): 5% a step
     for _ in 0..2 {
-        let time = koemawm.time();
-        koemawm.state.pointer_motion(centre, time);
+        let time = koema_comp.time();
+        koema_comp.state.pointer_motion(centre, time);
         let frame = (AxisFrame::new(time).source(AxisSource::Wheel))
             .value(Axis::Vertical, -15.0)
             .v120(Axis::Vertical, -120);
-        koemawm.state.pointer_axis(frame);
-        koemawm.idle(&mut shell);
+        koema_comp.state.pointer_axis(frame);
+        koema_comp.idle(&mut shell);
     }
-    koemawm.run_until(&mut shell, "30% on the server", |_, _| {
+    koema_comp.run_until(&mut shell, "30% on the server", |_, _| {
         sound
             .pactl(&["get-sink-volume", "saida"])
             .contains(" 30% ")
             .then_some(())
     });
     pactl(&["get-sink-volume", "saida"]);
-    koemawm.picture(&mut shell, &mut camera, "volume-roda-30", |_, _| {
+    koema_comp.picture(&mut shell, &mut camera, "volume-roda-30", |_, _| {
         widget("Volume: 30%")
     });
     // its tooltip, shown from off the Ilha, and none once the pointer leaves again
-    let bar = koemawm.islands(&shell, 1).unwrap();
+    let bar = koema_comp.islands(&shell, 1).unwrap();
     let surface = &bar[0][0].surface;
     let tooltips = |count| {
-        move |_: &Koemawm, _: &ShellSupervisor| PopupManager::popups_for_surface(surface).count() == count
+        move |_: &KoemaComp, _: &ShellSupervisor| PopupManager::popups_for_surface(surface).count() == count
     };
     for at in [(900.0, 400.0), centre.into()] {
-        let time = koemawm.time();
-        koemawm.state.pointer_motion(at.into(), time);
+        let time = koema_comp.time();
+        koema_comp.state.pointer_motion(at.into(), time);
     }
-    koemawm.picture(&mut shell, &mut camera, "volume-dica", tooltips(1));
-    let time = koemawm.time();
-    koemawm.state.pointer_motion((900.0, 400.0).into(), time);
-    koemawm.picture(&mut shell, &mut camera, "volume-dica-fechada", tooltips(0));
+    koema_comp.picture(&mut shell, &mut camera, "volume-dica", tooltips(1));
+    let time = koema_comp.time();
+    koema_comp.state.pointer_motion((900.0, 400.0).into(), time);
+    koema_comp.picture(&mut shell, &mut camera, "volume-dica-fechada", tooltips(0));
 }
 
 /// Three Avisos (one of them urgent) over a wallpaper and a window, in each
@@ -703,42 +832,40 @@ fn pictures_of_the_avisos_in_both_temas() {
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
     let bus = Bus::start("fotos-avisos");
     let probe = bus.connect();
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, Some(&bus), None);
-    koemawm.run_until(&mut shell, "the shell answering", |k, s| {
+    koema_comp.run_until(&mut shell, "the shell answering", |k, s| {
         k.wallpapers_over(s, &[SIZE])
             .filter(|_| owner(&probe, "org.freedesktop.Notifications").is_some())
     });
-    let _app = TestWindow::open(&mut koemawm, &mut shell, "org.koemaos.TestApp", "Janela");
-    let window = koemawm.state.space.elements().next().unwrap().clone();
-    koemawm.state.space.map_element(window, (900, 420), false);
+    let _app = TestWindow::open(&mut koema_comp, &mut shell, "org.koemaos.TestApp", "Janela");
+    let window = koema_comp.state.space.elements().next().unwrap().clone();
+    koema_comp.state.space.map_element(window, (900, 420), false);
     let picture = concat!(env!("CARGO_MANIFEST_DIR"), "/themes/koema-escuro-start.svg").to_owned();
     notify_as(&bus, 0, picture, "Cópia terminada", 0, 1);
-    koemawm.run_until(&mut shell, "the first", |k, _| k.avisos_when(1));
+    koema_comp.run_until(&mut shell, "the first", |k, _| k.avisos_when(1));
     notify(
         &bus,
         "Um título comprido, que não cabe numa linha só e continua na de baixo",
         0,
         1,
     );
-    koemawm.run_until(&mut shell, "the second", |k, _| k.avisos_when(2));
+    koema_comp.run_until(&mut shell, "the second", |k, _| k.avisos_when(2));
     notify_with_actions(&bus, "Bateria em 5%");
     for (name, scheme, image) in [
         ("avisos-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("avisos-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ] {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, |k, _| k.avisos_when(3).is_some());
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, |k, _| k.avisos_when(3).is_some());
     }
 }
 
@@ -754,10 +881,10 @@ fn pictures_of_the_aviso_de_atualizacoes_in_both_temas() {
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
     let bus = Bus::start("fotos-aviso-atualizacoes");
     let probe = bus.connect();
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, Some(&bus), None);
-    koemawm.run_until(&mut shell, "the shell answering", |k, s| {
+    koema_comp.run_until(&mut shell, "the shell answering", |k, s| {
         k.wallpapers_over(s, &[SIZE])
             .filter(|_| owner(&probe, "org.freedesktop.Notifications").is_some())
     });
@@ -790,7 +917,7 @@ fn pictures_of_the_aviso_de_atualizacoes_in_both_temas() {
         )
         .unwrap();
     });
-    koemawm.run_until(&mut shell, "the aviso", |k, _| k.avisos_when(1));
+    koema_comp.run_until(&mut shell, "the aviso", |k, _| k.avisos_when(1));
     posted.join().unwrap();
     for (name, scheme, image) in [
         (
@@ -804,17 +931,15 @@ fn pictures_of_the_aviso_de_atualizacoes_in_both_temas() {
             "koema-plumagem-claro-3840x2160.png",
         ),
     ] {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, |k, _| k.avisos_when(1).is_some());
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, |k, _| k.avisos_when(1).is_some());
     }
 }
 
@@ -830,10 +955,10 @@ fn pictures_of_the_aviso_de_disco_in_both_temas() {
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
     let bus = Bus::start("fotos-aviso-disco");
     let probe = bus.connect();
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, Some(&bus), None);
-    koemawm.run_until(&mut shell, "the shell answering", |k, s| {
+    koema_comp.run_until(&mut shell, "the shell answering", |k, s| {
         k.wallpapers_over(s, &[SIZE])
             .filter(|_| owner(&probe, "org.freedesktop.Notifications").is_some())
     });
@@ -868,7 +993,7 @@ fn pictures_of_the_aviso_de_disco_in_both_temas() {
         // the buttons go with the app that sent them: kept until the pictures are taken
         app
     });
-    koemawm.run_until(&mut shell, "the aviso", |k, _| k.avisos_when(1));
+    koema_comp.run_until(&mut shell, "the aviso", |k, _| k.avisos_when(1));
     let _app = posted.join().unwrap();
     for (name, scheme, image) in [
         (
@@ -878,17 +1003,15 @@ fn pictures_of_the_aviso_de_disco_in_both_temas() {
         ),
         ("aviso-disco-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ] {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, |k, _| k.avisos_when(1).is_some());
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, |k, _| k.avisos_when(1).is_some());
     }
 }
 
@@ -903,21 +1026,38 @@ fn pictures_of_the_calendar_painel_with_the_historico_in_both_temas() {
     // the Ilha's two Widgets of the Notificações too, by the clock
     island(
         &runtime_dir,
-        "[[bar]]\nname = \"main\"\ncenter = [\"notifications\", \"do_not_disturb\", \"clock\"]\n",
+        "[[bar]]\nname = \"main\"\ncenter = [\"notifications\", \"do_not_disturb\", \"calendar\", \"clock\"]\n",
     );
     let config = runtime_dir.join("config/koema");
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
     let bus = Bus::start("fotos-historico");
     let probe = bus.connect();
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
-    let mut shell = real_shell(&runtime_dir, None, Some(&bus), None);
-    koemawm.run_until(&mut shell, "the shell answering", |k, s| {
+    let seen = Seen::start("fotos-historico");
+    // the calendar of the other pictures, on the same Monday, in Portuguese
+    let data = std::env::temp_dir().join(format!("koema-fotos-historico-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(data.join("koema")).unwrap();
+    std::fs::write(data.join("koema/calendar.ics"), calendar::calendar()).unwrap();
+    let environment = [
+        format!("KOEMA_CALENDAR_NOW={}", calendar::NOW),
+        "LC_ALL=pt_BR.UTF-8".to_owned(),
+        "TZ=America/Sao_Paulo".to_owned(),
+        format!("XDG_DATA_HOME={}", data.display()),
+    ];
+    let command: Vec<&str> = environment
+        .iter()
+        .map(String::as_str)
+        .chain([env!("CARGO_BIN_EXE_koema-shell")])
+        .collect();
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
+    let mut shell = started_as_the_shell(&runtime_dir, None, Some(&bus), Some(&seen), &command);
+    koema_comp.run_until(&mut shell, "the shell answering", |k, s| {
         k.wallpapers_over(s, &[SIZE])
             .filter(|_| owner(&probe, "org.freedesktop.Notifications").is_some())
     });
     let clock = (f64::from(SIZE.0) - 30.0, f64::from(SIZE.1) - 24.0);
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let temas = [
         ("historico-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("historico-claro", "light", "koema-plumagem-claro-3840x2160.png"),
@@ -926,44 +1066,91 @@ fn pictures_of_the_calendar_painel_with_the_historico_in_both_temas() {
         if state == "cheio" {
             let picture = concat!(env!("CARGO_MANIFEST_DIR"), "/themes/koema-escuro-start.svg").to_owned();
             notify_as(&bus, 0, picture, "Cópia terminada", 0, 1);
-            koemawm.run_until(&mut shell, "the first", |k, _| k.avisos_when(1));
+            koema_comp.run_until(&mut shell, "the first", |k, _| k.avisos_when(1));
             notify(
                 &bus,
                 "Um título comprido, que não cabe numa linha só e continua na de baixo",
                 0,
                 1,
             );
-            koemawm.run_until(&mut shell, "the second", |k, _| k.avisos_when(2));
+            koema_comp.run_until(&mut shell, "the second", |k, _| k.avisos_when(2));
             notify_with_actions(&bus, "Bateria em 5%");
-            koemawm.run_until(&mut shell, "the third", |k, _| k.avisos_when(3));
+            koema_comp.run_until(&mut shell, "the third", |k, _| k.avisos_when(3));
         }
         let turned_on = state == "cheio";
         for (name, scheme, image) in temas {
+            choose_scheme(&config, scheme);
             std::fs::write(
                 config.join("appearance.toml"),
-                format!(
-                    "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                    wallpapers.join(image).display()
-                ),
+                format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
             )
             .unwrap();
-            koemawm.state.load_config(&config);
-            koemawm.idle(&mut shell);
-            koemawm.press_and_release(clock);
+            koema_comp.state.load_config(&config);
+            koema_comp.idle(&mut shell);
+            koema_comp.press_and_release(clock);
             if turned_on && scheme == "dark" {
                 // the Não perturbe on, in one of the two pictures of the full Histórico
-                let panel = koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
-                koemawm.idle(&mut shell);
-                let panel = koemawm.panel_with_the_keyboard(&shell).unwrap_or(panel).geometry;
-                let switch = (
-                    f64::from(panel.loc.x + panel.size.w - 36),
-                    f64::from(panel.loc.y + 25),
-                );
-                koemawm.click(&mut shell, switch);
+                koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+                let switch = koema_comp.run_until(&mut shell, "its switch", |_, _| {
+                    (seen.screen().window("Calendário do monitor headless-1"))
+                        .find("switch", "Não perturbe")
+                        .cloned()
+                });
+                seen.click(&switch);
+                koema_comp.idle(&mut shell);
             }
-            koemawm.picture(&mut shell, &mut camera, &format!("{name}-{state}"), open);
-            koemawm.type_key(1); // Esc
-            koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+            koema_comp.picture(&mut shell, &mut camera, &format!("{name}-{state}"), open);
+            koema_comp.type_key(1); // Esc
+            koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+            if turned_on {
+                // the same Painel from the Widget of the Ilha, under it: the highest it gets
+                let widget = koema_comp.run_until(&mut shell, "the Widget", |_, _| {
+                    island_window(&seen.screen(), "main", "headless-1")
+                        .find("button", "Calendário")
+                        .cloned()
+                });
+                seen.click(&widget);
+                koema_comp.picture(&mut shell, &mut camera, &format!("{name}-{state}-ilha"), open);
+                koema_comp.type_key(1); // Esc
+                koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+            }
+            if turned_on && scheme == "dark" {
+                // the text at 1,5, which is the Painel at its highest: by the clock and by the Widget
+                choose_scheme(&config, scheme);
+                std::fs::write(
+                    config.join("appearance.toml"),
+                    format!(
+                        "[wallpaper]\nimage = \"{}\"\n\n[accessibility]\ntext_scale = 1.5\n",
+                        wallpapers.join(image).display()
+                    ),
+                )
+                .unwrap();
+                koema_comp.state.load_config(&config);
+                koema_comp.idle(&mut shell);
+                koema_comp.press_and_release(clock);
+                koema_comp.picture(
+                    &mut shell,
+                    &mut camera,
+                    &format!("{name}-{state}-texto-grande"),
+                    open,
+                );
+                koema_comp.type_key(1); // Esc
+                koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+                let widget = koema_comp.run_until(&mut shell, "the Widget", |_, _| {
+                    island_window(&seen.screen(), "main", "headless-1")
+                        .find("button", "Calendário")
+                        .cloned()
+                });
+                seen.click(&widget);
+                koema_comp.picture(
+                    &mut shell,
+                    &mut camera,
+                    &format!("{name}-{state}-texto-grande-ilha"),
+                    open,
+                );
+                koema_comp.type_key(1); // Esc
+                koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+            }
         }
     }
 }
@@ -982,11 +1169,11 @@ fn pictures_of_the_ajustes_rapidos_in_both_temas() {
         private_sound::Sound::start("runtime-fotos-ajustes", &["saida"]).expect("a private sound server");
     sound.pactl(&["set-sink-volume", "saida", "60%"]);
     let seen = Seen::start("fotos-ajustes");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let temas = [
         ("ajustes-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("ajustes-claro", "light", "koema-plumagem-claro-3840x2160.png"),
@@ -997,30 +1184,28 @@ fn pictures_of_the_ajustes_rapidos_in_both_temas() {
         ),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
         sound.pactl(&[
             "set-sink-mute",
             "saida",
             if name.ends_with("mudo") { "1" } else { "0" },
         ]);
-        let button = koemawm.run_until(&mut shell, "the bar's button", |_, _| {
+        let button = koema_comp.run_until(&mut shell, "the bar's button", |_, _| {
             seen.screen().find("button", "Ajustes rápidos").cloned()
         });
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
     }
 }
 
@@ -1035,37 +1220,35 @@ fn pictures_of_the_show_desktop_strip_in_both_temas() {
     let config = runtime_dir.join("config/koema");
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
     let seen = Seen::start("fotos-faixa");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     let temas = [
         ("faixa-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("faixa-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        let strip = |_: &Koemawm, _: &ShellSupervisor| {
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        let strip = |_: &KoemaComp, _: &ShellSupervisor| {
             seen.screen()
                 .find("button", "Mostrar a área de trabalho")
                 .is_some()
         };
-        let time = koemawm.time();
-        koemawm.state.pointer_motion((640.0, 300.0).into(), time);
-        koemawm.picture(&mut shell, &mut camera, name, strip);
+        let time = koema_comp.time();
+        koema_comp.state.pointer_motion((640.0, 300.0).into(), time);
+        koema_comp.picture(&mut shell, &mut camera, name, strip);
         let corner = (f64::from(SIZE.0 - 2), f64::from(SIZE.1 - 20));
-        koemawm.state.pointer_motion(corner.into(), time);
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, &format!("{name}-ponteiro"), strip);
+        koema_comp.state.pointer_motion(corner.into(), time);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, &format!("{name}-ponteiro"), strip);
     }
 }
 
@@ -1083,31 +1266,29 @@ fn pictures_of_the_bars_alternador_in_both_temas() {
     let config = runtime_dir.join("config/koema");
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
     let seen = Seen::start("fotos-alternador");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    let time = koemawm.time();
-    koemawm.state.pointer_motion((640.0, 300.0).into(), time);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    koemawm.chord(&NEW_AREA);
-    koemawm.chord(&NEW_AREA);
-    koemawm.chord(&PREVIOUS_AREA);
+    let time = koema_comp.time();
+    koema_comp.state.pointer_motion((640.0, 300.0).into(), time);
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.chord(&NEW_AREA);
+    koema_comp.chord(&NEW_AREA);
+    koema_comp.chord(&PREVIOUS_AREA);
     let temas = [
         ("alternador-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("alternador-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, |_, _| {
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, |_, _| {
             let bar = seen.screen().window("Barra de Tarefas do monitor headless-1");
             let entries = bar.all("toggle button");
             entries.iter().map(|e| e.chosen).collect::<Vec<_>>() == [false, true, false]
@@ -1125,74 +1306,72 @@ fn pictures_of_the_previa_de_janela_in_both_temas() {
     pin(&runtime_dir, &[]);
     let config = runtime_dir.join("config/koema");
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
-    let mut koemawm = Koemawm::new();
-    let output = koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    let output = koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, None);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     let mut orange = TestWindow::open(
-        &mut koemawm,
+        &mut koema_comp,
         &mut shell,
         "org.koemaos.TestApp",
         "Relatório de vendas",
     );
-    orange.paint(&mut koemawm, &mut shell, [0, 128, 255, 255]);
+    orange.paint(&mut koema_comp, &mut shell, [0, 128, 255, 255]);
     let mut green = TestWindow::open(
-        &mut koemawm,
+        &mut koema_comp,
         &mut shell,
         "org.koemaos.TestApp",
         "Um título comprido demais para caber",
     );
-    green.paint(&mut koemawm, &mut shell, [0, 200, 0, 255]);
+    green.paint(&mut koema_comp, &mut shell, [0, 200, 0, 255]);
     let icon = (f64::from(SIZE.0) / 2.0 + ICON, f64::from(SIZE.1 - 24));
     let temas = [
         ("previa-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("previa-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        let time = koemawm.time();
-        koemawm.state.pointer_motion((300.0, 300.0).into(), time);
-        koemawm.run_until(&mut shell, "no preview", |k, s| {
+        koema_comp.state.load_config(&config);
+        let time = koema_comp.time();
+        koema_comp.state.pointer_motion((300.0, 300.0).into(), time);
+        koema_comp.run_until(&mut shell, "no preview", |k, s| {
             (k.bar_menus(s) == 0).then_some(())
         });
-        let time = koemawm.time();
-        koemawm.state.pointer_motion(icon.into(), time);
-        koemawm.run_until(&mut shell, "the preview", |k, s| {
+        let time = koema_comp.time();
+        koema_comp.state.pointer_motion(icon.into(), time);
+        koema_comp.run_until(&mut shell, "the preview", |k, s| {
             (k.bar_menus(s) == 1).then_some(())
         });
-        // the pictures are taken at koemaWM's redraw checks, which here are the camera's
-        let taken = koemawm.state.thumbnails_taken;
+        // the pictures are taken at Koema Comp's redraw checks, which here are the camera's
+        let taken = koema_comp.state.thumbnails_taken;
         let deadline = Instant::now() + TIMEOUT;
-        while koemawm.state.thumbnails_taken < taken + 4 {
+        while koema_comp.state.thumbnails_taken < taken + 4 {
             assert!(Instant::now() < deadline, "the pictures of the windows");
-            koemawm.turn(&mut shell);
-            camera.take(&mut koemawm.state, &output, name);
+            koema_comp.turn(&mut shell);
+            camera.take(&mut koema_comp.state, &output, name);
         }
         // live: painted anew with the preview open, the second Tema's picture shows the new colour
         if scheme == "light" {
-            orange.paint(&mut koemawm, &mut shell, [255, 0, 255, 255]);
-            let taken = koemawm.state.thumbnails_taken;
-            while koemawm.state.thumbnails_taken < taken + 4 {
+            orange.paint(&mut koema_comp, &mut shell, [255, 0, 255, 255]);
+            let taken = koema_comp.state.thumbnails_taken;
+            while koema_comp.state.thumbnails_taken < taken + 4 {
                 assert!(Instant::now() < deadline, "the pictures of the windows, again");
-                koemawm.turn(&mut shell);
-                camera.take(&mut koemawm.state, &output, name);
+                koema_comp.turn(&mut shell);
+                camera.take(&mut koema_comp.state, &output, name);
             }
         }
         // over the first window's entry, for its X to show
-        let time = koemawm.time();
-        koemawm
+        let time = koema_comp.time();
+        koema_comp
             .state
             .pointer_motion((icon.0 - 130.0, icon.1 - 120.0).into(), time);
-        koemawm.idle(&mut shell);
-        camera.take(&mut koemawm.state, &output, name);
+        koema_comp.idle(&mut shell);
+        camera.take(&mut koema_comp.state, &output, name);
     }
 }
 
@@ -1206,33 +1385,31 @@ fn pictures_of_the_bars_alignments_and_sizes_in_both_temas() {
     with_the_alternador(&runtime_dir);
     let config = runtime_dir.join("config/koema");
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, None);
-    let time = koemawm.time();
-    koemawm.state.pointer_motion((640.0, 300.0).into(), time);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let time = koema_comp.time();
+    koema_comp.state.pointer_motion((640.0, 300.0).into(), time);
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     let temas = [
         ("escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (tema, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        for (size, height) in [("small", 40), ("medium", 48), ("large", 60)] {
+        koema_comp.state.load_config(&config);
+        for (size, height) in [("small", 44), ("medium", 52), ("large", 64)] {
             for alignment in ["center", "left"] {
                 let toml = format!("taskbar_size = \"{size}\"\ntaskbar_alignment = \"{alignment}\"\n");
-                std::fs::write(config.join("shell.toml"), toml).unwrap();
-                koemawm.idle(&mut shell);
+                std::fs::write(config.join("shell.toml"), with_scheme(scheme, &toml)).unwrap();
+                koema_comp.idle(&mut shell);
                 let name = format!("barra-{tema}-{size}-{alignment}");
-                koemawm.picture(&mut shell, &mut camera, &name, |k, s| {
+                koema_comp.picture(&mut shell, &mut camera, &name, |k, s| {
                     k.bars(s)
                         .pop()
                         .flatten()
@@ -1253,18 +1430,18 @@ fn pictures_of_the_alternador_with_twelve_areas() {
     pin(&runtime_dir, &[]);
     let config = runtime_dir.join("config/koema");
     std::fs::write(config.join("shell.toml"), "taskbar_size = \"small\"\n").unwrap();
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, None);
-    let time = koemawm.time();
-    koemawm.state.pointer_motion((640.0, 300.0).into(), time);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let time = koema_comp.time();
+    koema_comp.state.pointer_motion((640.0, 300.0).into(), time);
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     for _ in 0..11 {
-        koemawm.chord(&NEW_AREA);
+        koema_comp.chord(&NEW_AREA);
     }
-    koemawm.idle(&mut shell);
-    koemawm.idle(&mut shell);
-    koemawm.picture(&mut shell, &mut camera, "alternador-doze", |_, _| true);
+    koema_comp.idle(&mut shell);
+    koema_comp.idle(&mut shell);
+    koema_comp.picture(&mut shell, &mut camera, "alternador-doze", |_, _| true);
 }
 
 /// More apps than the bar holds: forty windows of forty apps on a small bar,
@@ -1277,29 +1454,29 @@ fn pictures_of_a_bar_with_more_apps_than_it_holds() {
     pin(&runtime_dir, &[]);
     with_the_alternador(&runtime_dir);
     let config = runtime_dir.join("config/koema");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, None);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     let _windows: Vec<_> = (0..40)
         .map(|n| {
             TestWindow::open(
-                &mut koemawm,
+                &mut koema_comp,
                 &mut shell,
                 &format!("org.koemaos.App{n}"),
                 &format!("Janela {n}"),
             )
         })
         .collect();
-    let time = koemawm.time();
-    koemawm.state.pointer_motion((640.0, 300.0).into(), time);
+    let time = koema_comp.time();
+    koema_comp.state.pointer_motion((640.0, 300.0).into(), time);
     for alignment in ["center", "left"] {
         let toml = format!("taskbar_size = \"small\"\ntaskbar_alignment = \"{alignment}\"\n");
         std::fs::write(config.join("shell.toml"), toml).unwrap();
-        koemawm.idle(&mut shell);
-        koemawm.idle(&mut shell);
+        koema_comp.idle(&mut shell);
+        koema_comp.idle(&mut shell);
         let name = format!("barra-cheia-{alignment}");
-        koemawm.picture(&mut shell, &mut camera, &name, |k, s| {
+        koema_comp.picture(&mut shell, &mut camera, &name, |k, s| {
             eprintln!(
                 "BARS {alignment}: {:?}",
                 k.bars(s).iter().flatten().map(|b| b.geometry).collect::<Vec<_>>()
@@ -1327,11 +1504,11 @@ fn pictures_of_a_painel_opened_from_the_ilha_in_both_temas() {
         .expect("a private sound server");
     sound.pactl(&["set-sink-volume", "saida", "35%"]);
     let seen = Seen::start("fotos-painel-da-ilha");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let temas = [
         (
             "painel-da-ilha-escuro",
@@ -1345,26 +1522,24 @@ fn pictures_of_a_painel_opened_from_the_ilha_in_both_temas() {
         ),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        let button = koemawm.run_until(&mut shell, "the Ilha's button", |_, _| {
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        let button = koema_comp.run_until(&mut shell, "the Ilha's button", |_, _| {
             let bar = island_window(&seen.screen(), "main", "headless-1");
             bar.find("button", "Ajustes rápidos").cloned()
         });
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
     }
 }
 
@@ -1392,73 +1567,75 @@ fn pictures_of_the_bluetooth_in_both_temas() {
     let bluez = Bluez::start(&system.address, Some("on"), devices);
     bluez.script.lock().unwrap().connect = Connect::Fails("br-connection-page-timeout");
     let seen = Seen::start("fotos-bluetooth");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let temas = [
         ("bluetooth-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("bluetooth-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        let button = koemawm.run_until(&mut shell, "the Ilha's Widget", |_, _| {
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        let button = koema_comp.run_until(&mut shell, "the Ilha's Widget", |_, _| {
             let bar = island_window(&seen.screen(), "main", "headless-1");
-            bar.find("button", "Bluetooth").cloned()
+            bar.find("button", "Ajustes rápidos").cloned()
         });
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
         let painel = || seen.screen().window("Ajustes rápidos do monitor headless-1");
-        let teclado = koemawm.run_until(&mut shell, "the devices", |_, _| {
+        let teclado = koema_comp.run_until(&mut shell, "the devices", |_, _| {
             painel().find("button", "Teclado").cloned()
         });
         seen.click(&teclado);
-        koemawm.run_until(&mut shell, "the error", |_, _| {
+        koema_comp.run_until(&mut shell, "the error", |_, _| {
             painel()
                 .says("Não foi possível conectar a Teclado. Deixe-o ligado e perto, e tente de novo.")
                 .then_some(())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
     }
     // off, and without the service
     bluez.set_power_state("off");
-    let button = koemawm.run_until(&mut shell, "off on the Ilha", |_, _| {
+    koema_comp.run_until(&mut shell, "off on the Ilha", |_, _| {
         (island_window(&seen.screen(), "main", "headless-1"))
             .find("button", "Bluetooth")
             .filter(|button| seen.description(button) == "Bluetooth: Desligado")
-            .cloned()
+            .map(|_| ())
     });
-    koemawm.idle(&mut shell);
+    let button = (island_window(&seen.screen(), "main", "headless-1"))
+        .find("button", "Ajustes rápidos")
+        .cloned()
+        .expect("the Ilha's button of the Ajustes rápidos");
+    koema_comp.idle(&mut shell);
     seen.click(&button);
-    koemawm.run_until(&mut shell, "the Painel, off", |k, s| k.panel_with_the_keyboard(s));
-    koemawm.run_until(&mut shell, "off", |_, _| {
+    koema_comp.run_until(&mut shell, "the Painel, off", |k, s| k.panel_with_the_keyboard(s));
+    koema_comp.run_until(&mut shell, "off", |_, _| {
         let painel = seen.screen().window("Ajustes rápidos do monitor headless-1");
         painel.says("Desligado").then_some(())
     });
-    koemawm.idle(&mut shell);
-    koemawm.picture(&mut shell, &mut camera, "bluetooth-desligado", open);
+    koema_comp.idle(&mut shell);
+    koema_comp.picture(&mut shell, &mut camera, "bluetooth-desligado", open);
     bluez.service.quit();
-    koemawm.run_until(&mut shell, "absent", |_, _| {
+    koema_comp.run_until(&mut shell, "absent", |_, _| {
         let painel = seen.screen().window("Ajustes rápidos do monitor headless-1");
         painel
             .says("O serviço de Bluetooth não está rodando")
             .then_some(())
     });
-    koemawm.idle(&mut shell);
-    koemawm.picture(&mut shell, &mut camera, "bluetooth-ausente", open);
+    koema_comp.idle(&mut shell);
+    koema_comp.picture(&mut shell, &mut camera, "bluetooth-ausente", open);
 }
 
 /// The Wi-Fi's row of the Ajustes rápidos against a fake NetworkManager,
@@ -1487,37 +1664,35 @@ fn pictures_of_the_wifi_in_both_temas() {
     let saved: &[(&[u8], bool)] = &[(b"Casa", true), (b"Longe", true)];
     let nm = Nm::start(&system.address, Some(true), false, aps, saved);
     let seen = Seen::start("fotos-wifi");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let painel = || seen.screen().window("Ajustes rápidos do monitor headless-1");
     let on_the_ilha = || {
         let bar = island_window(&seen.screen(), "main", "headless-1");
-        bar.find("button", "Rede").cloned()
+        bar.find("button", "Ajustes rápidos").cloned()
     };
     let temas = [
         ("wifi-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("wifi-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        let button = koemawm.run_until(&mut shell, "the Ilha's Widget", |_, _| on_the_ilha());
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        let button = koema_comp.run_until(&mut shell, "the Ilha's Widget", |_, _| on_the_ilha());
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
         // connected to one, and another that failed
         nm.script.lock().unwrap().connect = Connect::Works;
-        let casa = koemawm.run_until(&mut shell, "the networks", |_, _| {
+        let casa = koema_comp.run_until(&mut shell, "the networks", |_, _| {
             painel()
                 .find("button", "Casa")
                 .filter(|button| button.sensitive)
@@ -1526,11 +1701,11 @@ fn pictures_of_the_wifi_in_both_temas() {
         if seen.description(&casa) != "Conectada. com senha" {
             seen.click(&casa);
         }
-        koemawm.run_until(&mut shell, "connected", |_, _| {
+        koema_comp.run_until(&mut shell, "connected", |_, _| {
             painel().says("Conectado a Casa").then_some(())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
         // A new network asked its password, in the row
         let field = || {
             let painel = painel();
@@ -1543,41 +1718,41 @@ fn pictures_of_the_wifi_in_both_temas() {
             .cloned()
             .expect("the new network");
         seen.click(&new);
-        koemawm.run_until(&mut shell, "the field", |_, _| {
+        koema_comp.run_until(&mut shell, "the field", |_, _| {
             field().filter(|entry| entry.focused)
         });
-        koemawm.type_text("umasenha");
-        koemawm.run_until(&mut shell, "typed", |_, _| {
+        koema_comp.type_text("umasenha");
+        koema_comp.run_until(&mut shell, "typed", |_, _| {
             painel()
                 .find("button", "Conectar")
                 .filter(|button| button.sensitive)
                 .map(|_| ())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, &format!("{name}-senha"), open);
-        koemawm.type_key(1); // Esc: the field
-        koemawm.run_until(&mut shell, "the field closed", |_, _| {
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, &format!("{name}-senha"), open);
+        koema_comp.type_key(1); // Esc: the field
+        koema_comp.run_until(&mut shell, "the field closed", |_, _| {
             field().is_none().then_some(())
         });
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
-        koemawm.idle(&mut shell);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.idle(&mut shell);
     }
     // a street full of networks: the list scrolls
     for n in 0..30 {
         nm.add_ap(100 + n, ap(format!("Rede {n:02}").as_bytes(), 40, n % 3 != 0));
     }
-    let button = koemawm.run_until(&mut shell, "the Ilha's Widget", |_, _| on_the_ilha());
-    koemawm.idle(&mut shell);
+    let button = koema_comp.run_until(&mut shell, "the Ilha's Widget", |_, _| on_the_ilha());
+    koema_comp.idle(&mut shell);
     seen.click(&button);
-    koemawm.run_until(&mut shell, "the Painel, full", |k, s| {
+    koema_comp.run_until(&mut shell, "the Painel, full", |k, s| {
         k.panel_with_the_keyboard(s)
     });
-    koemawm.run_until(&mut shell, "the many networks", |_, _| {
+    koema_comp.run_until(&mut shell, "the many networks", |_, _| {
         painel().find("button", "Rede 29").map(|_| ())
     });
-    koemawm.idle(&mut shell);
-    koemawm.picture(&mut shell, &mut camera, "wifi-muitas", open);
+    koema_comp.idle(&mut shell);
+    koema_comp.picture(&mut shell, &mut camera, "wifi-muitas", open);
 }
 
 /// The power menu at the foot of the Ajustes rápidos against a fake logind,
@@ -1599,57 +1774,55 @@ fn pictures_of_the_power_menu_in_both_temas() {
     let logind = Logind::start(&system.address);
     logind.script.lock().unwrap().can_reboot = "challenge";
     let seen = Seen::start("fotos-energia");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let painel = || seen.screen().window("Ajustes rápidos do monitor headless-1");
     let temas = [
         ("energia-escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("energia-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        let button = koemawm.run_until(&mut shell, "the Ilha's Widget", |_, _| {
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        let button = koema_comp.run_until(&mut shell, "the Ilha's Widget", |_, _| {
             let bar = island_window(&seen.screen(), "main", "headless-1");
             bar.find("button", "Ajustes rápidos").cloned()
         });
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
-        let off = koemawm.run_until(&mut shell, "the power menu", |_, _| {
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        let off = koema_comp.run_until(&mut shell, "the power menu", |_, _| {
             painel()
                 .find("button", "Desligar")
                 .filter(|button| button.sensitive)
                 .cloned()
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
         seen.click(&off);
-        koemawm.run_until(&mut shell, "the question", |_, _| {
+        koema_comp.run_until(&mut shell, "the question", |_, _| {
             painel()
                 .find("button", "Cancelar")
                 .filter(|button| button.focused)
                 .map(|_| ())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, &format!("{name}-pergunta"), open);
-        koemawm.type_key(1); // Esc: the question
-        koemawm.run_until(&mut shell, "the question gone", |_, _| {
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, &format!("{name}-pergunta"), open);
+        koema_comp.type_key(1); // Esc: the question
+        koema_comp.run_until(&mut shell, "the question gone", |_, _| {
             painel().find("button", "Cancelar").is_none().then_some(())
         });
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
-        koemawm.idle(&mut shell);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.idle(&mut shell);
     }
 }
 
@@ -1677,11 +1850,11 @@ fn pictures_of_the_brightness_in_both_temas() {
     let logind = Logind::start(&system.address);
     logind.script.lock().unwrap().backlights = Some(runtime_dir.join("backlight"));
     let seen = Seen::start("fotos-brilho");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let painel = || seen.screen().window("Ajustes rápidos do monitor headless-1");
     let slider = || painel().find("slider", "Brilho").cloned();
     let temas = [
@@ -1689,46 +1862,44 @@ fn pictures_of_the_brightness_in_both_temas() {
         ("brilho-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
         logind.script.lock().unwrap().in_foreground = true;
-        let button = koemawm.run_until(&mut shell, "the Ilha's Widget", |_, _| {
+        let button = koema_comp.run_until(&mut shell, "the Ilha's Widget", |_, _| {
             let bar = island_window(&seen.screen(), "main", "headless-1");
             bar.find("button", "Ajustes rápidos").cloned()
         });
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
-        koemawm.run_until(&mut shell, "the brightness, live", |_, _| {
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        koema_comp.run_until(&mut shell, "the brightness, live", |_, _| {
             slider().filter(|slider| slider.sensitive).map(|_| ())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
         // another session in front: the change is refused
         logind.script.lock().unwrap().in_foreground = false;
         for _ in 0..12 {
             if slider().is_some_and(|slider| slider.focused) {
                 break;
             }
-            koemawm.type_key(15); // Tab
-            koemawm.idle(&mut shell);
+            koema_comp.type_key(15); // Tab
+            koema_comp.idle(&mut shell);
         }
-        koemawm.type_key(106); // the right arrow
-        koemawm.run_until(&mut shell, "refused", |_, _| {
+        koema_comp.type_key(106); // the right arrow
+        koema_comp.run_until(&mut shell, "refused", |_, _| {
             slider().filter(|slider| !slider.sensitive).map(|_| ())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, &format!("{name}-recusado"), open);
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
-        koemawm.idle(&mut shell);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, &format!("{name}-recusado"), open);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.idle(&mut shell);
     }
 }
 
@@ -1763,11 +1934,11 @@ fn pictures_of_the_monitors_brightness_in_both_temas() {
     std::fs::write(ddc.join("bus-5"), "70\n").unwrap();
     std::fs::write(ddc.join("bus-12"), "35\n").unwrap();
     let seen = Seen::start("fotos-brilho-cabo");
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, Some(&seen));
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let open = |k: &Koemawm, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let open = |k: &KoemaComp, s: &ShellSupervisor| k.panel_with_the_keyboard(s).is_some();
     let painel = || seen.screen().window("Ajustes rápidos do monitor headless-1");
     let temas = [
         (
@@ -1778,30 +1949,28 @@ fn pictures_of_the_monitors_brightness_in_both_temas() {
         ("brilho-cabo-claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        koemawm.idle(&mut shell);
-        let button = koemawm.run_until(&mut shell, "the Ilha's Widget", |_, _| {
+        koema_comp.state.load_config(&config);
+        koema_comp.idle(&mut shell);
+        let button = koema_comp.run_until(&mut shell, "the Ilha's Widget", |_, _| {
             let bar = island_window(&seen.screen(), "main", "headless-1");
             bar.find("button", "Ajustes rápidos").cloned()
         });
         seen.click(&button);
-        koemawm.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
-        koemawm.run_until(&mut shell, "the two monitors", |_, _| {
+        koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+        koema_comp.run_until(&mut shell, "the two monitors", |_, _| {
             painel().find("slider", "Brilho de Tela de Lado").map(|_| ())
         });
-        koemawm.idle(&mut shell);
-        koemawm.picture(&mut shell, &mut camera, name, open);
-        koemawm.type_key(1); // Esc
-        koemawm.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
-        koemawm.idle(&mut shell);
+        koema_comp.idle(&mut shell);
+        koema_comp.picture(&mut shell, &mut camera, name, open);
+        koema_comp.type_key(1); // Esc
+        koema_comp.run_until(&mut shell, "the Painel closed", |k, s| k.no_panel(s, None));
+        koema_comp.idle(&mut shell);
     }
 }
 
@@ -1821,78 +1990,76 @@ fn pictures_of_the_bar_from_the_keyboard_in_both_temas() {
     pin(&runtime_dir, &[]);
     let config = runtime_dir.join("config/koema");
     let wallpapers = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wallpapers");
-    let mut koemawm = Koemawm::new();
-    let output = koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    let output = koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, None);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
     let mut first = TestWindow::open(
-        &mut koemawm,
+        &mut koema_comp,
         &mut shell,
         "org.koemaos.TestApp",
         "Relatório de vendas",
     );
-    first.paint(&mut koemawm, &mut shell, [0, 128, 255, 255]);
-    let mut second = TestWindow::open(&mut koemawm, &mut shell, "org.koemaos.TestApp", "Planilha");
-    second.paint(&mut koemawm, &mut shell, [0, 200, 0, 255]);
-    let time = koemawm.time();
-    koemawm.state.pointer_motion((300.0, 300.0).into(), time);
-    let settle = |koemawm: &mut Koemawm, shell: &mut ShellSupervisor| {
+    first.paint(&mut koema_comp, &mut shell, [0, 128, 255, 255]);
+    let mut second = TestWindow::open(&mut koema_comp, &mut shell, "org.koemaos.TestApp", "Planilha");
+    second.paint(&mut koema_comp, &mut shell, [0, 200, 0, 255]);
+    let time = koema_comp.time();
+    koema_comp.state.pointer_motion((300.0, 300.0).into(), time);
+    let settle = |koema_comp: &mut KoemaComp, shell: &mut ShellSupervisor| {
         let until = Instant::now() + Duration::from_millis(500);
-        koemawm.run_until(shell, "a while", |_, _| (Instant::now() > until).then_some(()));
+        koema_comp.run_until(shell, "a while", |_, _| (Instant::now() > until).then_some(()));
     };
     let temas = [
         ("escuro", "dark", "koema-plumagem-escuro-3840x2160.png"),
         ("claro", "light", "koema-plumagem-claro-3840x2160.png"),
     ];
     for (name, scheme, image) in temas {
+        choose_scheme(&config, scheme);
         std::fs::write(
             config.join("appearance.toml"),
-            format!(
-                "color_scheme = \"{scheme}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-                wallpapers.join(image).display()
-            ),
+            format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display()),
         )
         .unwrap();
-        koemawm.state.load_config(&config);
-        settle(&mut koemawm, &mut shell);
-        koemawm.chord(ALT_B);
-        koemawm.run_until(&mut shell, "the bar has the keyboard", |k, s| {
+        koema_comp.state.load_config(&config);
+        settle(&mut koema_comp, &mut shell);
+        koema_comp.chord(ALT_B);
+        koema_comp.run_until(&mut shell, "the bar has the keyboard", |k, s| {
             k.taskbar_with_the_keyboard(s)
         });
-        settle(&mut koemawm, &mut shell);
-        camera.take(&mut koemawm.state, &output, &format!("teclado-icone-{name}"));
-        koemawm.type_key(KEY_LEFT);
-        settle(&mut koemawm, &mut shell);
+        settle(&mut koema_comp, &mut shell);
+        camera.take(&mut koema_comp.state, &output, &format!("teclado-icone-{name}"));
+        koema_comp.type_key(KEY_LEFT);
+        settle(&mut koema_comp, &mut shell);
         camera.take(
-            &mut koemawm.state,
+            &mut koema_comp.state,
             &output,
             &format!("teclado-menu-iniciar-{name}"),
         );
-        koemawm.type_key(KEY_RIGHT);
-        koemawm.type_key(KEY_UP);
-        koemawm.run_until(&mut shell, "the preview", |k, s| {
+        koema_comp.type_key(KEY_RIGHT);
+        koema_comp.type_key(KEY_UP);
+        koema_comp.run_until(&mut shell, "the preview", |k, s| {
             (k.bar_popups(s).len() == 1).then_some(())
         });
-        settle(&mut koemawm, &mut shell);
-        camera.take(&mut koemawm.state, &output, &format!("teclado-previa-{name}"));
-        koemawm.type_key(KEY_ESC);
-        koemawm.run_until(&mut shell, "the preview closed", |k, s| {
+        settle(&mut koema_comp, &mut shell);
+        camera.take(&mut koema_comp.state, &output, &format!("teclado-previa-{name}"));
+        koema_comp.type_key(KEY_ESC);
+        koema_comp.run_until(&mut shell, "the preview closed", |k, s| {
             k.bar_popups(s)
                 .is_empty()
                 .then(|| k.taskbar_with_the_keyboard(s))
                 .flatten()
         });
-        koemawm.type_key(KEY_ESC);
-        koemawm.run_until(&mut shell, "the keyboard given back", |k, s| {
+        koema_comp.type_key(KEY_ESC);
+        koema_comp.run_until(&mut shell, "the keyboard given back", |k, s| {
             k.taskbar_with_the_keyboard(s).is_none().then_some(())
         });
         // the clock, at the bar's right end, before the strip
-        koemawm.press_and_release((f64::from(SIZE.0) - 40.0, f64::from(SIZE.1 - 24)));
-        koemawm.run_until(&mut shell, "the calendar", |k, s| k.panel_with_the_keyboard(s));
-        settle(&mut koemawm, &mut shell);
-        camera.take(&mut koemawm.state, &output, &format!("teclado-clique-{name}"));
-        koemawm.type_key(KEY_ESC);
-        koemawm.run_until(&mut shell, "the calendar closed", |k, s| {
+        koema_comp.press_and_release((f64::from(SIZE.0) - 40.0, f64::from(SIZE.1 - 24)));
+        koema_comp.run_until(&mut shell, "the calendar", |k, s| k.panel_with_the_keyboard(s));
+        settle(&mut koema_comp, &mut shell);
+        camera.take(&mut koema_comp.state, &output, &format!("teclado-clique-{name}"));
+        koema_comp.type_key(KEY_ESC);
+        koema_comp.run_until(&mut shell, "the calendar closed", |k, s| {
             k.panels(s).is_empty().then_some(())
         });
     }
@@ -1925,19 +2092,19 @@ fn pictures_of_the_indicator_of_the_media_keys_in_both_temas() {
     std::fs::write(device.join("type"), "raw\n").unwrap();
     std::fs::write(device.join("max_brightness"), "400\n").unwrap();
     std::fs::write(device.join("brightness"), "240\n").unwrap();
-    let mut koemawm = Koemawm::new();
-    koemawm.add_monitor("1", SIZE);
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
     let mut shell = real_shell(&runtime_dir, None, None, None);
-    koemawm.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
-    let _app = TestWindow::open(&mut koemawm, &mut shell, "org.koemaos.TestApp", "Janela");
-    let window = koemawm.state.space.elements().next().unwrap().clone();
-    koemawm.state.space.map_element(window, (400, 200), false);
-    let output = koemawm.outputs[0].clone();
-    let shown = |k: &Koemawm| k.layers().iter().flatten().any(|name| name == "koema-osd");
-    let turns = |koemawm: &mut Koemawm, shell: &mut ShellSupervisor, millis: u64| {
+    koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+    let _app = TestWindow::open(&mut koema_comp, &mut shell, "org.koemaos.TestApp", "Janela");
+    let window = koema_comp.state.space.elements().next().unwrap().clone();
+    koema_comp.state.space.map_element(window, (400, 200), false);
+    let output = koema_comp.outputs[0].clone();
+    let shown = |k: &KoemaComp| k.layers().iter().flatten().any(|name| name == "koema-osd");
+    let turns = |koema_comp: &mut KoemaComp, shell: &mut ShellSupervisor, millis: u64| {
         let until = Instant::now() + Duration::from_millis(millis);
         while Instant::now() < until {
-            koemawm.turn(shell);
+            koema_comp.turn(shell);
             thread::sleep(Duration::from_millis(5));
         }
     };
@@ -1946,14 +2113,11 @@ fn pictures_of_the_indicator_of_the_media_keys_in_both_temas() {
         ("escuro", "koema-plumagem-escuro-3840x2160.png"),
         ("claro", "koema-plumagem-claro-3840x2160.png"),
     ] {
-        let appearance = format!(
-            "color_scheme = \"{}\"\n\n[wallpaper]\nimage = \"{}\"\n",
-            if scheme == "escuro" { "dark" } else { "light" },
-            wallpapers.join(image).display()
-        );
+        choose_scheme(&config, if scheme == "escuro" { "dark" } else { "light" });
+        let appearance = format!("[wallpaper]\nimage = \"{}\"\n", wallpapers.join(image).display());
         std::fs::write(config.join("appearance.toml"), appearance).unwrap();
-        koemawm.state.load_config(&config);
-        turns(&mut koemawm, &mut shell, 1000);
+        koema_comp.state.load_config(&config);
+        turns(&mut koema_comp, &mut shell, 1000);
         for (name, key) in [
             ("volume", KEY_VOLUME_UP),
             ("brilho", KEY_BRIGHTNESS_UP),
@@ -1961,17 +2125,17 @@ fn pictures_of_the_indicator_of_the_media_keys_in_both_temas() {
         ] {
             // the shell may not have read the server yet: pressed again till the indicator shows
             let mut tries = 0;
-            while !shown(&koemawm) {
-                koemawm.type_key(key);
-                turns(&mut koemawm, &mut shell, 1000);
+            while !shown(&koema_comp) {
+                koema_comp.type_key(key);
+                turns(&mut koema_comp, &mut shell, 1000);
                 tries += 1;
                 assert!(tries < 30, "the indicator for {name}");
             }
             // a moment to draw it, short of the time it stays
-            turns(&mut koemawm, &mut shell, 400);
-            camera.take(&mut koemawm.state, &output, &format!("teclas-{name}-{scheme}"));
-            while shown(&koemawm) {
-                turns(&mut koemawm, &mut shell, 100);
+            turns(&mut koema_comp, &mut shell, 400);
+            camera.take(&mut koema_comp.state, &output, &format!("teclas-{name}-{scheme}"));
+            while shown(&koema_comp) {
+                turns(&mut koema_comp, &mut shell, 100);
             }
         }
     }
@@ -1988,14 +2152,14 @@ fn pictures_of_the_indicator_of_the_media_keys_in_both_temas() {
         "theme = \"minimo.css\"\nworkspace_switcher = false\n",
     )
     .unwrap();
-    turns(&mut koemawm, &mut shell, 3000);
+    turns(&mut koema_comp, &mut shell, 3000);
     let mut tries = 0;
-    while !shown(&koemawm) {
-        koemawm.type_key(KEY_VOLUME_DOWN);
-        turns(&mut koemawm, &mut shell, 1000);
+    while !shown(&koema_comp) {
+        koema_comp.type_key(KEY_VOLUME_DOWN);
+        turns(&mut koema_comp, &mut shell, 1000);
         tries += 1;
         assert!(tries < 30, "the indicator under a Tema without it");
     }
-    turns(&mut koemawm, &mut shell, 400);
-    camera.take(&mut koemawm.state, &output, "teclas-volume-tema-sem-osd");
+    turns(&mut koema_comp, &mut shell, 400);
+    camera.take(&mut koema_comp.state, &output, "teclas-volume-tema-sem-osd");
 }

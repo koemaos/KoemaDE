@@ -1,14 +1,95 @@
-//! `shell.toml`: what the Koema Shell reads.
+//! `shell.toml`: what the Koema Shell reads, and the Tema in it, which is also what says claro ou
+//! escuro to Koema Comp, the Painel de Configurações and the apps.
+
+use std::path::{Path, PathBuf};
 
 use gettextrs::gettext;
 use toml_edit::value;
 
-use crate::{Key, Model};
+use crate::{Key, Model, appearance::ColorScheme};
+
+/// Where a Tema chosen by a relative path is, in the configuration directory.
+pub const THEMES_DIR: &str = "themes";
+
+/// The built-in Temas, by the name `theme` chooses them with, each with its claro ou escuro. The
+/// first is the default, the one an empty `theme` chooses.
+pub const BUILTIN_THEMES: [(&str, ColorScheme); 2] = [
+    ("Koema Escuro", ColorScheme::Dark),
+    ("Koema Claro", ColorScheme::Light),
+];
+
+/// The property a Tema uses to say whether it is claro ou escuro: `light` or `dark`, in any rule.
+pub const COLOR_SCHEME_PROPERTY: &str = "-koema-color-scheme";
+
+/// The file of the Tema `theme` chooses in `dir`, `None` for a built-in. An absolute path replaces
+/// the folder.
+pub fn theme_file(dir: &Path, theme: &str) -> Option<PathBuf> {
+    let builtin = BUILTIN_THEMES.iter().any(|(name, _)| *name == theme);
+    (!builtin).then(|| dir.join(THEMES_DIR).join(theme))
+}
+
+/// Claro ou escuro of the Tema `theme` chooses in `dir`, an empty one being the default Tema: the
+/// one the built-in is, or the one the file declares. A Tema that declares nothing, or whose file
+/// is not there, is dark.
+///
+/// This is the one rule, and every reader of it (Koema Comp, which cannot read CSS, the Koema Shell,
+/// the Painel de Configurações, the lock screen) goes by this function, so they never differ: it
+/// depends on `shell.toml` and on the chosen file alone. Whether the CSS of the Tema is right does
+/// not count: the Koema Shell keeps the look of the Tema in force while the chosen one has an
+/// error, but claro ou escuro is the chosen file's to say.
+pub fn color_scheme(dir: &Path, theme: &str) -> ColorScheme {
+    let theme = if theme.is_empty() {
+        BUILTIN_THEMES[0].0
+    } else {
+        theme
+    };
+    match theme_file(dir, theme) {
+        None => BUILTIN_THEMES
+            .iter()
+            .find(|(name, _)| *name == theme)
+            .map_or_else(ColorScheme::default, |t| t.1),
+        Some(file) => crate::read_text(&file)
+            .ok()
+            .flatten()
+            .and_then(|css| declared_scheme(&css))
+            .unwrap_or_default(),
+    }
+}
+
+/// [`color_scheme`] of the Tema `shell.toml` in `dir` chooses: what Koema Comp, the Painel de
+/// Configurações and the lock screen read, when they are not the Koema Shell.
+pub fn chosen_color_scheme(dir: &Path) -> ColorScheme {
+    color_scheme(dir, &crate::load(dir, &Shell::default()).config.theme)
+}
+
+/// What the CSS of a Tema says with [`COLOR_SCHEME_PROPERTY`]: `None` when it says nothing, or a
+/// value that is not `light` or `dark`. The first valid declaration counts, comments aside.
+pub fn declared_scheme(css: &str) -> Option<ColorScheme> {
+    let mut text = String::new();
+    let mut rest = css;
+    while let Some(open) = rest.find("/*") {
+        text.push_str(&rest[..open]);
+        rest = rest[open + 2..].split_once("*/").map_or("", |(_, after)| after);
+    }
+    text.push_str(rest);
+    text.match_indices(COLOR_SCHEME_PROPERTY).find_map(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + COLOR_SCHEME_PROPERTY.len()..]
+            .trim_start()
+            .strip_prefix(':')?;
+        let value = after.split([';', '}']).next()?.trim();
+        // not the end of a longer name: `x-koema-color-scheme`
+        before
+            .is_none_or(|c| c.is_whitespace() || c == '{' || c == ';')
+            .then(|| ColorScheme::parse(value))
+            .flatten()
+    })
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shell {
-    /// A built-in Tema's name, or a CSS file's path, relative to `themes/`; empty, the built-in
-    /// that goes with claro ou escuro.
+    /// A built-in Tema's name, or a CSS file's path, relative to `themes/`; empty, the first
+    /// built-in ([`BUILTIN_THEMES`]). The Tema also says claro ou escuro ([`color_scheme`]).
     pub theme: String,
     /// From 0 to 1: multiplies the strength of the Desfoque the Tema declares for each element;
     /// 0 turns the Desfoque off.
@@ -18,6 +99,8 @@ pub struct Shell {
     pub workspace_switcher: bool,
     pub taskbar_alignment: Alignment,
     pub taskbar_size: Size,
+    /// Whether the Koema Shell looks for the system's updates by itself and tells of them.
+    pub updates_notice: bool,
 }
 
 impl Default for Shell {
@@ -29,6 +112,7 @@ impl Default for Shell {
             workspace_switcher: true,
             taskbar_alignment: Alignment::default(),
             taskbar_size: Size::default(),
+            updates_notice: true,
         }
     }
 }
@@ -119,7 +203,7 @@ impl Model for Shell {
     const KEYS: &'static [Key<Self>] = &[
         Key {
             path: &["theme"],
-            description: "O Tema da Barra de Tarefas e dos Painéis: o nome de um embutido (\"Koema Escuro\", \"Koema Claro\") ou o caminho de um arquivo CSS em themes/. Vazio: o embutido que acompanha claro ou escuro, de appearance.toml.",
+            description: "O Tema: a aparência da Barra de Tarefas e dos Painéis e também o claro ou escuro da sessão (a Moldura das janelas, o Painel de Configurações e os aplicativos). O nome de um embutido (\"Koema Escuro\", \"Koema Claro\") ou o caminho de um arquivo CSS em themes/, que diz se é claro ou escuro com -koema-color-scheme (sem dizer, é escuro). Vazio: o Koema Escuro.",
             get: |c| value(c.theme.as_str()),
             set: |c, item| {
                 c.theme = item
@@ -161,7 +245,7 @@ impl Model for Shell {
             description: "Se a Barra de Tarefas mostra o alternador de Áreas de Trabalho: um botão por Área do monitor, depois do botão do Menu Iniciar.",
             get: |c| value(c.workspace_switcher),
             set: |c, item| {
-                c.workspace_switcher = crate::koemawm::boolean(item)?;
+                c.workspace_switcher = crate::koema_comp::boolean(item)?;
                 Ok(())
             },
         },
@@ -188,6 +272,15 @@ impl Model for Shell {
                     .find(|(_, name)| item.as_str() == Some(name))
                     .ok_or_else(|| gettext("precisa ser \"small\", \"medium\" ou \"large\""))?
                     .0;
+                Ok(())
+            },
+        },
+        Key {
+            path: &["updates_notice"],
+            description: "Se o Koema Shell procura sozinho as atualizações do sistema (uns minutos depois da entrada na sessão e depois uma vez por dia) e avisa quando há. Com false, só a página Atualizações do Painel de Configurações procura. Lida quando o Koema Shell inicia: mudar vale na próxima entrada na sessão.",
+            get: |c| value(c.updates_notice),
+            set: |c, item| {
+                c.updates_notice = crate::koema_comp::boolean(item)?;
                 Ok(())
             },
         },

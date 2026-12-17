@@ -1,4 +1,4 @@
-//! The Acessibilidade page: `[accessibility]` of `appearance.toml`, which koemaWM, the Koema Shell,
+//! The Acessibilidade page: `[accessibility]` of `appearance.toml`, which Koema Comp, the Koema Shell,
 //! the login and the lock screen follow as it is saved.
 
 use std::path::Path;
@@ -16,18 +16,16 @@ pub fn page(dir: &Path) -> Page {
     let file = File::<Appearance>::read(dir);
     Page {
         id: ID,
-        group: gettext("Aparência do compositor"),
+        group: gettext("Sistema"),
         icon: "preferences-desktop-accessibility-symbolic",
         name: gettext("Acessibilidade"),
+        about: gettext("Texto maior, mais contraste, menos movimento e leitor de tela."),
         settings: vec![
             file.setting(
                 &["accessibility", "text_scale"],
-                "format-text-larger-symbolic",
+                "zoom-in-symbolic",
                 gettext("Texto grande"),
-                gettext(
-                    "O tamanho do texto no Koema Shell, no Painel, no login, no bloqueio e nos \
-                     aplicativos: 1 é o normal, 1,25 e 1,5 são maiores.",
-                ),
+                gettext("Aumenta o texto em todo o ambiente: 1 é o normal; 1,25 e 1,5 são maiores."),
                 // the file's three values, in quarters
                 Control::Slider {
                     min: 1.0,
@@ -40,8 +38,8 @@ pub fn page(dir: &Path) -> Page {
                 "display-brightness-symbolic",
                 gettext("Alto contraste"),
                 gettext(
-                    "Texto com contraste alto, bordas visíveis e janelas com a borda mais forte, \
-                     sem vidro nem desfoque atrás do texto. Um Tema que é um arquivo seu fica como está.",
+                    "Mais contraste no texto e nas bordas, sem vidro nem desfoque. Um Tema seu, em \
+                     arquivo, fica como está.",
                 ),
                 Control::Switch,
             ),
@@ -49,21 +47,23 @@ pub fn page(dir: &Path) -> Page {
                 REDUCE_MOTION,
                 "media-playback-pause-symbolic",
                 gettext("Menos movimento"),
-                gettext(
-                    "Desliga as animações do koemaWM, do Koema Shell, do Painel e dos aplicativos. \
-                     O que está na página Animações fica guardado como está.",
-                ),
+                gettext("Desliga as animações de tudo. O que está na página Animações fica guardado."),
                 Control::Switch,
             ),
             file.setting(
                 &["accessibility", "screen_reader"],
                 "audio-speakers-symbolic",
                 gettext("Leitor de tela"),
-                gettext("Liga ou desliga o leitor de tela (Orca) agora, na sessão e na tela de login. Atalho: Super+Alt+S."),
+                gettext("Liga o leitor de tela (Orca) na sessão e no login. Atalho: Super+Alt+S."),
                 Control::Switch,
             ),
         ],
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![
+        (0, gettext("Ver melhor")),
+        (2, gettext("Movimento")),
+        (3, gettext("Ouvir")),
+    ])
 }

@@ -1,4 +1,4 @@
-//! What koemaWM tells of the Tiling, kept for the Ilha's widgets.
+//! What Koema Comp tells of the Tiling, kept for the Ilha's widgets.
 
 use koema_shell::tiling::{self, AreaTiling, Control, Told, WindowTiling};
 
@@ -80,7 +80,7 @@ fn the_layout_widget_shows_the_name_in_portuguese_and_nothing_while_floating() {
     assert_eq!(tiling::layout_shown(None), None);
 }
 
-/// A click, a right click and the wheel go round the list koemaWM told.
+/// A click, a right click and the wheel go round the list Koema Comp told.
 #[test]
 fn the_layout_after_a_step_goes_round_the_list() {
     let layouts: Vec<String> = ["bsp", "columns", "leitura"].map(String::from).into();
@@ -115,7 +115,7 @@ fn the_stack_widget_shows_the_active_windows_pilha_of_its_own_area() {
     assert_eq!(tiling::stack(&told, &1, &here), [(2, false), (1, true)]);
     assert_eq!(tiling::stack(&told, &2, &here), [(2, false), (1, true)]);
     assert_eq!(tiling::stack(&told, &4, &[4, 5]), [(4, true), (5, false)]);
-    // in no Pilha, alone in one, and one koemaWM told nothing of
+    // in no Pilha, alone in one, and one Koema Comp told nothing of
     assert_eq!(tiling::stack(&told, &3, &here), []);
     assert_eq!(tiling::stack(&told, &6, &here), []);
     assert_eq!(tiling::stack(&told, &9, &here), []);

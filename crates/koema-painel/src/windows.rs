@@ -1,22 +1,23 @@
 //! The Janelas e Áreas de Trabalho page: the Moldura and the Áreas de Trabalho a monitor starts
-//! with, from `koemawm.toml`. The tap of Super is on the Atalhos page ([`crate::shortcuts`]).
+//! with, from `koema-comp.toml`. The tap of Super is on the Atalhos page ([`crate::shortcuts`]).
 
 use std::path::Path;
 
 use gettextrs::gettext;
-use koema_config::koemawm::Koemawm;
+use koema_config::koema_comp::KoemaComp;
 
 use crate::{Control, File, Page};
 
 pub const ID: &str = "windows";
 
 pub fn page(dir: &Path) -> Page {
-    let file = File::<Koemawm>::read(dir);
+    let file = File::<KoemaComp>::read(dir);
     Page {
         id: ID,
         group: gettext("Janelas"),
-        icon: "preferences-system-windows-symbolic",
+        icon: "focus-windows-symbolic",
         name: gettext("Janelas e Áreas de Trabalho"),
+        about: gettext("Os cantos e a sombra das janelas, e quantas Áreas de Trabalho cada monitor começa."),
         settings: vec![
             file.setting(
                 &["frame", "corner_radius"],
@@ -51,4 +52,8 @@ pub fn page(dir: &Path) -> Page {
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![
+        (0, gettext("Aparência das janelas")),
+        (2, gettext("Áreas de Trabalho")),
+    ])
 }

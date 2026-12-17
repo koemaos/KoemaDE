@@ -1,4 +1,4 @@
-//! The Ilha's Widget of the keyboard layout: what it shows of the layouts koemaWM tells
+//! The Ilha's Widget of the keyboard layout: what it shows of the layouts Koema Comp tells
 //! ([`crate::keyboard_and_monitors`]) and which one a click puts in force. Its view is
 //! [`crate::zones::island_keyboard_layout`].
 
@@ -8,14 +8,14 @@ use crate::keyboard_and_monitors::Told;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Shown {
     /// The layout's code ("br"), with its variant ("us(intl)") when another layout has the same
-    /// code, or its name when koemaWM does not know the code.
+    /// code, or its name when Koema Comp does not know the code.
     pub text: String,
     /// The layout's full name, as the keymap gives it.
     pub tooltip: String,
 }
 
 /// What the Widget shows of the layout in force; `None`, not shown, with fewer than two layouts
-/// (nothing to switch to) or before koemaWM told which is in force.
+/// (nothing to switch to) or before Koema Comp told which is in force.
 pub fn shown<O: PartialEq>(told: &Told<O>) -> Option<Shown> {
     let layouts = told.layouts();
     let layout = layouts.get(told.active_layout()?).filter(|_| layouts.len() > 1)?;

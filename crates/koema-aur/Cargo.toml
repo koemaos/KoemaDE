@@ -1,0 +1,27 @@
+[package]
+name = "koema-aur"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# The HTTP client (https only, redirects judged one by one, no private addresses) and nothing else.
+koema-appimage = { path = "../koema-appimage" }
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# SHA-256 (glib::Checksum), regular expressions (glib::Regex, PCRE2: the scanner's patterns use
+# look-behind) and files; the versions koema-appimage already uses.
+gio = "0.22.11"
+glib = { version = "0.22.11", features = ["v2_68"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[features]
+# The tests' own server on this machine, for the client and for the build's downloads, and where the
+# tests' `pasta` is (KOEMA_PASTA, `/usr/bin/pasta` without it). Only the dev-dependency below turns it
+# on, and `koema-appimage` refuses it in a release build.
+test-server = ["koema-appimage/test-server"]
+
+[dev-dependencies]
+proptest.workspace = true
+koema-aur = { path = ".", features = ["test-server"] }

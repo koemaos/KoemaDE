@@ -9,7 +9,10 @@ use koema_shell::{
     zones,
 };
 
-use super::calendar::other_owner;
+use super::{
+    calendar::{Place, history, other_owner},
+    widget_panel,
+};
 
 pub struct Notices {
     service: Service,
@@ -50,6 +53,14 @@ impl Notices {
         view.connect_toggled(move |view| service.set_do_not_disturb(view.is_active()));
         self.quiets.borrow_mut().push(view.downgrade());
         view
+    }
+
+    /// The Painel do Widget de notificações: the Histórico, the one the calendar's Painel has
+    /// under the month, in a Painel of its own.
+    pub fn panel(&self) -> gtk::Widget {
+        let root = widget_panel::root("notifications-panel");
+        root.append(&history(&self.service, Place::OwnPainel));
+        root.upcast()
     }
 
     fn show(&self) {

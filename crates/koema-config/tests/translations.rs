@@ -144,7 +144,7 @@ fn problems_of(language: &str, pots: &Path) -> (Vec<String>, usize) {
     }
     let mut count = 0;
     for domain in [
-        "koemawm",
+        "koema-comp",
         "koema-shell",
         "koema-painel",
         "koema-login",

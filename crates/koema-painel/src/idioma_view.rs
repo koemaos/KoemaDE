@@ -1,8 +1,8 @@
-//! The Idioma page's card over `systemd-localed` (see [`koema_painel::idioma`]): one choice for
-//! each language offered, the one in force marked, and after a change the word that it takes effect
+//! The Idioma page over `systemd-localed` (see [`koema_painel::idioma`]): a line with the list of the
+//! languages offered, the one in force chosen, and after a change a line that says it takes effect
 //! at the next session, with the button that ends this one (logind, as the Painel has no connection
-//! to koemaWM), only in the Koema's own session and after the same question as the Shell's power
-//! menu. Without the service the card is dimmed and says so.
+//! to Koema Comp), only in the Koema's own session and after the same question as the Shell's power
+//! menu. Without the service the line is dimmed and says so.
 
 use std::{
     cell::{Cell, RefCell},
@@ -14,46 +14,58 @@ use gtk4::{self as gtk, gio, glib, prelude::*};
 use koema_painel::idioma::{self, LANGUAGES};
 use koema_shell::power_menu::{self, Action};
 
-use crate::network_view::{card, head, note, set_dimmed, status_label, wrapped};
+use crate::{
+    layout,
+    network_view::{note, wrapped},
+    service::ServiceLine,
+};
 
 struct View {
     connection: Option<gio::DBusConnection>,
-    card: gtk::Box,
-    status: gtk::Label,
-    choices: Vec<gtk::ToggleButton>,
-    /// Set while the choices are given what the service says, which their handlers must not send.
+    /// The line of the list of languages.
+    language: ServiceLine,
+    list: gtk::DropDown,
+    /// Whether the list has a first item of its own, for a language of the system that is none of
+    /// those offered: GTK shows no item as chosen for a list with nothing chosen in it.
+    skip: Cell<usize>,
+    /// Set while the list is given what the service says, which its handler must not send.
     updating: Cell<bool>,
     /// What the service's `Locale` said last: `change` sends what it needs on top of the `LANG`.
     locale: RefCell<Vec<String>>,
-    next_session: gtk::Label,
+    error: gtk::Label,
+    /// The line that says the change waits for the next session, with the button that ends this one.
+    next: ServiceLine,
     end_session: gtk::Button,
     /// "Sair agora?" with Cancelar and Confirmar, as the Shell's power menu asks.
     asking: gtk::Box,
-    error: gtk::Label,
+    end_error: gtk::Label,
 }
 
-/// Puts the card on `column`, following `systemd-localed` on `system_bus`; without one, it is absent.
+/// Puts the section on `column`, following `systemd-localed` on `system_bus`; without one, it is
+/// absent.
 pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
-    let first = gtk::ToggleButton::new();
-    let choices = LANGUAGES
-        .iter()
-        .map(|(_, name)| {
-            let choice = gtk::ToggleButton::with_label(name);
-            choice.set_group(Some(&first));
-            choice
-        })
-        .collect::<Vec<_>>();
     let view = Rc::new(View {
         connection: system_bus.cloned(),
-        card: card(),
-        status: status_label(),
-        choices,
+        language: ServiceLine::new(
+            "preferences-desktop-locale-symbolic",
+            &gettext("Idioma"),
+            &gettext("O idioma do login, da Barra de Tarefas e dos programas."),
+        ),
+        list: gtk::DropDown::from_strings(&[]),
+        skip: Cell::new(0),
         updating: Cell::new(false),
         locale: RefCell::default(),
-        next_session: wrapped(),
+        error: wrapped(),
+        next: ServiceLine::new(
+            "system-log-out-symbolic",
+            &gettext("Aplicar a mudança"),
+            &gettext(
+                "A mudança vale a partir da próxima sessão: o login, a Barra de Tarefas e os programas abrem no novo idioma depois de sair e entrar de novo.",
+            ),
+        ),
         end_session: gtk::Button::with_label(&gettext("Encerrar a sessão agora")),
         asking: gtk::Box::new(gtk::Orientation::Horizontal, 6),
-        error: wrapped(),
+        end_error: wrapped(),
     });
     view.build(column);
     view.refresh();
@@ -72,34 +84,29 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
 
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
-        let name = gettext("Idioma");
-        self.card.append(&head(
-            "preferences-desktop-locale-symbolic",
-            &name,
-            &self.status,
-            None,
-        ));
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        list.update_property(&[gtk::accessible::Property::Label(&gettext("Escolher o idioma"))]);
-        for (index, choice) in self.choices.iter().enumerate() {
-            choice.connect_toggled(glib::clone!(
-                #[weak(rename_to = view)]
-                self,
-                move |choice| {
-                    if choice.is_active() && !view.updating.get() {
-                        view.change(index);
-                    }
+        let (section, group) = layout::section(&gettext("Idioma do sistema"));
+        self.list.set_valign(gtk::Align::Center);
+        self.list
+            .update_property(&[gtk::accessible::Property::Label(&gettext("Idioma"))]);
+        self.list.connect_selected_notify(glib::clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |list| {
+                if view.updating.get() {
+                    return;
                 }
-            ));
-            list.append(choice);
-        }
-        self.card.append(&list);
-        self.next_session.set_label(&gettext(
-            "A mudança vale a partir da próxima sessão: o login, a Barra de Tarefas e os programas abrem no novo idioma depois de sair e entrar de novo.",
+                if let Some(index) = (list.selected() as usize).checked_sub(view.skip.get()) {
+                    view.change(index);
+                }
+            }
         ));
-        self.next_session.set_visible(false);
-        self.card.append(&self.next_session);
-        self.end_session.set_halign(gtk::Align::Start);
+        self.language.line.end.append(&self.list);
+        self.language.line.text.append(&self.error);
+        group.append(self.language.root());
+
+        // the line of the next session, there after a change
+        self.next.root().set_visible(false);
+        self.end_session.set_valign(gtk::Align::Center);
         self.end_session.set_visible(false);
         self.end_session.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
@@ -107,10 +114,10 @@ impl View {
             move |button| {
                 // nothing reaches logind before the answer
                 button.set_visible(false);
-                view.asking.set_visible(true);
+                view.ask(true);
             }
         ));
-        self.card.append(&self.end_session);
+        self.next.line.end.append(&self.end_session);
         let question = gtk::Label::builder()
             .label(power_menu::question(Action::Quit).unwrap_or_default())
             .hexpand(true)
@@ -126,21 +133,23 @@ impl View {
         ] {
             self.asking.append(widget);
         }
+        self.asking.set_margin_start(36);
+        self.next.line.strip.append(&self.asking);
         self.asking.set_visible(false);
         cancel.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
-            move |_| view.stop_asking()
+            move |_| view.ask(false)
         ));
         confirm.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
             move |_| {
-                view.stop_asking();
+                view.ask(false);
                 let Some(connection) = &view.connection else {
                     return;
                 };
-                let error = view.error.clone();
+                let error = view.end_error.clone();
                 idioma::end_session(connection, move |result| {
                     if let Err(text) = result {
                         note(&error, Some(&text));
@@ -148,9 +157,17 @@ impl View {
                 });
             }
         ));
-        self.card.append(&self.asking);
-        self.card.append(&self.error);
-        column.append(&self.card);
+        self.next.line.text.append(&self.end_error);
+        group.append(self.next.root());
+        column.append(&section);
+    }
+
+    /// The question, or the button back: the button only while the change is pending.
+    fn ask(&self, asking: bool) {
+        self.asking.set_visible(asking);
+        self.next.line.strip.set_visible(asking);
+        self.end_session
+            .set_visible(!asking && self.next.root().is_visible() && idioma::in_koema_session());
     }
 
     /// Marks the language the system has.
@@ -166,34 +183,34 @@ impl View {
         });
     }
 
-    /// Closes the question and gives the button back, if the change is still pending.
-    fn stop_asking(&self) {
-        self.asking.set_visible(false);
-        self.end_session.set_visible(self.next_session.is_visible());
-    }
-
     fn absent(&self) {
-        set_dimmed(&self.card, true);
-        self.status
-            .set_label(&gettext("O serviço de idioma do sistema não respondeu."));
+        // an empty list says nothing: the line says why there is none
+        self.list.set_visible(false);
+        self.language
+            .unavailable(Some(&gettext("O serviço de idioma do sistema não respondeu.")));
     }
 
     fn show(&self, locale: Vec<String>) {
-        set_dimmed(&self.card, false);
+        self.list.set_visible(true);
+        self.language.unavailable(None);
         let lang = idioma::messages_of(&locale);
         *self.locale.borrow_mut() = locale;
         let offered = idioma::offered(&lang);
-        self.updating.set(true);
-        for (index, choice) in self.choices.iter().enumerate() {
-            choice.set_active(Some(index) == offered);
-        }
-        self.updating.set(false);
-        let text = match (offered, lang.is_empty()) {
-            (Some(index), _) => LANGUAGES[index].1.to_owned(),
-            (None, false) => lang,
-            (None, true) => gettext("O sistema não tem idioma definido: usa o padrão (C)."),
+        // a language that is none of those offered, or none at all, is the list's first item
+        let other = match (offered, lang.is_empty()) {
+            (Some(_), _) => None,
+            (None, false) => Some(lang),
+            (None, true) => Some(gettext("O sistema não tem idioma definido: usa o padrão (C).")),
         };
-        self.status.set_label(&text);
+        let mut names: Vec<&str> = LANGUAGES.iter().map(|(_, name)| *name).collect();
+        if let Some(other) = &other {
+            names.insert(0, other);
+        }
+        self.updating.set(true);
+        self.skip.set(usize::from(other.is_some()));
+        self.list.set_model(Some(&gtk::StringList::new(&names)));
+        self.list.set_selected(offered.map_or(0, |index| index as u32));
+        self.updating.set(false);
     }
 
     /// Asks for the language `index` of [`LANGUAGES`].
@@ -202,14 +219,12 @@ impl View {
             return;
         };
         let locale = self.locale.borrow().clone();
-        // no check for "already the language" (Español on es_AR): the toggle group emits no
-        // `toggled` for its active member, so choosing the current one never gets here
         note(&self.error, None);
         let view = self.clone();
         idioma::set(connection, LANGUAGES[index].0, &locale, move |result| {
             match result {
                 Ok(()) => {
-                    view.next_session.set_visible(true);
+                    view.next.root().set_visible(true);
                     // only the Koema's own session: in the window mode it is the developer's
                     view.end_session.set_visible(idioma::in_koema_session());
                 }

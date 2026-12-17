@@ -8,7 +8,7 @@
 //! It shows nothing of the session: no notification, no window title, no power button and no
 //! media control. The session is unlocked only when the [`Authenticator`] says yes; every other
 //! way out (the compositor taking the lock back, a crash, a kill) leaves the session locked,
-//! which is koemaWM's rule and the reason there is no `unlock` outside the one below.
+//! which is Koema Comp's rule and the reason there is no `unlock` outside the one below.
 //!
 //! The password is only the entry's text: it goes to the check in one piece, and what is left
 //! of it here (the field, the copy for the check) is erased. It is never in a log or in a name a
@@ -37,7 +37,7 @@ use crate::authenticator::{Authenticator, Password, texts};
 const TEMA_PRIORITY: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER + 2;
 /// Under every Tema: one written before this screen existed still leaves it legible, and the
 /// parts the Tema does not know (the clock, the photo) have a size.
-const FALLBACK_CSS: &str = ".password-window { padding: 18px; border-radius: 12px; background: rgb(26, 31, 39); color: rgb(230, 233, 239); } \
+const FALLBACK_CSS: &str = ".password-window { padding: 18px; border-radius: 12px; background: rgb(26, 31, 39); color: rgb(241, 244, 248); } \
     .lock-clock { font-size: 72px; font-weight: 300; } \
     .lock-date { font-size: 20px; } \
     .lock-photo { border-radius: 48px; } \
@@ -168,8 +168,8 @@ fn apply_theme(themes: &Themes) {
     // to show here. A Tema that wants another look says `.lock-backdrop`.
     let accessibility = themes.accessibility();
     let (background, color) = match (themes.color_scheme(), accessibility.high_contrast) {
-        (ColorScheme::Light, false) => ("rgb(226, 230, 236)", "rgb(30, 34, 41)"),
-        (ColorScheme::Dark, false) => ("rgb(15, 18, 23)", "rgb(230, 233, 239)"),
+        (ColorScheme::Light, false) => ("rgb(243, 245, 248)", "rgb(27, 31, 36)"),
+        (ColorScheme::Dark, false) => ("rgb(22, 27, 34)", "rgb(241, 244, 248)"),
         (ColorScheme::Light, true) => ("rgb(255, 255, 255)", "rgb(0, 0, 0)"),
         (ColorScheme::Dark, true) => ("rgb(0, 0, 0)", "rgb(255, 255, 255)"),
     };
@@ -186,7 +186,7 @@ fn apply_theme(themes: &Themes) {
             ColorScheme::Light => gtk::InterfaceColorScheme::Light,
             ColorScheme::Dark => gtk::InterfaceColorScheme::Dark,
         });
-        koema_shell::accessibility::apply_to_gtk(&settings, &accessibility);
+        koema_shell::accessibility::apply_to_gtk_with(&settings, &accessibility, &themes.motion());
     }
 }
 

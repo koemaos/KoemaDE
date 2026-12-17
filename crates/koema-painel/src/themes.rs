@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use gettextrs::gettext;
-use koema_config::{appearance::Appearance, shell::Shell};
+use koema_config::shell::Shell;
 use koema_shell::theme::{self, THEMES_DIR};
 
 use crate::{Control, File, Page, ThemeChoice, preview, tema};
@@ -18,37 +18,35 @@ pub fn page(dir: &Path) -> Page {
 /// [`page`], with `installed` the apps installed, listed once for every page.
 pub fn page_among(dir: &Path, installed: &[gtk4::gio::AppInfo]) -> Page {
     let file = File::<Shell>::read(dir);
-    let scheme = koema_config::load(dir, &Appearance::default())
-        .config
-        .color_scheme;
     let mut names = theme::list(dir);
     // one chosen elsewhere (a path, a file gone) is listed too, with its error
     let chosen = &file.loaded.config.theme;
     if !chosen.is_empty() && !names.contains(chosen) {
         names.push(chosen.clone());
     }
-    let automatic = ThemeChoice {
-        value: None,
-        name: gettext("Automático"),
-        tema: tema(dir, theme::chosen("", scheme)),
-    };
-    let choices = std::iter::once(automatic)
-        .chain(names.into_iter().map(|name| ThemeChoice {
+    let choices = names
+        .into_iter()
+        .map(|name| ThemeChoice {
             tema: tema(dir, &name),
-            value: Some(name.clone()),
+            value: name.clone(),
             name,
-        }))
+        })
         .collect();
     Page {
         id: ID,
-        group: gettext("Koema Shell"),
+        group: gettext("Personalização"),
         icon: "color-select-symbolic",
         name: gettext("Temas"),
+        about: gettext(
+            "O Tema muda a Barra de Tarefas, a Ilha, os Painéis, as janelas e os aplicativos.",
+        ),
         settings: vec![file.setting(
             &["theme"],
             "applications-graphics-symbolic",
             gettext("Tema"),
-            gettext("O estilo da Barra de Tarefas, do Menu Iniciar e do calendário."),
+            gettext(
+                "O estilo da Barra de Tarefas, do Menu Iniciar e do calendário, e o claro ou escuro dos Painéis, da Moldura das janelas e dos aplicativos.",
+            ),
             Control::Themes {
                 choices,
                 folder: dir.join(THEMES_DIR),
@@ -57,4 +55,5 @@ pub fn page_among(dir: &Path, installed: &[gtk4::gio::AppInfo]) -> Page {
         preview: Some(preview(dir, installed)),
         tiling: None,
     }
+    .in_sections(vec![(0, gettext("Tema"))])
 }

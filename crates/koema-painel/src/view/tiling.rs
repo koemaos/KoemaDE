@@ -9,7 +9,7 @@ use std::{
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, gdk, glib, prelude::*};
-use koema_config::koemawm::{COMPARISONS, RuleAction, RuleChange, RuleDraft, Tiling};
+use koema_config::koema_comp::{COMPARISONS, RuleAction, RuleChange, RuleDraft, Tiling};
 use koema_painel::{
     Control, Setting,
     tiling::{RuleRow, action_name, change, comparisons},
@@ -195,7 +195,7 @@ impl RuleList {
                 let why = gtk::Label::builder()
                     .label(format!(
                         "{} {error}",
-                        gettext("O koemaWM deixa esta regra de fora:")
+                        gettext("O Koema Comp deixa esta regra de fora:")
                     ))
                     .xalign(0.0)
                     .wrap(true)
@@ -264,7 +264,7 @@ impl RuleList {
 }
 
 /// The window that makes a rule, or edits the one at `index` of the file's list, from `draft`:
-/// what it compares of a window and what it does with it. A rule koemaWM would not take is not
+/// what it compares of a window and what it does with it. A rule Koema Comp would not take is not
 /// written: the window stays, with the reason.
 fn edit_rule(painel: &Rc<Painel>, index: Option<usize>, draft: &RuleDraft) {
     let dialog = gtk::Window::builder()

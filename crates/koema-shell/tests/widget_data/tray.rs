@@ -28,7 +28,7 @@ fn shown(tray: &Tray) -> Vec<(String, Icon, String)> {
 }
 
 #[test]
-fn items_show_in_the_order_they_arrive_with_their_icon_and_tooltip() {
+fn items_show_with_their_icon_and_tooltip() {
     let mut tray = Tray::default();
     assert!(tray.shown().is_empty(), "no item, nothing shown");
     tray.update(":1.7/StatusNotifierItem", chat("chat", "Bate-papo: conectado"));
@@ -223,10 +223,16 @@ fn an_item_that_needs_attention_shows_its_attention_icon_until_it_no_longer_does
     };
     tray.update(":1.7/StatusNotifierItem", item("Active"));
     assert_eq!(shown(&tray)[0].1, named("chat"));
+    assert!(!tray.shown()[0].attention);
     assert!(tray.update(":1.7/StatusNotifierItem", item("NeedsAttention")));
     assert_eq!(shown(&tray)[0].1, named("chat-unread"));
+    assert!(
+        tray.shown()[0].attention,
+        "the Tema marks it too, in the colour of a warning"
+    );
     tray.update(":1.7/StatusNotifierItem", item("Active"));
     assert_eq!(shown(&tray)[0].1, named("chat"));
+    assert!(!tray.shown()[0].attention);
 
     // without an attention icon, its own; a Passive item still shows
     let plain = Item {
@@ -237,4 +243,64 @@ fn an_item_that_needs_attention_shows_its_attention_icon_until_it_no_longer_does
     assert_eq!(shown(&tray)[0].1, named("chat"));
     tray.update(":1.7/StatusNotifierItem", item("Passive"));
     assert_eq!(shown(&tray).len(), 1);
+}
+
+/// An item of the app whose `Id` is `id`.
+fn app(id: &str) -> Item {
+    Item {
+        id: id.into(),
+        ..chat("chat", id)
+    }
+}
+
+#[test]
+fn the_items_are_in_the_order_of_their_apps_ids_whoever_registers_first() {
+    let items = [
+        ("org.kde.StatusNotifierItem-30-1/StatusNotifierItem", "telegram"),
+        (":1.9/StatusNotifierItem", "Discord"),
+        (":1.4/StatusNotifierItem", "steam"),
+    ];
+    let order_of = |items: &[(&str, &str)]| -> Vec<String> {
+        let mut tray = Tray::default();
+        for (address, id) in items {
+            tray.update(address, app(id));
+        }
+        tray.shown().into_iter().map(|item| item.address).collect()
+    };
+    let expected = [
+        ":1.9/StatusNotifierItem",
+        ":1.4/StatusNotifierItem",
+        "org.kde.StatusNotifierItem-30-1/StatusNotifierItem",
+    ];
+    // case does not count, and the order the apps arrive in does not either
+    assert_eq!(order_of(&items), expected);
+    let mut backwards = items;
+    backwards.reverse();
+    assert_eq!(order_of(&backwards), expected);
+    let middle_first = [items[1], items[2], items[0]];
+    assert_eq!(order_of(&middle_first), expected);
+}
+
+#[test]
+fn items_of_one_app_keep_to_their_addresses_and_a_change_of_title_moves_none() {
+    let mut tray = Tray::default();
+    tray.update("b/StatusNotifierItem", app("nextcloud"));
+    tray.update("a/StatusNotifierItem", app("nextcloud"));
+    tray.update("c/StatusNotifierItem", app("dropbox"));
+    let order = |tray: &Tray| -> Vec<String> { tray.shown().into_iter().map(|item| item.address).collect() };
+    let wanted = [
+        "c/StatusNotifierItem",
+        "a/StatusNotifierItem",
+        "b/StatusNotifierItem",
+    ];
+    assert_eq!(order(&tray), wanted);
+    // a title that changes with the app's state: the order is by the id
+    tray.update(
+        "c/StatusNotifierItem",
+        Item {
+            title: "Zzz: sincronizando".into(),
+            ..app("dropbox")
+        },
+    );
+    assert_eq!(order(&tray), wanted);
 }

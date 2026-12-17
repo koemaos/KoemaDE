@@ -1,4 +1,4 @@
-//! `koemactl`: one line of words is one request to koemaWM's socket, and its reply is printed.
+//! `koemactl`: one line of words is one request to Koema Comp's socket, and its reply is printed.
 //! The format is in `docs/canal-de-consultas.md`.
 
 use std::{
@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 /// The format's version: a reply of another one is not read.
 const VERSION: u64 = 1;
-/// How long koemaWM has to answer.
+/// How long Koema Comp has to answer.
 const WAIT: Duration = Duration::from_secs(5);
 
 /// The word a command takes after its name.
@@ -36,8 +36,8 @@ impl Argument {
     }
 }
 
-/// Every command, the word it takes and a line about it: the list koemaWM accepts and
-/// `koemactl --help` shows. A test keeps it equal to koemaWM's (`koemawm::query::commands`).
+/// Every command, the word it takes and a line about it: the list Koema Comp accepts and
+/// `koemactl --help` shows. A test keeps it equal to Koema Comp's (`koema_comp::query::commands`).
 pub const COMMANDS: &[(&str, Argument, &str)] = {
     use Argument::{Layout, None, OnOff};
     &[
@@ -54,7 +54,7 @@ pub const COMMANDS: &[(&str, Argument, &str)] = {
         (
             "set-tiling-layout",
             Layout,
-            "Give the active Área de Trabalho a layout, by its name in koemawm.toml.",
+            "Give the active Área de Trabalho a layout, by its name in koema-comp.toml.",
         ),
         ("next-tiling-layout", None, "Go to the next layout."),
         ("previous-tiling-layout", None, "Go to the previous layout."),
@@ -208,7 +208,7 @@ pub const COMMANDS: &[(&str, Argument, &str)] = {
 
 /// The commands that act on the window of `--window <number>` instead of the focused one, and
 /// those that act on the Área de Trabalho of `--workspace`. A test keeps them equal to
-/// koemaWM's (`koemawm::query::commands_on`).
+/// Koema Comp's (`koema_comp::query::commands_on`).
 pub const ON_WINDOW: &[&str] = &[
     "close-window",
     "maximize-window",
@@ -267,7 +267,7 @@ pub const QUERIES: &[(&str, &str)] = &[
 pub const SUBSCRIBE: &str = "subscribe";
 pub const SUBSCRIBE_ABOUT: &str =
     "Print the whole state, then a line of JSON for each change, until stopped.";
-const NO_SOCKET: &str = "KOEMAWM_SOCKET is not set: this is not a program koemaWM started";
+const NO_SOCKET: &str = "KOEMA_COMP_SOCKET is not set: this is not a program Koema Comp started";
 
 /// The request line of `command` with the words `given` after it, or what is wrong with them.
 pub fn request(command: &str, given: &[String]) -> Result<Value, String> {
@@ -298,7 +298,7 @@ pub fn request(command: &str, given: &[String]) -> Result<Value, String> {
         }
         let value = words.next().ok_or_else(|| format!("{word} needs a value"))?;
         // an Área de Trabalho is also told by its monitor and its place there, which `run` asks
-        // koemaWM the number of
+        // Koema Comp the number of
         let place = value.rsplit_once(':');
         let place = place.is_some_and(|(monitor, place)| !monitor.is_empty() && place.parse::<u64>().is_ok());
         request[key] = match value.parse::<u64>() {
@@ -339,8 +339,8 @@ pub fn request(command: &str, given: &[String]) -> Result<Value, String> {
     Ok(request)
 }
 
-/// What `koemactl` does with `args` (its name left out) and koemaWM's `socket`, the value of
-/// `KOEMAWM_SOCKET`: what it prints goes to `out` and `err`, and its exit code is returned.
+/// What `koemactl` does with `args` (its name left out) and Koema Comp's `socket`, the value of
+/// `KOEMA_COMP_SOCKET`: what it prints goes to `out` and `err`, and its exit code is returned.
 pub fn run(args: &[String], socket: Option<&Path>, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let Some(command) = args
         .first()
@@ -418,7 +418,7 @@ pub fn run(args: &[String], socket: Option<&Path>, out: &mut dyn Write, err: &mu
 }
 
 /// The number of the Área de Trabalho at `place`, a monitor's connector and a place there
-/// counted from 1, as the rules of `koemawm.toml` count.
+/// counted from 1, as the rules of `koema-comp.toml` count.
 fn workspace_at(socket: &Path, place: &str) -> Result<Value, String> {
     let (monitor, index) = place.rsplit_once(':').expect("checked by `request`");
     let mut workspaces = ask(socket, &json!({"query": "workspaces"}))?;
@@ -431,8 +431,8 @@ fn workspace_at(socket: &Path, place: &str) -> Result<Value, String> {
         .ok_or_else(|| format!("there is no workspace {index} on {monitor}"))
 }
 
-/// Asks for the events and prints each line koemaWM sends as it arrives, the reply with the
-/// whole state first, until koemaWM closes the connection or nobody reads `out`.
+/// Asks for the events and prints each line Koema Comp sends as it arrives, the reply with the
+/// whole state first, until Koema Comp closes the connection or nobody reads `out`.
 fn subscribe(socket: &Path, out: &mut dyn Write) -> Result<(), String> {
     let io = |error: std::io::Error| format!("{}: {error}", socket.display());
     let mut stream = UnixStream::connect(socket).map_err(io)?;
@@ -442,14 +442,16 @@ fn subscribe(socket: &Path, out: &mut dyn Write) -> Result<(), String> {
     let mut lines = BufReader::new(stream);
     let mut line = String::new();
     lines.read_line(&mut line).map_err(io)?;
-    // the reply is checked as any other; the events are koemaWM's own lines
+    // the reply is checked as any other; the events are Koema Comp's own lines
     let reply: Value = match line.is_empty() {
-        true => return Err("koemaWM closed the connection without a reply".into()),
-        false => serde_json::from_str(&line).map_err(|_| format!("koemaWM's reply is not JSON: {line:?}"))?,
+        true => return Err("Koema Comp closed the connection without a reply".into()),
+        false => {
+            serde_json::from_str(&line).map_err(|_| format!("Koema Comp's reply is not JSON: {line:?}"))?
+        }
     };
     if reply["version"] != VERSION {
         return Err(format!(
-            "koemaWM's reply has version {}, and this koemactl reads {VERSION}",
+            "Koema Comp's reply has version {}, and this koemactl reads {VERSION}",
             reply["version"]
         ));
     }
@@ -467,7 +469,7 @@ fn subscribe(socket: &Path, out: &mut dyn Write) -> Result<(), String> {
     Ok(())
 }
 
-/// koemaWM's `ok` to `request`, or why there is none.
+/// Koema Comp's `ok` to `request`, or why there is none.
 fn ask(socket: &Path, request: &Value) -> Result<Value, String> {
     let io = |error: std::io::Error| format!("{}: {error}", socket.display());
     let mut stream = UnixStream::connect(socket).map_err(io)?;
@@ -477,13 +479,13 @@ fn ask(socket: &Path, request: &Value) -> Result<Value, String> {
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line).map_err(io)?;
     if line.is_empty() {
-        return Err("koemaWM closed the connection without a reply".into());
+        return Err("Koema Comp closed the connection without a reply".into());
     }
     let mut reply: Value =
-        serde_json::from_str(&line).map_err(|_| format!("koemaWM's reply is not JSON: {line:?}"))?;
+        serde_json::from_str(&line).map_err(|_| format!("Koema Comp's reply is not JSON: {line:?}"))?;
     if reply["version"] != VERSION {
         return Err(format!(
-            "koemaWM's reply has version {}, and this koemactl reads {VERSION}",
+            "Koema Comp's reply has version {}, and this koemactl reads {VERSION}",
             reply["version"]
         ));
     }

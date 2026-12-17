@@ -1,11 +1,11 @@
-//! `[tiling]` of `koemawm.toml`: the gap, the margin and the border, and
+//! `[tiling]` of `koema-comp.toml`: the gap, the margin and the border, and
 //! the rules; the layouts of `layouts/`.
 
 use std::path::{Path, PathBuf};
 
 use koema_config::{
-    koemawm::{
-        Column, CustomLayout, Koemawm, Pattern, Rule, RuleAction, RuleChange, RuleDraft, Tiling,
+    koema_comp::{
+        Column, CustomLayout, KoemaComp, Pattern, Rule, RuleAction, RuleChange, RuleDraft, Tiling,
         TilingLayout, change_rules, read_tiling_layouts, written_rules,
     },
     load,
@@ -22,13 +22,13 @@ fn config_dir(name: &str) -> PathBuf {
 fn the_file_sets_the_gap_the_margin_and_the_border() {
     let dir = config_dir("tiling-room");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[tiling]\ngap = 0\nmargin = 100\nborder_width = 16\nborder_active = \"#0000FF\"\n\
          border_unfocused = \"#010203\"\nborder_monocle = \"#ff0000\"\nborder_floating = \"#00ff00\"\n\
          tab_active = \"#123456\"\ntab_active_text = \"#fefefe\"\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     assert_eq!(
         loaded.config.tiling,
@@ -50,16 +50,16 @@ fn the_file_sets_the_gap_the_margin_and_the_border() {
 #[test]
 fn an_invalid_value_is_an_error_of_its_key_which_keeps_the_value_in_force() {
     let dir = config_dir("tiling-room-invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         tiling: Tiling {
             gap: 4,
             border_active: [1, 1, 1],
             ..Tiling::default()
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[tiling]\ngap = -1\nmargin = 101\nborder_width = 17\nborder_active = \"blue\"\n\
          border_monocle = \"#ff00\"\ntab_active = \"azul\"\ntab_active_text = 3\n",
     )
@@ -209,14 +209,14 @@ fn both_fields_must_match_and_the_first_rule_matching_decides() {
 fn the_file_gives_the_rules_in_its_order() {
     let dir = config_dir("tiling-rules");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[[tiling.rules]]\napp_id = \"org.gnome.Calculator\"\naction = \"float\"\n\n\
          [[tiling.rules]]\napp_id = { starts_with = \"org.kde.\" }\ntitle = { regex = \"^Abrir\" }\naction = \"ignore\"\n\n\
          [[tiling.rules]]\ntitle = { equals = \"Steam\" }\naction = \"float\"\n\n\
          [[tiling.rules]]\napp_id = { ends_with = \".exe\" }\ntitle = { contains = \"Setup\" }\naction = \"float\"\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     assert_eq!(loaded.warnings, vec![]);
     assert_eq!(
@@ -248,7 +248,7 @@ fn the_file_gives_the_rules_in_its_order() {
 fn an_invalid_rule_is_an_error_with_its_number_and_the_others_stay() {
     let dir = config_dir("tiling-rules-invalid");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[[tiling.rules]]\napp_id = \"a\"\naction = \"float\"\n\
          [[tiling.rules]]\napp_id = \"b\"\nclass = \"b\"\naction = \"float\"\n\
          [[tiling.rules]]\napp_id = \"c\"\naction = \"tile\"\n\
@@ -259,7 +259,7 @@ fn an_invalid_rule_is_an_error_with_its_number_and_the_others_stay() {
          [[tiling.rules]]\ntitle = \"h\"\naction = \"ignore\"\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     let errors: Vec<_> = loaded
         .errors
         .iter()
@@ -303,14 +303,14 @@ fn an_invalid_rule_is_an_error_with_its_number_and_the_others_stay() {
 #[test]
 fn rules_that_are_not_a_list_keep_the_ones_in_force() {
     let dir = config_dir("tiling-rules-not-a-list");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         tiling: Tiling {
             rules: vec![rule(Some(pattern("equals", "a")), None, RuleAction::Float)],
             ..Tiling::default()
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
-    std::fs::write(dir.join("koemawm.toml"), "[tiling]\nrules = 3\n").unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), "[tiling]\nrules = 3\n").unwrap();
     let loaded = load(&dir, &in_force);
     assert_eq!(loaded.config, in_force);
     assert_eq!(loaded.errors.len(), 1);
@@ -327,7 +327,7 @@ fn rules_that_are_not_a_list_keep_the_ones_in_force() {
 fn a_rule_may_give_an_area_alone_or_with_an_action_from_1_to_10() {
     let dir = config_dir("tiling-rules-workspace");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[[tiling.rules]]\napp_id = \"a\"\nworkspace = 2\n\
          [[tiling.rules]]\napp_id = \"b\"\naction = \"float\"\nworkspace = 10\n\
          [[tiling.rules]]\napp_id = \"c\"\nworkspace = 11\n\
@@ -335,7 +335,7 @@ fn a_rule_may_give_an_area_alone_or_with_an_action_from_1_to_10() {
          [[tiling.rules]]\napp_id = \"e\"\nworkspace = \"2\"\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     let errors: Vec<_> = loaded
         .errors
         .iter()
@@ -493,16 +493,16 @@ fn each_valid_file_of_the_folder_is_a_layout_and_each_invalid_one_an_error() {
 }
 
 /// `default_layout` takes the name of a layout of `layouts/`, with its line,
-/// which only koemaWM, reading the folder, finds; a name must be a text, not empty.
+/// which only Koema Comp, reading the folder, finds; a name must be a text, not empty.
 #[test]
 fn the_default_layout_may_name_a_layout_of_the_folder() {
     let dir = config_dir("tiling-default-custom");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[tiling]\ngap = 0\ndefault_layout = \"leitura\"\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     let tiling = loaded.config.tiling;
     assert_eq!(tiling.default_layout.name(), "leitura");
@@ -511,8 +511,8 @@ fn the_default_layout_may_name_a_layout_of_the_folder() {
 
     for wrong in ["\"\"", "3"] {
         let text = format!("[tiling]\ndefault_layout = {wrong}\n");
-        std::fs::write(dir.join("koemawm.toml"), text).unwrap();
-        let loaded = load(&dir, &Koemawm::default());
+        std::fs::write(dir.join("koema-comp.toml"), text).unwrap();
+        let loaded = load(&dir, &KoemaComp::default());
         assert_eq!(loaded.config.tiling.default_layout, TilingLayout::Bsp);
         let reasons: Vec<_> = loaded.errors.iter().map(|e| e.reason.as_str()).collect();
         assert_eq!(
@@ -541,13 +541,13 @@ fn written(file: &Path) -> Vec<(RuleDraft, Option<String>)> {
     rules.into_iter().map(|rule| (rule.draft, rule.error)).collect()
 }
 
-/// The editor's list is the file's, in its order, a rule koemaWM leaves out
+/// The editor's list is the file's, in its order, a rule Koema Comp leaves out
 /// among the others with the reason the Faixa de erros gives after its number, and what of it
 /// could be read.
 #[test]
 fn the_rules_of_the_file_are_listed_in_its_order_the_invalid_ones_with_their_reason() {
     let dir = config_dir("tiling-written");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     assert_eq!(written(&file), [], "no file");
     std::fs::write(
         &file,
@@ -587,7 +587,7 @@ fn the_rules_of_the_file_are_listed_in_its_order_the_invalid_ones_with_their_rea
         ]
     );
     // the same reasons, after each rule's number, are the file's errors
-    let reasons: Vec<_> = (load(&dir, &Koemawm::default()).errors.into_iter())
+    let reasons: Vec<_> = (load(&dir, &KoemaComp::default()).errors.into_iter())
         .map(|error| error.reason)
         .collect();
     assert_eq!(
@@ -613,7 +613,7 @@ fn the_rules_of_the_file_are_listed_in_its_order_the_invalid_ones_with_their_rea
 #[test]
 fn a_change_to_the_rules_keeps_the_rest_of_the_file_and_each_rules_comment() {
     let dir = config_dir("tiling-change-rules");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let start = "# o meu arquivo\n\
                  [tiling]\ngap = 4 # justo\n\n\
                  # a calculadora\n[[tiling.rules]]\napp_id = \"calc\" # exato\naction = \"float\"\n\n\
@@ -658,7 +658,7 @@ fn a_change_to_the_rules_keeps_the_rest_of_the_file_and_each_rules_comment() {
     assert_eq!(read(), replaced);
     assert_eq!(written(&file)[1], (new, None));
 
-    // one koemaWM would not take is not written, with its reason
+    // one Koema Comp would not take is not written, with its reason
     for (wrong, reason) in [
         (
             draft("regex", "(", RuleAction::Float),
@@ -710,7 +710,7 @@ fn a_change_to_the_rules_keeps_the_rest_of_the_file_and_each_rules_comment() {
     );
     assert!(text.ends_with("[frame]\nshadow = false\n"), "{text}");
     assert!(!text.contains("rules"), "{text}");
-    assert_eq!(load(&dir, &Koemawm::default()).errors, vec![]);
+    assert_eq!(load(&dir, &KoemaComp::default()).errors, vec![]);
 }
 
 /// The first rule of a file that begins with a comment, a file with no
@@ -718,7 +718,7 @@ fn a_change_to_the_rules_keeps_the_rest_of_the_file_and_each_rules_comment() {
 #[test]
 fn the_rules_change_in_a_file_with_none_and_a_rule_written_again_is_the_same() {
     let dir = config_dir("tiling-change-first");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let one = draft("equals", "a", RuleAction::Float);
     change_rules(&file, RuleChange::Add(one.clone())).unwrap();
     let text = std::fs::read_to_string(&file).unwrap();
@@ -727,7 +727,7 @@ fn the_rules_change_in_a_file_with_none_and_a_rule_written_again_is_the_same() {
     std::fs::write(&file, "[frame]\nshadow = false\n\n[tiling]\nrules = []\n").unwrap();
     change_rules(&file, RuleChange::Add(one.clone())).unwrap();
     assert_eq!(written(&file), [(one.clone(), None)]);
-    assert_eq!(load(&dir, &Koemawm::default()).errors, vec![]);
+    assert_eq!(load(&dir, &KoemaComp::default()).errors, vec![]);
 
     // the file's first comment is the first rule's: it goes with it
     let start = "# as regras\n[[tiling.rules]]\napp_id = \"a\"\naction = \"float\"\n\n\
@@ -764,11 +764,11 @@ fn the_rules_change_in_a_file_with_none_and_a_rule_written_again_is_the_same() {
                  [[tiling.rules]]\ntitle = { contains = \"c\" }\naction = \"float\"\nworkspace = 10\n\
                  [[tiling.rules]]\ntitle = { regex = \"^r.*$\" }\naction = \"ignore\"\n";
     std::fs::write(&file, every).unwrap();
-    let before = load(&dir, &Koemawm::default()).config.tiling.rules;
+    let before = load(&dir, &KoemaComp::default()).config.tiling.rules;
     assert_eq!(before.len(), 5);
     for (index, (draft, error)) in written(&file).into_iter().enumerate() {
         assert_eq!(error, None);
         change_rules(&file, RuleChange::Replace(index, draft)).unwrap();
     }
-    assert_eq!(load(&dir, &Koemawm::default()).config.tiling.rules, before);
+    assert_eq!(load(&dir, &KoemaComp::default()).config.tiling.rules, before);
 }

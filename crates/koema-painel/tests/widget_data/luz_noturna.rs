@@ -1,4 +1,4 @@
-//! The Luz noturna page: `koemawm.toml`'s `[night_light]` goes in, the four cards come out.
+//! The Luz noturna page: `koema-comp.toml`'s `[night_light]` goes in, the four cards come out.
 
 use koema_config::toml_edit::value;
 use koema_painel::{Control, change, luz_noturna, search};
@@ -12,7 +12,7 @@ fn without_the_file_the_four_cards_show_the_defaults_and_only_the_mode_is_not_di
         (page.id, page.group.as_str(), page.name.as_str(), page.icon),
         (
             "luz-noturna",
-            "Dispositivos do compositor",
+            "Dispositivos",
             "Luz noturna",
             "night-light-symbolic"
         )
@@ -46,7 +46,7 @@ fn without_the_file_the_four_cards_show_the_defaults_and_only_the_mode_is_not_di
 fn the_schedule_lights_the_times_and_a_time_of_the_file_is_in_the_list_all_the_same() {
     let dir = config_dir("luz-schedule");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[night_light]\nmode = \"schedule\"\nfrom = \"21:10\"\n",
     )
     .unwrap();
@@ -61,18 +61,18 @@ fn the_schedule_lights_the_times_and_a_time_of_the_file_is_in_the_list_all_the_s
     assert_eq!(times[0].0, "00:00");
 
     // "on": the times wait, the intensity does not
-    std::fs::write(dir.join("koemawm.toml"), "[night_light]\nmode = \"on\"\n").unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), "[night_light]\nmode = \"on\"\n").unwrap();
     let page = luz_noturna::page(&dir);
     assert!(page.settings[1].dimmed.is_some() && page.settings[3].dimmed.is_none());
 }
 
 #[test]
-fn the_cards_write_their_keys_in_place_and_koemawm_reads_them() {
+fn the_cards_write_their_keys_in_place_and_koema_comp_reads_them() {
     let dir = config_dir("luz-write");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     std::fs::write(
         &file,
-        "# o meu koemaWM\n[night_light]\nmode = \"schedule\" # sempre\n",
+        "# o meu Koema Comp\n[night_light]\nmode = \"schedule\" # sempre\n",
     )
     .unwrap();
     let page = luz_noturna::page(&dir);
@@ -81,10 +81,10 @@ fn the_cards_write_their_keys_in_place_and_koemawm_reads_them() {
     change(&dir, option("temperature"), Some(value(3000))).unwrap();
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(
-        text.contains("# o meu koemaWM") && text.contains("mode = \"schedule\" # sempre"),
+        text.contains("# o meu Koema Comp") && text.contains("mode = \"schedule\" # sempre"),
         "{text}"
     );
-    let light = koema_config::load(&dir, &koema_config::koemawm::Koemawm::default())
+    let light = koema_config::load(&dir, &koema_config::koema_comp::KoemaComp::default())
         .config
         .night_light;
     assert_eq!((light.to, light.temperature), (7 * 60 + 30, 3000));

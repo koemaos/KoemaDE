@@ -1,7 +1,7 @@
-//! The Teclado page: `koemawm.toml`, a registry of XKB and what koemaWM answers go in, its cards
+//! The Teclado page: `koema-comp.toml`, a registry of XKB and what Koema Comp answers go in, its cards
 //! come out; and the registry as it is read from a rules file of XKB.
 
-use koema_config::koemawm::Layout;
+use koema_config::koema_comp::Layout;
 use koema_painel::{
     Control, Page, Setting, keyboard,
     query::Running,
@@ -171,10 +171,7 @@ fn without_the_file_no_layout_is_chosen_and_the_systems_holds() {
         ..Running::default()
     };
     let page = keyboard::page(&dir, Some(&running), registry());
-    assert_eq!(
-        (page.id, page.group.as_str()),
-        ("keyboard", "Dispositivos do compositor")
-    );
+    assert_eq!((page.id, page.group.as_str()), ("keyboard", "Dispositivos"));
     let shown: Vec<_> = page
         .settings
         .iter()
@@ -220,7 +217,7 @@ fn without_the_file_no_layout_is_chosen_and_the_systems_holds() {
 fn the_chosen_layouts_and_options_show_by_name_and_one_xkb_lacks_is_marked() {
     let dir = config_dir("keyboard-file");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[keyboard]\nlayouts = [{ layout = \"br\", variant = \"dvorak\" }, { layout = \"us\" }, \
          { layout = \"br\", variant = \"abnt3\" }]\noptions = [\"caps:escape\", \"caps:nope\"]\n",
     )
@@ -262,7 +259,7 @@ fn the_chosen_layouts_and_options_show_by_name_and_one_xkb_lacks_is_marked() {
 fn the_search_finds_by_name_or_xkb_name_whatever_the_case_and_accents_leaving_out_the_chosen() {
     let dir = config_dir("keyboard-search");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[keyboard]\nlayouts = [{ layout = \"br\" }]\n",
     )
     .unwrap();
@@ -289,10 +286,10 @@ fn four_layouts_fill_the_list() {
     let dir = config_dir("keyboard-full");
     let four = "[keyboard]\nlayouts = [{ layout = \"us\" }, { layout = \"br\" }, \
                 { layout = \"br\", variant = \"dvorak\" }, { layout = \"de\" }]\n";
-    std::fs::write(dir.join("koemawm.toml"), four).unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), four).unwrap();
     let page = keyboard::page(&dir, None, registry());
     assert!(list(&page, &["keyboard", "layouts"]).is_full());
-    std::fs::write(dir.join("koemawm.toml"), "").unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), "").unwrap();
     let page = keyboard::page(&dir, None, registry());
     assert!(!list(&page, &["keyboard", "layouts"]).is_full());
 }
@@ -321,7 +318,7 @@ fn without_the_registry_a_written_list_can_still_go_back_to_its_default() {
     )));
     let dir = config_dir("keyboard-no-registry-written");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[keyboard]\noptions = [\"caps:escape\"]\n",
     )
     .unwrap();
@@ -337,7 +334,7 @@ fn without_the_registry_a_written_list_can_still_go_back_to_its_default() {
 fn an_invalid_value_shows_why_on_its_card_and_a_list_in_error_is_dimmed() {
     let dir = config_dir("keyboard-invalid");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[keyboard]\nrepeat_delay = 5\noptions = [\"caps:escape\", 3]\n",
     )
     .unwrap();
@@ -358,7 +355,7 @@ fn an_invalid_value_shows_why_on_its_card_and_a_list_in_error_is_dimmed() {
     );
     assert_eq!(
         dimmed.leads_to,
-        Some(koema_painel::Lead::File(dir.join("koemawm.toml")))
+        Some(koema_painel::Lead::File(dir.join("koema-comp.toml")))
     );
     assert!(option(&page, &["keyboard", "repeat_rate"]).error.is_none());
 }

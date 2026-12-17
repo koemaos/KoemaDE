@@ -13,9 +13,10 @@ pub const ID: &str = "network";
 pub fn page() -> Page {
     Page {
         id: ID,
-        group: gettext("Sistema"),
+        group: gettext("Rede"),
         icon: "network-wireless-symbolic",
         name: gettext("Rede"),
+        about: gettext("O Wi-Fi, o cabo e as redes que você já usou."),
         settings: Vec::new(),
         preview: None,
         tiling: None,

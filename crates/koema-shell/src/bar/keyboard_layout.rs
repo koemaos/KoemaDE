@@ -1,4 +1,4 @@
-//! The real source of the Ilha's keyboard layout: what koemaWM tells of the keyboard, shown on
+//! The real source of the Ilha's keyboard layout: what Koema Comp tells of the keyboard, shown on
 //! every view of it as [`koema_shell::keyboard_layout`] says, and a click's request for the next.
 
 use std::{
@@ -9,23 +9,23 @@ use std::{
 use gtk4::{self as gtk, glib, prelude::*};
 use koema_shell::{keyboard_layout, zones};
 
-use crate::koemawm::Koemawm;
+use crate::koema_comp::KoemaComp;
 
 #[derive(Clone)]
 pub struct KeyboardLayouts {
-    koemawm: Weak<Koemawm>,
+    koema_comp: Weak<KoemaComp>,
     views: Rc<RefCell<Vec<glib::WeakRef<gtk::Button>>>>,
 }
 
 impl KeyboardLayouts {
-    /// Follows what `koemawm` tells, from now on.
-    pub fn start(koemawm: &Rc<Koemawm>) -> Self {
+    /// Follows what `koema-comp` tells, from now on.
+    pub fn start(koema_comp: &Rc<KoemaComp>) -> Self {
         let layouts = Self {
-            koemawm: Rc::downgrade(koemawm),
+            koema_comp: Rc::downgrade(koema_comp),
             views: Rc::default(),
         };
         let shown = layouts.clone();
-        koemawm.on_keyboard_and_monitors(move || shown.show());
+        koema_comp.on_keyboard_and_monitors(move || shown.show());
         layouts
     }
 
@@ -40,8 +40,8 @@ impl KeyboardLayouts {
     }
 
     fn shown(&self) -> Option<keyboard_layout::Shown> {
-        let koemawm = self.koemawm.upgrade()?;
-        keyboard_layout::shown(&koemawm.received.borrow().keyboard_and_monitors)
+        let koema_comp = self.koema_comp.upgrade()?;
+        keyboard_layout::shown(&koema_comp.received.borrow().keyboard_and_monitors)
     }
 
     fn show(&self) {
@@ -54,12 +54,12 @@ impl KeyboardLayouts {
     }
 
     fn click(&self) {
-        let Some(koemawm) = self.koemawm.upgrade() else {
+        let Some(koema_comp) = self.koema_comp.upgrade() else {
             return;
         };
-        let next = keyboard_layout::after_click(&koemawm.received.borrow().keyboard_and_monitors);
+        let next = keyboard_layout::after_click(&koema_comp.received.borrow().keyboard_and_monitors);
         if let Some(next) = next {
-            koemawm.set_keyboard_layout(next);
+            koema_comp.set_keyboard_layout(next);
         }
     }
 }

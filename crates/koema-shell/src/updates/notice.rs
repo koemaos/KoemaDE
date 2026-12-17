@@ -12,7 +12,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeSet, HashMap},
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     time::Duration,
 };
@@ -78,6 +78,22 @@ struct Inner {
 }
 
 impl Notice {
+    /// [`Notice::start`], unless the `shell.toml` of the configuration folder `config` says
+    /// `updates_notice = false`: then nothing is watched and PackageKit is never asked (a system
+    /// that runs from an installation image has nothing to update).
+    // shortcut: the key is read once, here: a change holds from the next login; follow the file as the clock's key is followed if anyone needs it at once
+    pub fn start_if_wanted(
+        config: &Path,
+        session: &gio::DBusConnection,
+        system: Option<&gio::DBusConnection>,
+        timing: Timing,
+        memory: Option<PathBuf>,
+        opener: impl Fn() + 'static,
+    ) -> Option<Self> {
+        let shell = koema_config::load(config, &koema_config::shell::Shell::default()).config;
+        (shell.updates_notice).then(|| Self::start(session, system, timing, memory, opener))
+    }
+
     /// Starts watching PackageKit on `system` (none: nothing is ever looked for) and posting on
     /// `session`; `opener` is what the click on the Notificação does. What was told of is read
     /// from and kept in the file `memory` (none: only for this run).

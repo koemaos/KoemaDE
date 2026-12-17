@@ -7,13 +7,16 @@
 
 mod acessibilidade;
 mod animations;
+mod animations_preview;
 mod aplicativos;
 mod appearance;
 mod effects;
 mod energia;
 mod escolher_tela;
+mod inventory;
 mod island;
 mod keyboard;
+mod layout;
 mod luz_noturna;
 mod monitors;
 mod mouse;
@@ -24,6 +27,7 @@ mod sobre;
 mod taskbar;
 mod themes;
 mod tiling;
+mod tiling_live;
 mod windows;
 
 use std::path::PathBuf;

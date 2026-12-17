@@ -1,9 +1,9 @@
-//! `[shortcuts]` of `koemawm.toml`: koemaWM's actions, the keys of each, the user's own
+//! `[shortcuts]` of `koema-comp.toml`: Koema Comp's actions, the keys of each, the user's own
 //! shortcuts that run a command, and the programs the shortcuts open.
 //!
 //! Keys are written as `"Mod+Shift+E"`: modifiers from `Mod`, `Super`, `Alt`, `Ctrl` and
 //! `Shift`, then the name of an XKB key, all without regard to case. `Mod` is the run mode's
-//! [`Modifier`], so the same file works in koemaWM's window and in the real session. `""` is no
+//! [`Modifier`], so the same file works in Koema Comp's window and in the real session. `""` is no
 //! shortcut.
 
 use std::fmt;
@@ -12,7 +12,7 @@ use gettextrs::gettext;
 use toml_edit::{Array, ArrayOfTables, Item, Table, value};
 use xkbcommon::xkb;
 
-use crate::{koemawm::shortcut_key, noop};
+use crate::{koema_comp::shortcut_key, noop};
 pub use xkbcommon::xkb::Keysym;
 
 /// The key that `Mod` stands for, chosen by the run mode: Alt in a window inside another
@@ -95,7 +95,7 @@ impl Keys {
         Ok(keys)
     }
 
-    /// As koemaWM matches them in the mode whose `Mod` is `modifier`.
+    /// As Koema Comp matches them in the mode whose `Mod` is `modifier`.
     pub fn resolved(self, modifier: Modifier) -> Self {
         Keys {
             main: false,
@@ -130,11 +130,11 @@ impl Keys {
     }
 }
 
-/// The key of a combination as koemaWM matches it, for the key whose unshifted keysym in each
+/// The key of a combination as Koema Comp matches it, for the key whose unshifted keysym in each
 /// layout of the keymap is `by_layout`, `active` being the layout in use: that layout's, if it
 /// is ASCII or no character; else the first other layout's that is a printable ASCII character;
 /// else the active one's. The rule of Smithay's `raw_latin_sym_or_raw_current_sym`, which
-/// koemaWM's filter uses: on AZERTY the key 1 is `ampersand`, and on a Russian layout beside a
+/// Koema Comp's filter uses: on AZERTY the key 1 is `ampersand`, and on a Russian layout beside a
 /// Latin one the key A is `a`.
 pub fn matched_key(by_layout: &[Keysym], active: usize) -> Keysym {
     let Some(&own) = by_layout.get(active) else {
@@ -213,7 +213,7 @@ const fn mods(main: bool, ctrl: bool, shift: bool, key: Keysym) -> Option<Keys> 
 }
 
 /// Calls `$callback!` with its tokens, a `;`, then each action as `Variant "name" "description",`:
-/// the one list the enum and the keys of `koemawm.toml` are made from.
+/// the one list the enum and the keys of `koema-comp.toml` are made from.
 macro_rules! with_actions {
     ($callback:ident ! ($($args:tt)*)) => {
         $callback! { $($args)* ;
@@ -264,6 +264,7 @@ macro_rules! with_actions {
             StackMovePrevious "stack_move_previous" noop("Leva a janela ativa uma posição atrás na ordem da pilha dela, numa Área em Tiling."),
             ToggleStackNewWindows "toggle_stack_new_windows" noop("Liga ou desliga, na Área de Trabalho atual, o modo em que cada janela nova entra na pilha da janela ativa, numa Área em Tiling."),
             FocusTaskbar "focus_taskbar" noop("Leva o teclado à Barra de Tarefas do monitor: as setas andam pelos itens dela, Enter faz o clique e Esc devolve o teclado à janela; apertado de novo, também devolve."),
+            FocusIsland "focus_island" noop("Leva o teclado à Ilha do monitor: Tab e as setas andam pelos Widgets, Enter faz o clique, cima e baixo mudam o valor de quem tem roda e Esc devolve o teclado à janela; apertado de novo, também devolve."),
             ShowDesktop "show_desktop" noop("Mostra a área de trabalho: minimiza todas as janelas à vista da Área de Trabalho do monitor; pedida de novo, devolve as mesmas janelas."),
             ShowShortcuts "show_shortcuts" noop("Abre o Painel de Configurações na lista de todos os atalhos. Padrão: Mod+Shift+A."),
             SwitchWindows "switch_windows" noop("Alterna entre as janelas de todas as Áreas de Trabalho, a usada mais recentemente primeiro: segure o modificador e aperte a tecla de novo para avançar (com Shift, para voltar); soltar o modificador escolhe a janela e Esc cancela. Padrão: Alt+Tab na sessão real; no modo janela, Mod+Ctrl+Tab, porque o Alt+Tab é do sistema hospedeiro."),
@@ -291,7 +292,7 @@ pub(crate) use with_actions;
 
 macro_rules! define_actions {
     (; $($action:ident $name:literal $description:expr,)*) => {
-        /// What a shortcut of koemaWM does.
+        /// What a shortcut of Koema Comp does.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum Action {
             $($action,)*
@@ -339,7 +340,7 @@ impl Action {
             Action::NextWorkspace => mods(true, true, false, Keysym::Right),
             Action::MoveWindowToPreviousWorkspace => mods(true, true, true, Keysym::Left),
             Action::MoveWindowToNextWorkspace => mods(true, true, true, Keysym::Right),
-            // Ctrl + Alt + F4 switches the host's TTY before koemaWM's window sees it
+            // Ctrl + Alt + F4 switches the host's TTY before Koema Comp's window sees it
             Action::RemoveWorkspace if window => mods(true, true, false, Keysym::w),
             Action::RemoveWorkspace => mods(true, true, false, Keysym::F4),
             // the real session taps Super: Super + S stays the app's
@@ -362,7 +363,7 @@ impl Action {
             Action::ShrinkHorizontally => mods(true, false, false, Keysym::minus),
             Action::GrowVertically => mods(true, false, true, Keysym::equal),
             Action::ShrinkVertically => mods(true, false, true, Keysym::minus),
-            // Alt + Space opens the Plasma's KRunner before koemaWM's window sees it
+            // Alt + Space opens the Plasma's KRunner before Koema Comp's window sees it
             Action::NextTilingLayout if window => mods(true, true, false, Keysym::space),
             Action::NextTilingLayout => mods(true, false, false, Keysym::space),
             Action::PreviousTilingLayout => mods(true, false, true, Keysym::space),
@@ -382,6 +383,7 @@ impl Action {
             Action::ToggleStackNewWindows => mods(true, true, false, Keysym::a),
             Action::ShowDesktop => mods(true, false, false, Keysym::d),
             Action::FocusTaskbar => mods(true, false, false, Keysym::b),
+            Action::FocusIsland => mods(true, false, true, Keysym::b),
             Action::ShowShortcuts => mods(true, false, true, Keysym::a),
             Action::ToggleScreenReader if window => None,
             Action::ToggleScreenReader => Some(Keys {
@@ -417,7 +419,7 @@ impl Action {
     }
 
     /// Whether its default yields to a shortcut the file gives its keys: the Tiling's, the
-    /// lock's, show-desktop's, the taskbar's, the media keys' and the screenshots', which came after users had files.
+    /// lock's, show-desktop's, the taskbar's and the Ilha's, the media keys' and the screenshots', which came after users had files.
     pub const fn yields(self) -> bool {
         self.is_tiling()
             || self.is_media_key()
@@ -430,6 +432,7 @@ impl Action {
                 Action::Lock
                     | Action::ShowDesktop
                     | Action::FocusTaskbar
+                    | Action::FocusIsland
                     | Action::ShowShortcuts
                     | Action::ToggleScreenReader
                     | Action::SwitchWindows
@@ -550,7 +553,7 @@ impl Shortcuts {
         }
     }
 
-    /// Every shortcut in force, its keys [resolved](Keys::resolved) as koemaWM matches them.
+    /// Every shortcut in force, its keys [resolved](Keys::resolved) as Koema Comp matches them.
     pub fn bound(&self) -> impl Iterator<Item = (Keys, Bound)> + '_ {
         let actions = Action::ALL
             .iter()
@@ -656,7 +659,7 @@ pub(crate) fn check(
     let mut errors = Vec::new();
     let mut custom_lines = Vec::new();
     if let Some(item) = section.and_then(|section| section.get("custom")) {
-        match crate::koemawm::tables(item) {
+        match crate::koema_comp::tables(item) {
             Some(tables) => {
                 for table in tables {
                     let at = table.span().map(|span| line(span.start));

@@ -1,6 +1,6 @@
 //! A fake app with a tray icon and its menu, as libdbusmenu or Qt export them, on a private
 //! D-Bus bus: for the tray's own tests, on the test's main context, and for the ones with
-//! koemaWM, on a thread of its own ([`on_its_own_thread`]).
+//! Koema Comp, on a thread of its own ([`on_its_own_thread`]).
 
 use std::{
     cell::{Cell, RefCell},
@@ -74,9 +74,13 @@ pub struct FakeApp {
     pub connection: gio::DBusConnection,
     /// The address the tray knows the item by.
     pub address: String,
+    /// The `Id` it gives: the app's own identifier.
+    pub id: Rc<RefCell<String>>,
     pub icon_name: Rc<RefCell<String>>,
     pub tooltip: Rc<RefCell<String>>,
     pub status: Rc<RefCell<String>>,
+    /// The icon the item shows while its status is `NeedsAttention`.
+    pub attention_icon: Rc<RefCell<String>>,
     pub activations: Rc<Cell<u32>>,
     /// How many times the tray read all its properties.
     pub reads: Rc<Cell<u32>>,
@@ -102,9 +106,11 @@ impl FakeApp {
             }
             Registration::ByPath => (path.to_owned(), format!("{unique}{path}")),
         };
+        let id = Rc::new(RefCell::new(String::from("fake-chat")));
         let icon_name = Rc::new(RefCell::new(String::from("chat")));
         let tooltip = Rc::new(RefCell::new(String::from("Bate-papo")));
         let status = Rc::new(RefCell::new(String::from("Active")));
+        let attention_icon = Rc::new(RefCell::new(String::from("chat-alert")));
         let activations = Rc::new(Cell::new(0));
         let reads = Rc::new(Cell::new(0));
         let item_is_menu = Rc::new(Cell::new(false));
@@ -123,22 +129,24 @@ impl FakeApp {
                 }
             })
             .property({
-                let (icon_name, tooltip, item_is_menu, reads, status) = (
+                let (id, icon_name, tooltip, item_is_menu, reads, status, attention_icon) = (
+                    id.clone(),
                     icon_name.clone(),
                     tooltip.clone(),
                     item_is_menu.clone(),
                     reads.clone(),
                     status.clone(),
+                    attention_icon.clone(),
                 );
                 move |_, _, _, _, property| match property {
                     // read once per GetAll
                     "Id" => {
                         reads.set(reads.get() + 1);
-                        "fake-chat".to_variant()
+                        id.borrow().to_variant()
                     }
                     "Title" => "Bate-papo".to_variant(),
                     "Status" => status.borrow().to_variant(),
-                    "AttentionIconName" => "chat-alert".to_variant(),
+                    "AttentionIconName" => attention_icon.borrow().to_variant(),
                     "IconName" => icon_name.borrow().to_variant(),
                     "IconPixmap" => pixmaps.to_variant(),
                     "ToolTip" => (
@@ -192,9 +200,11 @@ impl FakeApp {
         Self {
             connection,
             address,
+            id,
             icon_name,
             tooltip,
             status,
+            attention_icon,
             activations,
             reads,
             item_is_menu,

@@ -57,7 +57,16 @@ const XML: &str = r#"<node>
   <property name="AccountType" type="i" access="read"/>
   <signal name="Changed"/>
 </interface>
+<interface name="com.endlessm.ParentalControls.AppFilter">
+  <property name="AppFilter" type="(bas)" access="readwrite"/>
+  <property name="OarsFilter" type="(sa{ss})" access="readwrite"/>
+  <property name="AllowUserInstallation" type="b" access="readwrite"/>
+  <property name="AllowSystemInstallation" type="b" access="readwrite"/>
+</interface>
 </node>"#;
+
+/// malcontent's interface on the users: a user has it only when a test gives it.
+pub const PARENTAL: &str = "com.endlessm.ParentalControls.AppFilter";
 
 /// What the fake saw of one `SetIconFile`, at the moment it was called.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +98,18 @@ pub struct Script {
     pub passwords: Vec<(String, String)>,
     /// What `SetPasswordMode` was asked, by the account's login name.
     pub modes: Vec<(String, i32)>,
+    /// Each property of malcontent's interface that was set, as `Properties.Set` asked: the
+    /// account's object path, the name, and whether the call allowed the interactive authorization.
+    pub sets: Vec<(String, String, bool)>,
+    /// What `GetAll` of malcontent's interface answers instead of the real values: the whole
+    /// reply's body, `(a{sv})` or anything a hostile service would say.
+    pub answer: Option<Variant>,
+    /// What `GetAll` of malcontent's interface is answered with instead: a D-Bus error's name.
+    pub get_error: Option<&'static str>,
+    /// `GetAll` of malcontent's interface is never answered (a service that is stuck).
+    pub hang: bool,
+    /// `FindUserById`, the first question, is never answered either.
+    pub stuck: bool,
 }
 
 /// The change methods, which the flags are noted of.
@@ -143,10 +164,10 @@ impl Accounts {
                         .unwrap_or_default()
                 };
                 match call.method.as_str() {
-                    "FindUserById" if one(0).get::<i64>() == Some(i64::from(uid)) => call
+                    "FindUserById" if find_uid(service, one(0).get::<i64>().unwrap_or(-1)).is_some() => call
                         .invocation
                         .return_value(Some(&Variant::tuple_from_iter([ObjectPath::try_from(
-                            own_path.clone(),
+                            find_uid(service, one(0).get::<i64>().unwrap_or(-1)).unwrap(),
                         )
                         .unwrap()
                         .to_variant()]))),
@@ -285,7 +306,7 @@ impl Accounts {
                         .return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", other),
                 }
             }),
-            set: Box::new(|_, _, _, _, _| false),
+            set: Box::new(|_, _, interface, _, _| interface == PARENTAL),
         };
         let user = user_properties(uid, user_name, real_name, administrator);
         let tree = Tree::from([
@@ -298,16 +319,65 @@ impl Accounts {
         let service = Service::start(address, ACCOUNTS, "/fake", XML, tree, behaviour);
         // the flags of each change asked, as the message came: only the connection sees them
         let record = script.clone();
+        let garbled = Arc::new(Mutex::new(Vec::<u32>::new()));
         service.run(move |service| {
-            service.connection().add_filter(move |_, message, incoming| {
+            service.connection().add_filter(move |connection, message, incoming| {
                 let member = message.member();
-                if incoming && member.as_deref().is_some_and(|member| CHANGES.contains(&member)) {
+                let member = member.as_deref().unwrap_or_default();
+                if !incoming {
+                    // the answer a test wants in place of the real one
+                    let answer = record.lock().unwrap().answer.clone();
+                    if let (Some(body), true) = (answer, garbled.lock().unwrap().contains(&message.reply_serial())) {
+                        let reply = message.copy().unwrap();
+                        reply.set_body(&body);
+                        return Some(reply);
+                    }
+                    return Some(message.clone());
+                }
+                if CHANGES.contains(&member) {
                     let flags = message.flags();
                     record
                         .lock()
                         .unwrap()
                         .interactive
                         .push(flags.contains(gio::DBusMessageFlags::ALLOW_INTERACTIVE_AUTHORIZATION));
+                }
+                if member == "FindUserById" && record.lock().unwrap().stuck {
+                    return None;
+                }
+                let first = message.body().and_then(|body| body.child_value(0).get::<String>());
+                if first.as_deref() == Some(PARENTAL) && member == "Set" {
+                    let name = message.body().unwrap().child_value(1).get::<String>().unwrap_or_default();
+                    let interactive = message
+                        .flags()
+                        .contains(gio::DBusMessageFlags::ALLOW_INTERACTIVE_AUTHORIZATION);
+                    let refused = {
+                        let mut script = record.lock().unwrap();
+                        script.sets.push((message.path().unwrap_or_default().to_string(), name, interactive));
+                        script.refused
+                    };
+                    if let Some(refused) = refused {
+                        let reply = message.new_method_error_literal(refused, "refused by the script");
+                        let _ = connection.send_message(&reply, gio::DBusSendMessageFlags::NONE);
+                        return None;
+                    }
+                }
+                if first.as_deref() == Some(PARENTAL) && member == "GetAll" {
+                    let (error, answer, hang) = {
+                        let script = record.lock().unwrap();
+                        (script.get_error, script.answer.is_some(), script.hang)
+                    };
+                    if hang {
+                        return None;
+                    }
+                    if let Some(error) = error {
+                        let reply = message.new_method_error_literal(error, "an error of the script");
+                        let _ = connection.send_message(&reply, gio::DBusSendMessageFlags::NONE);
+                        return None;
+                    }
+                    if answer {
+                        garbled.lock().unwrap().push(message.serial());
+                    }
                 }
                 Some(message.clone())
             });
@@ -366,6 +436,40 @@ impl Accounts {
         found.into_iter().map(|(_, login)| login).collect()
     }
 
+    /// The user `uid` has malcontent's interface, with its default values (what AccountsService
+    /// says of a user nobody limited).
+    pub fn enable_parental(&self, uid: u32) {
+        let defaults = Properties::from([
+            ("AppFilter".to_owned(), (false, Vec::<String>::new()).to_variant()),
+            (
+                "OarsFilter".to_owned(),
+                ("oars-1.1", std::collections::HashMap::<String, String>::new()).to_variant(),
+            ),
+            ("AllowUserInstallation".to_owned(), true.to_variant()),
+            ("AllowSystemInstallation".to_owned(), true.to_variant()),
+        ]);
+        self.service
+            .add_interface(&format!("{ACCOUNTS_PATH}/User{uid}"), PARENTAL, defaults);
+    }
+
+    /// The interface files are gone (the package is removed): the user has no such interface.
+    pub fn disable_parental(&self, uid: u32) {
+        self.service
+            .remove_interface(&format!("{ACCOUNTS_PATH}/User{uid}"), PARENTAL);
+    }
+
+    /// What the service keeps of `property` of malcontent's interface for the user `uid`.
+    pub fn parental(&self, uid: u32, property: &str) -> Option<Variant> {
+        self.service
+            .get(&format!("{ACCOUNTS_PATH}/User{uid}"), PARENTAL, property)
+    }
+
+    /// Another program (malcontent's own) changes `property` for the user `uid`, as it does.
+    pub fn set_parental_elsewhere(&self, uid: u32, property: &str, value: Variant) {
+        self.service
+            .set(&format!("{ACCOUNTS_PATH}/User{uid}"), PARENTAL, property, value);
+    }
+
     /// The type of the account `login` has now: 1 an administrator.
     pub fn kind_of(&self, login: &str) -> Option<i32> {
         self.service.tree().values().find_map(|object| {
@@ -387,6 +491,16 @@ impl Accounts {
             .set(&self.path, USER, "IconFile", file.to_string_lossy().to_variant());
     }
 
+    /// Another program makes the user `uid` an administrator, or not.
+    pub fn promote_user_elsewhere(&self, uid: u32, administrator: bool) {
+        self.service.set(
+            &format!("{ACCOUNTS_PATH}/User{uid}"),
+            USER,
+            "AccountType",
+            i32::from(administrator).to_variant(),
+        );
+    }
+
     /// Another program makes the account an administrator, or not.
     pub fn promote_elsewhere(&self, administrator: bool) {
         self.service.set(
@@ -396,6 +510,13 @@ impl Accounts {
             i32::from(administrator).to_variant(),
         );
     }
+}
+
+/// The object path of the user with `uid`, if the service has one.
+fn find_uid(service: &Service, uid: i64) -> Option<String> {
+    service.tree().into_iter().find_map(|(path, object)| {
+        (object.get(USER)?.get("Uid")?.get::<u64>()? == uid as u64).then_some(path)
+    })
 }
 
 fn look_at(file: &Path) -> IconCall {

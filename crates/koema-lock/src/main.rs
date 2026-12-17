@@ -16,7 +16,7 @@ use koema_lock::{
 };
 
 const TEXT_DOMAIN: &str = "koema-lock";
-// shortcut: fixed system locale dir, as koemaWM's and the shell's
+// shortcut: fixed system locale dir, as Koema Comp's and the shell's
 const LOCALE_DIR: &str = "/usr/share/locale";
 
 fn main() -> gtk4::glib::ExitCode {

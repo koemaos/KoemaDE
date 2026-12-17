@@ -1,5 +1,6 @@
-//! The Monitores page's view over [`Monitors`]: the drawing a monitor is dragged in, a card of
-//! controls per monitor and the bar that counts down to going back. What it shows, where a
+//! The Monitores page's view over [`Monitors`]: the drawing a monitor is dragged in, a section of
+//! lines per monitor (on or off, resolution, refresh rate, scale, rotation, mirror) and the bar that
+//! counts down to going back. What it shows, where a
 //! monitor goes and what is written all come from the model.
 
 use std::{
@@ -20,6 +21,11 @@ use koema_painel::{
     query,
 };
 
+use crate::{
+    layout::{self, Group},
+    service::ServiceLine,
+};
+
 /// How often the countdown is looked at.
 const TICK: Duration = Duration::from_millis(250);
 
@@ -28,12 +34,17 @@ struct View {
     window: gtk::ApplicationWindow,
     notice: gtk::Label,
     open: gtk::Button,
-    /// Takes this set's entry out of the file, for koemaWM's automatic arrangement.
+    /// Takes this set's entry out of the file, for Koema Comp's automatic arrangement.
     reset: gtk::Button,
     countdown: gtk::Box,
     seconds: gtk::Label,
     drawing: gtk::DrawingArea,
     cards: gtk::FlowBox,
+    /// What the cards were made from: the same again leaves them alone, so that what a search holds
+    /// of a line stays good and a list open is not closed.
+    made_from: RefCell<String>,
+    /// The line that takes the set's entry out of the file, with its section.
+    reset_line: ServiceLine,
     drag: Cell<Option<Drag>>,
     /// Where the monitor dragged would go now.
     dragged: Cell<Option<(i32, i32)>>,
@@ -41,7 +52,7 @@ struct View {
     selected: Cell<usize>,
     ticking: Cell<bool>,
     reload_pending: Cell<bool>,
-    /// koemaWM's last answer about the monitors, to see one plugged, unplugged or changed.
+    /// Koema Comp's last answer about the monitors, to see one plugged, unplugged or changed.
     seen: RefCell<Option<serde_json::Value>>,
     unanswered: query::Unanswered,
     file: RefCell<Vec<gio::FileMonitor>>,
@@ -72,12 +83,21 @@ pub fn attach(column: &gtk::Box, window: &gtk::ApplicationWindow, dir: &Path) {
             .focusable(true)
             .build(),
         cards: gtk::FlowBox::builder()
+            .css_classes(["monitor-cards"])
             .selection_mode(gtk::SelectionMode::None)
-            .max_children_per_line(2)
+            // one under the other, each as wide as the column (see `show_cards`)
+            .homogeneous(true)
+            .max_children_per_line(1)
             .column_spacing(12)
             .row_spacing(12)
             .valign(gtk::Align::Start)
             .build(),
+        made_from: RefCell::default(),
+        reset_line: ServiceLine::new(
+            "edit-undo-symbolic",
+            &gettext("Voltar ao padrão"),
+            &gettext("Tira do arquivo o arranjo destes monitores: o Koema Comp volta a arrumá-los sozinho."),
+        ),
         drag: Cell::new(None),
         dragged: Cell::new(None),
         selected: Cell::new(0),
@@ -88,6 +108,13 @@ pub fn attach(column: &gtk::Box, window: &gtk::ApplicationWindow, dir: &Path) {
         file: RefCell::default(),
     });
     view.build(column, dir);
+    // asked as soon as the Painel is up, so that the lines of each monitor are there for the search
+    // before the page is looked at
+    glib::idle_add_local_once(glib::clone!(
+        #[weak]
+        view,
+        move || view.ask()
+    ));
     // the page is asked again each time it is shown: monitors may have come or gone
     column.connect_map(glib::clone!(
         #[weak]
@@ -231,10 +258,7 @@ impl View {
         frame.add_css_class("card");
         column.append(&frame);
         column.append(&self.cards);
-        self.reset.set_halign(gtk::Align::Start);
-        self.reset.set_tooltip_text(Some(&gettext(
-            "Tira do arquivo o arranjo destes monitores: o koemaWM volta a arrumá-los sozinho.",
-        )));
+        self.reset.set_valign(gtk::Align::Center);
         self.reset.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
@@ -243,9 +267,13 @@ impl View {
                 view.written(result);
             }
         ));
-        column.append(&self.reset);
+        self.reset_line.line.end.append(&self.reset);
+        // the section made with the view is only its box: its card is the line's
+        let (arrangement, group) = layout::section(&gettext("Arranjo"));
+        group.append(self.reset_line.root());
+        column.append(&arrangement);
 
-        let file = dir.join(<koema_config::koemawm::Koemawm as koema_config::Model>::FILE);
+        let file = koema_config::file_in(dir, <koema_config::koema_comp::KoemaComp as koema_config::Model>::FILE);
         let monitors: Vec<_> = koema_config::watched(file)
             .into_iter()
             .filter_map(|file| {
@@ -272,7 +300,7 @@ impl View {
         *self.file.borrow_mut() = monitors;
     }
 
-    /// Whether koemaWM's monitors are not what the page shows. Not while a list of a card is
+    /// Whether Koema Comp's monitors are not what the page shows. Not while a list of a card is
     /// open: the cards made again would close it; the next look finds it.
     fn monitors_changed(&self) -> bool {
         let open = (self.cards.root().and_then(|root| root.focus())).is_some_and(|focus| {
@@ -282,7 +310,7 @@ impl View {
         !open && outputs.is_some() && outputs != *self.seen.borrow()
     }
 
-    /// Asks koemaWM again and reads the file again.
+    /// Asks Koema Comp again and reads the file again.
     fn ask(self: &Rc<Self>) {
         let outputs = query::ask("outputs");
         *self.seen.borrow_mut() = outputs.clone();
@@ -313,6 +341,8 @@ impl View {
             Some(Lead::File(_))
         ));
         let now = Instant::now();
+        self.reset_line
+            .unavailable(monitors.dimmed.as_ref().map(|dimmed| dimmed.why.as_str()));
         self.reset
             .set_sensitive(monitors.dimmed.is_none() && monitors.written());
         self.countdown.set_visible(monitors.seconds_left(now).is_some());
@@ -337,6 +367,12 @@ impl View {
 
     /// A card per monitor plugged in, made again from the model.
     fn show_cards(self: &Rc<Self>) {
+        // the same model makes the same cards
+        let made_from = format!("{:?}", self.monitors.borrow());
+        if *self.made_from.borrow() == made_from {
+            return;
+        }
+        *self.made_from.borrow_mut() = made_from;
         // the control with the keyboard, by its name, to give it back once made again
         let focused = (self.cards.root().and_then(|root| root.focus()))
             .and_then(|widget| {
@@ -346,42 +382,57 @@ impl View {
             .map(|widget| widget.widget_name());
         self.cards.remove_all();
         let monitors = self.monitors.borrow();
+        // one under the other, each as wide as the drawing above: a line of the rule needs it
+        self.cards.set_max_children_per_line(1);
         let changeable = monitors.dimmed.is_none();
         let fixed = monitors.fixed();
         for (index, screen) in monitors.layout.iter().enumerate() {
-            let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
-            card.add_css_class("card");
+            // a section for the monitor: its name over a card of lines
+            // two monitors of one make and model are told apart by their outputs, in the title too
+            let same_name = monitors
+                .layout
+                .iter()
+                .filter(|other| other.name() == screen.name())
+                .count()
+                > 1;
+            let title = match same_name {
+                true => format!("{} ({})", screen.name(), screen.output.connector),
+                false => screen.name(),
+            };
+            let (card, group) = layout::section(&title);
             let on = gtk::Switch::builder()
                 .active(screen.monitor.enabled)
                 .valign(gtk::Align::Center)
                 .build();
             crate::view::switch_keys(&on);
-            let head = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-            let names = gtk::Box::new(gtk::Orientation::Vertical, 2);
-            names.set_hexpand(true);
-            let name = gtk::Label::builder().label(screen.name()).xalign(0.0).build();
-            name.add_css_class("card-name");
-            names.append(&name);
-            let connector = gtk::Label::builder()
-                .label(&screen.output.connector)
-                .xalign(0.0)
-                .build();
-            connector.add_css_class("card-description");
-            names.append(&connector);
-            head.append(&names);
+            // which output it is, as the system names it: what tells two monitors of one make apart
+            let output = ServiceLine::new(
+                "video-display-symbolic",
+                &gettext("Saída"),
+                &screen.output.connector,
+            );
+            group.append(output.root());
+            let line = ServiceLine::new(
+                "system-shutdown-symbolic",
+                &gettext("Ligado"),
+                &gettext("Liga ou desliga este monitor."),
+            );
+            line.switch(&on);
             on.update_property(&[gtk::accessible::Property::Label(&format!(
                 "{} {}",
                 gettext("Ligado:"),
                 screen.name()
             ))]);
-            head.append(&on);
-            card.append(&head);
             let cannot_turn_off = match (screen.monitor.enabled, monitors.can_turn_off(index)) {
                 (true, Err(why)) => Some(why),
                 _ => None,
             };
-            on.set_sensitive(changeable && !fixed && cannot_turn_off.is_none());
-            let why = cannot_turn_off.or_else(|| monitors.lists_why(index));
+            let switch_why = cannot_turn_off.or_else(|| monitors.fixed_why());
+            line.unavailable(switch_why.as_deref());
+            on.set_sensitive(changeable && !fixed && switch_why.is_none());
+            group.append(line.root());
+            // why the lists are out of reach, said where each one is: not the switch's reason
+            let why = monitors.lists_why(index);
 
             let mirrored = monitors.mirrored(index);
             let (width, height, refresh) = screen.mode();
@@ -389,29 +440,49 @@ impl View {
             let rates = screen.refresh_rates();
             let all_scales = scales();
             let resolution = self.choice(
-                &card,
-                &gettext("Resolução"),
+                &group,
+                (
+                    &gettext("Resolução"),
+                    &gettext("O tamanho da imagem, em pontos."),
+                    "video-display-symbolic",
+                ),
+                why.as_deref(),
                 resolutions.iter().map(|&size| resolution_label(size)).collect(),
                 resolutions.iter().position(|&size| size == (width, height)),
                 changeable && !fixed && screen.monitor.enabled,
             );
             let rate = self.choice(
-                &card,
-                &gettext("Taxa de atualização"),
+                &group,
+                (
+                    &gettext("Taxa de atualização"),
+                    &gettext("Quantas vezes por segundo a imagem se renova."),
+                    "view-refresh-symbolic",
+                ),
+                why.as_deref(),
                 rates.iter().map(|&mhz| refresh_label(mhz)).collect(),
                 rates.iter().position(|&mhz| mhz == refresh),
                 changeable && !fixed && screen.monitor.enabled,
             );
             let scale = self.choice(
-                &card,
-                &gettext("Escala"),
+                &group,
+                (
+                    &gettext("Escala"),
+                    &gettext("Aumenta ou diminui tudo o que aparece neste monitor."),
+                    "zoom-fit-best-symbolic",
+                ),
+                why.as_deref(),
                 all_scales.iter().map(|&scale| scale_label(scale)).collect(),
                 all_scales.iter().position(|&scale| scale == screen.monitor.scale),
                 changeable && screen.monitor.enabled && mirrored.is_none(),
             );
             let rotation = self.choice(
-                &card,
-                &gettext("Rotação"),
+                &group,
+                (
+                    &gettext("Rotação"),
+                    &gettext("Gira a imagem do monitor."),
+                    "object-rotate-right-symbolic",
+                ),
+                why.as_deref(),
                 ROTATIONS.iter().map(|&degrees| rotation_label(degrees)).collect(),
                 ROTATIONS
                     .iter()
@@ -426,8 +497,13 @@ impl View {
                 format!("{} ({})", other.name(), other.output.connector)
             }));
             let mirror = self.choice(
-                &card,
-                &gettext("Espelhar"),
+                &group,
+                (
+                    &gettext("Espelhar"),
+                    &gettext("Mostra neste monitor a imagem de outro."),
+                    "view-dual-symbolic",
+                ),
+                why.as_deref(),
                 names,
                 Some(
                     mirrored
@@ -436,11 +512,6 @@ impl View {
                 ),
                 changeable && !fixed && (mirrored.is_some() || !sources.is_empty()),
             );
-            if let Some(why) = why {
-                let label = gtk::Label::builder().label(why).xalign(0.0).build();
-                label.add_css_class("card-why");
-                card.append(&label);
-            }
 
             let weak = Rc::downgrade(self);
             on.connect_active_notify(move |on| {
@@ -522,32 +593,29 @@ impl View {
         }
     }
 
-    /// A line of `card` with `name` and a list of `labels`, `selected` chosen.
+    /// A line of `group` with a name, what it is for and an icon, and a list of `labels`, `selected`
+    /// chosen; out of reach (`sensitive` false) it says `why`, if there is a reason.
     fn choice(
         &self,
-        card: &gtk::Box,
-        name: &str,
+        group: &Group,
+        (name, about, icon): (&str, &str, &str),
+        why: Option<&str>,
         labels: Vec<String>,
         selected: Option<usize>,
         sensitive: bool,
     ) -> gtk::DropDown {
-        let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let label = gtk::Label::builder()
-            .label(name)
-            .xalign(0.0)
-            .hexpand(true)
-            .build();
-        line.append(&label);
+        let line = ServiceLine::new(icon, name, about);
         let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
         let list = gtk::DropDown::from_strings(&labels);
+        list.set_valign(gtk::Align::Center);
         list.set_selected(selected.map_or(gtk::INVALID_LIST_POSITION, |s| s as u32));
-        list.set_sensitive(sensitive);
         list.update_property(&[gtk::accessible::Property::Label(name)]);
-        line.append(&list);
-        card.append(&line);
+        line.line.end.append(&list);
+        line.unavailable((!sensitive).then_some(why).flatten());
+        list.set_sensitive(sensitive);
+        group.append(line.root());
         list
     }
-
     /// Gives the model a change and shows what it wrote.
     fn apply(self: &Rc<Self>, change: Change) {
         let result = self.monitors.borrow_mut().change(change, Instant::now());
@@ -656,14 +724,10 @@ impl View {
             cr.stroke_preserve().ok();
             cr.clip();
             cr.set_source_rgba(r, g, b, 1.0);
-            // a mirror is a tenth in from its source's top (see `Monitors::drawn`): its lines go
-            // below the source's two, not over them
-            let (top, first) = match drawn.mirror {
-                true => (drawn.y - drawn.height / 8.0, 2.0),
-                false => (drawn.y, 0.0),
-            };
+            // a mirror's rectangle starts under its source's two lines (see `Monitors::drawn`),
+            // and its own two are at the top of it
             for (line, text) in [&drawn.name, &drawn.resolution].into_iter().enumerate() {
-                cr.move_to(drawn.x + 10.0, top + 22.0 + 18.0 * (first + line as f64));
+                cr.move_to(drawn.x + 10.0, drawn.y + 22.0 + 18.0 * line as f64);
                 cr.show_text(text).ok();
             }
             cr.restore().ok();

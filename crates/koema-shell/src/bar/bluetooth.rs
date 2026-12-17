@@ -11,7 +11,11 @@ use koema_shell::{
     zones,
 };
 
-use super::quick_row::{self, Head, Item, Row};
+use super::{
+    panel::Panels,
+    quick_row::{self, Head, Item, Row},
+    widget_panel,
+};
 
 /// What shows the Bluetooth on a row of the Ajustes rápidos; `false` once the row is gone.
 type Rows = Rc<RefCell<Vec<Box<dyn Fn(&Shown) -> bool>>>>;
@@ -52,14 +56,33 @@ impl Bluetooths {
         view
     }
 
+    /// The Painel do Widget de Bluetooth: the Bluetooth's row of the Ajustes rápidos, whole, and
+    /// the way to the Bluetooth's page of the Painel de Configurações, which has what the row has
+    /// not.
+    pub fn panel(&self, panels: &Panels) -> gtk::Widget {
+        let root = widget_panel::root("bluetooth-panel");
+        root.append(&self.make_row(true));
+        root.append(&widget_panel::rule());
+        root.append(&widget_panel::bluetooth_footer(panels));
+        root.upcast()
+    }
+
     /// The Bluetooth's row of the Ajustes rápidos: the switch, the state in a line and, while
     /// on, the paired devices, each a button that connects or disconnects it. Without BlueZ or
     /// an adapter the row is dimmed and says why.
     pub fn row(&self) -> gtk::Box {
+        self.make_row(false)
+    }
+
+    /// [`Self::row`], with the state in a line under the title, wrapped, when `stacked`.
+    fn make_row(&self, stacked: bool) -> gtk::Box {
         let source = self.source.clone();
         let (row, parts) = Row::new("quick-settings-bluetooth", &gettext("Bluetooth"), move |on| {
             source.switch(on)
         });
+        if stacked {
+            parts.stack_status();
+        }
         // the devices on the row, by BlueZ's path, each with its button
         let listed: RefCell<Vec<(String, gtk::Button)>> = RefCell::default();
         let source = self.source.clone();

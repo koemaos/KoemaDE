@@ -25,6 +25,7 @@ pub fn page() -> Page {
         group: gettext("Sistema"),
         icon: "help-about-symbolic",
         name: gettext("Sobre"),
+        about: gettext("O que é este computador e esta versão do KoemaOS."),
         settings: Vec::new(),
         preview: None,
         tiling: None,
@@ -92,7 +93,10 @@ pub fn facts(root: &Path, disk: Option<(u64, u64)>) -> Vec<(String, String)> {
         (gettext("Placa de vídeo"), graphics_cards(root)),
         (gettext("Disco (/)"), disk),
         (gettext("Kernel"), one_line("proc/sys/kernel/osrelease")),
-        (gettext("koemaWM"), package_version(root, "koemawm").or_else(own)),
+        (
+            gettext("Koema Comp"),
+            package_version(root, "koema-comp").or_else(own),
+        ),
         (
             gettext("Koema Shell"),
             package_version(root, "koema-shell").or_else(own),

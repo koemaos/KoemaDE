@@ -213,7 +213,33 @@ fn the_users_default_is_an_lpoptions_line_and_wins_over_the_servers() {
         effective_default(&printers, Some("Gone"), Some("Fundos")),
         Some("Fundos")
     );
-    assert_eq!(effective_default(&printers, None, None), Some("Sala"));
+    // nobody chose and CUPS has none (`lpstat -d`: no system default destination): no queue is the
+    // default for being the first
+    assert_eq!(effective_default(&printers, None, None), None);
+    assert_eq!(effective_default(&printers, Some("Gone"), None), None);
+}
+
+#[test]
+fn the_snapshot_has_a_default_only_when_someone_chose_one() {
+    let (client, world, dir) = setup("printers-snapshot-default");
+    let lpoptions = dir.join("lpoptions");
+    // the server's
+    assert_eq!(
+        client.snapshot(&lpoptions).unwrap().default.as_deref(),
+        Some("Fundos")
+    );
+    // CUPS with none: what CUPS answers (not found) is no default, and the first queue is not one
+    world.lock().unwrap().default = None;
+    assert_eq!(client.snapshot(&lpoptions).unwrap().default, None);
+    // the user's own, once they chose
+    set_user_default(&lpoptions, "Velha").unwrap();
+    assert_eq!(
+        client.snapshot(&lpoptions).unwrap().default.as_deref(),
+        Some("Velha")
+    );
+    // a choice of a queue that is gone is none either
+    set_user_default(&lpoptions, "Gone").unwrap();
+    assert_eq!(client.snapshot(&lpoptions).unwrap().default, None);
 }
 
 #[test]

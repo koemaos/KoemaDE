@@ -1,11 +1,11 @@
 //! The Efeitos de Fundo page: the strength of the Desfoque, from `shell.toml`; the quality of the
-//! effects and the light's direction, from `koemawm.toml`, with the level koemaWM draws at.
+//! effects and the light's direction, from `koema-comp.toml`, with the level Koema Comp draws at.
 
 use std::path::Path;
 
 use gettextrs::gettext;
 use koema_config::{
-    koemawm::{Koemawm, Level, Quality},
+    koema_comp::{KoemaComp, Level, Quality},
     shell::Shell,
 };
 
@@ -15,16 +15,12 @@ pub const ID: &str = "effects";
 
 pub fn page(dir: &Path, running: Option<&Running>) -> Page {
     let shell = File::<Shell>::read(dir);
-    let koemawm = File::<Koemawm>::read(dir);
-    let mut quality = koemawm.setting(
+    let koema_comp = File::<KoemaComp>::read(dir);
+    let mut quality = koema_comp.setting(
         &["effects", "quality"],
         "video-display-symbolic",
         gettext("Qualidade dos efeitos"),
-        gettext(
-            "Alto: todo o Vidro Líquido. Médio: o Desfoque mais leve. Baixo: o Vidro Líquido sem \
-             sombra e sem entortar o fundo nas bordas, e o Desfoque mais fraco, para computadores \
-             sem placa de vídeo. Automático: o koemaWM escolhe.",
-        ),
+        gettext("Alto desenha todo o Vidro Líquido; baixo poupa o computador, sem sombra e com o Desfoque mais fraco."),
         Control::Segmented(vec![
             ("auto", gettext("Automático")),
             ("high", gettext("Alto")),
@@ -32,21 +28,24 @@ pub fn page(dir: &Path, running: Option<&Running>) -> Page {
             ("low", gettext("Baixo")),
         ]),
     );
-    if koemawm.loaded.config.effects.quality == Quality::Auto {
+    if koema_comp.loaded.config.effects.quality == Quality::Auto {
         quality.description = format!("{} {}", quality.description, automatic(running));
     }
     Page {
         id: ID,
-        group: gettext("Aparência do compositor"),
+        group: gettext("Personalização"),
         icon: "weather-fog-symbolic",
         name: gettext("Efeitos de Fundo"),
+        about: gettext(
+            "O Desfoque e o Vidro Líquido atrás dos Painéis e das janelas. Mais efeito pede mais do computador.",
+        ),
         settings: vec![
             shell.setting(
                 &["blur_strength"],
                 "weather-fog-symbolic",
                 gettext("Força do Desfoque"),
                 gettext("O Desfoque atrás da Barra de Tarefas e dos Painéis; em zero, desligado."),
-                // koemaWM blurs in eighths and the built-in Temas declare 3 of them: thirds are
+                // Koema Comp blurs in eighths and the built-in Temas declare 3 of them: thirds are
                 // the strengths that look apart, and each still does with a Tema of its own
                 Control::Slider {
                     min: 0.0,
@@ -55,14 +54,11 @@ pub fn page(dir: &Path, running: Option<&Running>) -> Page {
                 },
             ),
             quality,
-            koemawm.setting(
+            koema_comp.setting(
                 &["effects", "light"],
                 "display-brightness-symbolic",
                 gettext("Direção da luz"),
-                gettext(
-                    "De onde vem a luz da tela: a borda do Vidro Líquido brilha desse lado, e a \
-                     sombra cai do lado oposto.",
-                ),
+                gettext("A borda do Vidro Líquido brilha deste lado e a sombra cai do lado oposto."),
                 Control::Choice(vec![
                     ("top", gettext("De cima")),
                     ("top_right", gettext("De cima, à direita")),
@@ -78,22 +74,23 @@ pub fn page(dir: &Path, running: Option<&Running>) -> Page {
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![(0, gettext("Desfoque")), (1, gettext("Vidro Líquido"))])
 }
 
-/// The level the automático chose, as koemaWM answered.
+/// The level the automático chose, as Koema Comp answered.
 fn automatic(running: Option<&Running>) -> String {
     let Some(running) = running else {
-        return gettext("Fora do koemaWM não dá para saber qual nível o automático escolheu.");
+        return gettext("Fora do Koema Comp não dá para saber qual nível o automático escolheu.");
     };
     let Some(level) = running.in_force else {
-        return gettext("O koemaWM não disse qual nível o automático escolheu.");
+        return gettext("O Koema Comp não disse qual nível o automático escolheu.");
     };
-    // koemaWM reads the file a moment after the Painel writes it, and keeps the level in force
+    // Koema Comp reads the file a moment after the Painel writes it, and keeps the level in force
     // for a value it rejects
     if running.quality != Some(Quality::Auto) {
         return format!(
             "{} {}.",
-            gettext("O koemaWM ainda está no nível da escolha anterior:"),
+            gettext("O Koema Comp ainda está no nível da escolha anterior:"),
             level_name(level)
         );
     }

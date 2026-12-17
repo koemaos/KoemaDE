@@ -1,4 +1,4 @@
-//! The Energia page: `koemawm.toml`'s `[idle]` goes in, the two cards of the times come out;
+//! The Energia page: `koema-comp.toml`'s `[idle]` goes in, the two cards of the times come out;
 //! Bateria and Plano de energia are the services' (`koema_shell::power`, tested in the shell).
 
 use koema_painel::{Control, energia, search};
@@ -56,9 +56,9 @@ fn without_the_file_each_time_shows_its_default_among_the_usual_ones() {
         ["Nunca", "5 min", "10 min", "15 min", "30 min", "1 h"]
     );
     assert_eq!(seconds(&page.settings[0])[0].0, 0, "Nunca is 0");
-    assert_eq!(page.settings[0].section.as_deref(), Some("Tempos"));
+    assert_eq!(page.settings[0].section.as_deref(), Some("Quando ninguém mexe"));
     for setting in &page.settings {
-        assert_eq!(setting.file, "koemawm.toml");
+        assert_eq!(setting.file, "koema-comp.toml");
         assert!(!setting.written && setting.dimmed.is_none() && setting.error.is_none());
         assert!(!setting.description.contains('\n'), "{}", setting.name);
     }
@@ -68,7 +68,7 @@ fn without_the_file_each_time_shows_its_default_among_the_usual_ones() {
 fn a_value_that_is_not_in_the_list_is_in_it_all_the_same() {
     let dir = config_dir("energia-odd");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[idle]\nlock_after = 450\nsuspend_on_battery_after = 5430\n",
     )
     .unwrap();

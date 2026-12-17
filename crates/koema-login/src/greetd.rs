@@ -174,13 +174,13 @@ mod tests {
 
         out.clear();
         let start = Request::StartSession {
-            cmd: vec!["koemawm".into(), "--real-session".into()],
+            cmd: vec!["koema-comp".into(), "--real-session".into()],
             env: vec![],
         };
         send(&mut out, &start).unwrap();
         assert_eq!(
             out,
-            framed(r#"{"type":"start_session","cmd":["koemawm","--real-session"],"env":[]}"#)
+            framed(r#"{"type":"start_session","cmd":["koema-comp","--real-session"],"env":[]}"#)
         );
 
         out.clear();

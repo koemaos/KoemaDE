@@ -15,7 +15,7 @@ A GPL-3.0 dos dois mods foi conferida no cabeçalho dos arquivos de referência 
 
 ## Decisão
 
-O koemaWM e o Koema Shell são distribuídos sob GPL-3.0.
+O Koema Comp e o Koema Shell são distribuídos sob GPL-3.0.
 
 O código dos dois mods do Windhawk e do YASB pode ser traduzido para Rust, e os temas do styler podem ser embutidos. Os avisos de copyright do YASB (amnweb e denBot) são mantidos.
 

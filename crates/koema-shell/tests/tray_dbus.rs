@@ -6,7 +6,7 @@
 //! shell that restarts is that connection closing.
 
 mod private_bus;
-#[allow(dead_code)] // on_its_own_thread is for the tests with koemaWM
+#[allow(dead_code)] // on_its_own_thread is for the tests with Koema Comp
 mod private_tray;
 
 use std::{
@@ -729,5 +729,39 @@ fn a_menu_that_is_no_menu_closes() {
         until(context, "the good entry shows", || {
             menu_shown(&source) == Some(vec![vec![entry(2, "Sair")]])
         });
+    });
+}
+
+#[test]
+fn the_shell_orders_the_items_by_the_id_their_apps_give_not_by_who_registers_first() {
+    in_own_context(|context| {
+        let bus = Bus::start("ordem");
+        let probe = bus.connect();
+        let shell = bus.connect();
+        let source = Source::start(&shell, |_| {});
+        until(context, "the shell is the watcher", || {
+            owner(&probe, WATCHER) == shell.unique_name().map(Into::into)
+        });
+        let zeta = FakeApp::start(bus.connect(), Registration::ByName, "/StatusNotifierItem", None);
+        *zeta.id.borrow_mut() = "zeta".into();
+        until(context, "the first item shows", || source.shown().len() == 1);
+        let alfa = FakeApp::start(bus.connect(), Registration::ByName, "/StatusNotifierItem", None);
+        *alfa.id.borrow_mut() = "Alfa".into();
+        until(context, "both items show", || source.shown().len() == 2);
+        let addresses: Vec<_> = source.shown().into_iter().map(|item| item.address).collect();
+        assert_eq!(
+            addresses,
+            [alfa.address.clone(), zeta.address.clone()],
+            "the one that registered last is first: its id comes first"
+        );
+        // and a third, between them
+        let meio = FakeApp::start(bus.connect(), Registration::ByName, "/StatusNotifierItem", None);
+        *meio.id.borrow_mut() = "meio".into();
+        until(context, "the three items show", || source.shown().len() == 3);
+        let addresses: Vec<_> = source.shown().into_iter().map(|item| item.address).collect();
+        assert_eq!(
+            addresses,
+            [alfa.address.clone(), meio.address.clone(), zeta.address.clone()]
+        );
     });
 }

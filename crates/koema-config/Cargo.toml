@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
-# The model of the files in ~/.config/koema/, shared by koemaWM, the Koema Shell and the Painel de
+# The model of the files in ~/.config/koema/, shared by Koema Comp, the Koema Shell and the Painel de
 # Configurações: no GTK, no Smithay.
 [dependencies]
 gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
@@ -15,9 +15,9 @@ toml_edit = "0.25.20"
 # the whole-file reading of pinned.toml and shell.toml
 toml = "1.2.2"
 serde = "1.0.229"
-# fold, the searches' Unicode normalisation (already in koemaWM's tree through pango)
+# fold, the searches' Unicode normalisation (already in Koema Comp's tree through pango)
 glib = "0.22.11"
-# the names of keys in [shortcuts] (libxkbcommon, which koemaWM already links through Smithay)
+# the names of keys in [shortcuts] (libxkbcommon, which Koema Comp already links through Smithay)
 xkbcommon = { version = "0.9.0", default-features = false }
 # the regex comparison of [[tiling.rules]] (already in Cargo.lock through gettext-rs)
 regex = "1.13.2"

@@ -1,12 +1,12 @@
-//! The window switcher's picture. koemaWM runs it: it owns the keyboard while the
+//! The window switcher's picture. Koema Comp runs it: it owns the keyboard while the
 //! modifier is held, chooses the window and brings it; it tells the Shell the windows, in its
 //! order, and which one is selected (`koema_shell_v1.switcher_*`), and the Shell only draws.
 //! One layer surface above everything on the monitor the user is on, that takes no input and
-//! goes when koemaWM says it is over. A window has its picture (the one the prévia de janela
+//! goes when Koema Comp says it is over. A window has its picture (the one the prévia de janela
 //! has, `capture_toplevel`), its app's icon and its title.
 //!
 //! It is not drawn at once: a quick tap of the key is over before it is worth a flash, and
-//! koemaWM has already brought the window by then.
+//! Koema Comp has already brought the window by then.
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
@@ -16,12 +16,12 @@ use gtk4_layer_shell::{Layer, LayerShell};
 use wayland_client::protocol::wl_output::WlOutput;
 
 use super::apps::{GENERIC_ICON, Installed};
-use crate::koemawm::{Handle, Koemawm, PictureRoom};
+use crate::koema_comp::{Handle, KoemaComp, PictureRoom};
 
 /// The Tema's name for the box of the entries; each entry is a `flowboxchild` of it, the
 /// selected one `:selected`.
 const CLASS: &str = "window-switcher";
-/// How long after koemaWM opens it that it is drawn, if the key is not pressed again before.
+/// How long after Koema Comp opens it that it is drawn, if the key is not pressed again before.
 const DRAWN_AFTER: Duration = Duration::from_millis(150);
 /// How often each picture is taken again while it is shown.
 const TAKEN_EVERY: Duration = Duration::from_millis(200);
@@ -39,9 +39,9 @@ thread_local! {
     static FALLBACK: gtk::CssProvider = {
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".window-switcher { padding: 14px; border-radius: 14px; background: rgb(26, 31, 39); color: rgb(230, 233, 239); } \
+            ".window-switcher { padding: 14px; border-radius: 14px; background: rgb(26, 31, 39); color: rgb(241, 244, 248); } \
              .window-switcher flowboxchild { padding: 8px; border-radius: 10px; } \
-             .window-switcher flowboxchild:selected { background: rgba(74, 144, 226, 0.45); }",
+             .window-switcher flowboxchild:selected { background: rgba(106, 174, 240, 0.45); }",
         );
         if let Some(display) = gdk::Display::default() {
             gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_FALLBACK);
@@ -60,7 +60,7 @@ struct Entry {
     child: gtk::FlowBoxChild,
 }
 
-/// The switcher koemaWM opened.
+/// The switcher Koema Comp opened.
 struct Open {
     window: gtk::Window,
     flow: gtk::FlowBox,
@@ -68,7 +68,7 @@ struct Open {
     output: WlOutput,
     entries: Vec<Entry>,
     selected: usize,
-    /// The entry the screen reader was last told of: koemaWM tells the selection again and again.
+    /// The entry the screen reader was last told of: Koema Comp tells the selection again and again.
     said: Option<usize>,
     /// Whether it is on screen yet, and what pulls it there or keeps its pictures fresh.
     drawn: bool,
@@ -112,22 +112,22 @@ impl Open {
 
 type Shown = Rc<RefCell<Option<Open>>>;
 
-/// Draws the switcher koemaWM tells of, now and from now on.
-pub fn follow(koemawm: &Rc<Koemawm>) {
+/// Draws the switcher Koema Comp tells of, now and from now on.
+pub fn follow(koema_comp: &Rc<KoemaComp>) {
     // before the first dispatch: the Tema's fallback must be under the window
     FALLBACK.with(|_| ());
     let shown: Shown = Rc::default();
-    let weak = Rc::downgrade(koemawm);
-    koemawm.on_dispatch(move |_| {
-        if let Some(koemawm) = weak.upgrade() {
-            sync(&koemawm, &shown);
+    let weak = Rc::downgrade(koema_comp);
+    koema_comp.on_dispatch(move |_| {
+        if let Some(koema_comp) = weak.upgrade() {
+            sync(&koema_comp, &shown);
         }
     });
 }
 
-/// Makes what is on screen what koemaWM last told, and shows the pictures that came.
-fn sync(koemawm: &Rc<Koemawm>, shown: &Shown) {
-    let told = koemawm.received.borrow().switcher.clone();
+/// Makes what is on screen what Koema Comp last told, and shows the pictures that came.
+fn sync(koema_comp: &Rc<KoemaComp>, shown: &Shown) {
+    let told = koema_comp.received.borrow().switcher.clone();
     let mut slot = shown.borrow_mut();
     let Some(told) = told else {
         if let Some(open) = slot.take() {
@@ -143,9 +143,9 @@ fn sync(koemawm: &Rc<Koemawm>, shown: &Shown) {
         if let Some(open) = slot.take() {
             open.close();
         }
-        *slot = build(koemawm, &told.entries, told.output.clone());
+        *slot = build(koema_comp, &told.entries, told.output.clone());
         if let Some(open) = slot.as_mut() {
-            wait(koemawm, shown, open);
+            wait(koema_comp, shown, open);
         }
     }
     let Some(open) = slot.as_mut() else {
@@ -155,13 +155,13 @@ fn sync(koemawm: &Rc<Koemawm>, shown: &Shown) {
     open.select(told.selected);
     // the key pressed again is a user who wants to see it
     if !open.drawn && (same && open.selected != first) {
-        draw(koemawm, shown, open);
+        draw(koema_comp, shown, open);
     }
-    refresh(koemawm, open);
+    refresh(koema_comp, open);
 }
 
 /// The window of the switcher for `windows`, not shown yet; drawn after a short while.
-fn build(koemawm: &Rc<Koemawm>, windows: &[Handle], output: WlOutput) -> Option<Open> {
+fn build(koema_comp: &Rc<KoemaComp>, windows: &[Handle], output: WlOutput) -> Option<Open> {
     let monitor = gdk::Display::default()?
         .monitors()
         .iter::<gdk::Monitor>()
@@ -217,7 +217,7 @@ fn build(koemawm: &Rc<Koemawm>, windows: &[Handle], output: WlOutput) -> Option<
     let installed = Installed::read();
     // read before the rooms are made: that takes the same borrow
     let listed: Vec<_> = {
-        let received = koemawm.received.borrow();
+        let received = koema_comp.received.borrow();
         windows.iter().map(|handle| received.window(handle)).collect()
     };
     let entries = windows
@@ -229,7 +229,7 @@ fn build(koemawm: &Rc<Koemawm>, windows: &[Handle], output: WlOutput) -> Option<
                 None => Default::default(),
             };
             entry(
-                koemawm,
+                koema_comp,
                 handle,
                 &title,
                 installed.icon_of_window(&app_id).as_ref(),
@@ -254,7 +254,7 @@ fn build(koemawm: &Rc<Koemawm>, windows: &[Handle], output: WlOutput) -> Option<
     Some(open)
 }
 
-fn entry(koemawm: &Koemawm, window: &Handle, title: &str, icon: Option<&gio::Icon>) -> Entry {
+fn entry(koema_comp: &KoemaComp, window: &Handle, title: &str, icon: Option<&gio::Icon>) -> Entry {
     let image = match icon {
         Some(icon) => gtk::Image::from_gicon(icon),
         None => gtk::Image::from_icon_name(GENERIC_ICON),
@@ -305,7 +305,7 @@ fn entry(koemawm: &Koemawm, window: &Handle, title: &str, icon: Option<&gio::Ico
     child.update_property(&[gtk::accessible::Property::Label(title)]);
     Entry {
         window: window.clone(),
-        room: koemawm.picture_room(ROOM.0, ROOM.1),
+        room: koema_comp.picture_room(ROOM.0, ROOM.1),
         shown,
         picture,
         title: label,
@@ -314,22 +314,22 @@ fn entry(koemawm: &Koemawm, window: &Handle, title: &str, icon: Option<&gio::Ico
 }
 
 /// Starts the wait for the first drawing, once, if it is not on screen.
-fn wait(koemawm: &Rc<Koemawm>, shown: &Shown, open: &mut Open) {
-    let (weak, state) = (Rc::downgrade(koemawm), Rc::downgrade(shown));
+fn wait(koema_comp: &Rc<KoemaComp>, shown: &Shown, open: &mut Open) {
+    let (weak, state) = (Rc::downgrade(koema_comp), Rc::downgrade(shown));
     open.waiting = Some(glib::timeout_add_local_once(DRAWN_AFTER, move || {
-        let (Some(koemawm), Some(state)) = (weak.upgrade(), state.upgrade()) else {
+        let (Some(koema_comp), Some(state)) = (weak.upgrade(), state.upgrade()) else {
             return;
         };
         let mut slot = state.borrow_mut();
         if let Some(open) = slot.as_mut() {
             open.waiting = None;
-            draw(&koemawm, &state, open);
+            draw(&koema_comp, &state, open);
         }
     }));
 }
 
 /// Puts the switcher on screen, and asks for the pictures now and every [`TAKEN_EVERY`].
-fn draw(koemawm: &Rc<Koemawm>, shown: &Shown, open: &mut Open) {
+fn draw(koema_comp: &Rc<KoemaComp>, shown: &Shown, open: &mut Open) {
     if open.drawn {
         return;
     }
@@ -338,42 +338,42 @@ fn draw(koemawm: &Rc<Koemawm>, shown: &Shown, open: &mut Open) {
         waiting.remove();
     }
     open.window.present();
-    take(koemawm, open);
-    let (weak, state) = (Rc::downgrade(koemawm), Rc::downgrade(shown));
+    take(koema_comp, open);
+    let (weak, state) = (Rc::downgrade(koema_comp), Rc::downgrade(shown));
     open.taking = Some(glib::timeout_add_local(TAKEN_EVERY, move || {
-        let (Some(koemawm), Some(state)) = (weak.upgrade(), state.upgrade()) else {
+        let (Some(koema_comp), Some(state)) = (weak.upgrade(), state.upgrade()) else {
             return glib::ControlFlow::Break;
         };
         // borrowed by whoever is drawing it this very turn: the next time
         if let Ok(mut slot) = state.try_borrow_mut()
             && let Some(open) = slot.as_mut()
         {
-            take(&koemawm, open);
+            take(&koema_comp, open);
         }
         glib::ControlFlow::Continue
     }));
 }
 
-/// Asks koemaWM for each picture again, unless the one before is still to come.
-fn take(koemawm: &Koemawm, open: &mut Open) {
+/// Asks Koema Comp for each picture again, unless the one before is still to come.
+fn take(koema_comp: &KoemaComp, open: &mut Open) {
     for entry in &mut open.entries {
         if let Some(room) = &mut entry.room {
-            koemawm.picture(room, &entry.window);
+            koema_comp.picture(room, &entry.window);
         }
     }
 }
 
 /// The titles as they are now, and the pictures that came.
-fn refresh(koemawm: &Rc<Koemawm>, open: &mut Open) {
+fn refresh(koema_comp: &Rc<KoemaComp>, open: &mut Open) {
     for entry in &mut open.entries {
-        let listed = koemawm.received.borrow().window(&entry.window);
+        let listed = koema_comp.received.borrow().window(&entry.window);
         if let Some(listed) = listed {
             entry.title.set_label(&listed.title);
             entry
                 .child
                 .update_property(&[gtk::accessible::Property::Label(&listed.title)]);
         }
-        match entry.room.as_mut().and_then(|room| koemawm.pictured(room)) {
+        match entry.room.as_mut().and_then(|room| koema_comp.pictured(room)) {
             Some(Some(texture)) => {
                 entry.picture.set_paintable(Some(&texture));
                 entry.shown.set_visible_child_name("picture");

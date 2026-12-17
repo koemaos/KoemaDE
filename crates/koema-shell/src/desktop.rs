@@ -96,7 +96,7 @@ pub fn build(app: &gtk::Application, monitor: &gdk::Monitor) {
     }
     // the whole monitor, behind the bar's strip too, which its Desfoque blurs
     window.set_exclusive_zone(-1);
-    // the size koemaWM gives, never the image's
+    // the size Koema Comp gives, never the image's
     window.set_default_size(0, 0);
     window.add_css_class("koema-wallpaper");
     let picture = gtk::Picture::new();

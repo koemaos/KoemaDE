@@ -1,7 +1,13 @@
 //! Painel de Configurações: the KoemaOS settings app, a plain GTK app of a single instance. Its
 //! models are in the library (`lib.rs`); this is the GTK interface over them.
 
+mod animations_view;
 mod aplicativos_view;
+mod atualizacoes_appimage;
+mod atualizacoes_aur;
+mod atualizacoes_doors;
+mod atualizacoes_flatpak;
+mod atualizacoes_fontes;
 mod atualizacoes_view;
 mod bluetooth_view;
 mod contas_view;
@@ -12,8 +18,12 @@ mod idioma_view;
 mod impressoras_view;
 mod monitors_view;
 mod network_view;
+mod opening;
+mod service;
 mod sobre_view;
 mod som_view;
+mod tiling_state_view;
+mod parental_view;
 mod usuarios_view;
 mod view;
 
@@ -21,6 +31,8 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, prelude::*};
+// the pages name it `crate::layout`; it is in the library for the Loja to draw with it too
+use koema_painel::layout;
 
 const TEXT_DOMAIN: &str = "koema-painel";
 // shortcut: fixed system locale dir; take it from the install prefix once packaging exists

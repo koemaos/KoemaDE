@@ -6,7 +6,7 @@ use std::{
     process::Command,
 };
 
-use koema_hw::{Bus, Driver, Kind, devices, nvidia::Branch, packages, plan};
+use koema_hw::{Bus, Driver, Kind, devices, nvidia::Branch, packages, packages32, plan};
 
 /// A modalias no kernel has a module for, and what `claimed` below says of it.
 const UNCLAIMED: &str = "usb:vFFFFpFFFFd0000dcFFdscFFdpFFicFFiscFFipFFin00";
@@ -140,6 +140,7 @@ fn the_desktop_with_a_current_nvidia_card_gets_its_driver_and_nothing_else() {
         packages(&items),
         ["nvidia-open", "nvidia-utils", "libva-nvidia-driver"]
     );
+    assert_eq!(packages32(&items), ["lib32-nvidia-utils"]);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -194,6 +195,10 @@ fn usb_devices_are_in_the_plan_by_what_they_are_and_one_with_no_driver_always_is
     );
     assert_eq!(items[3].device.label.as_deref(), Some("Realtek 802.11ac NIC"));
     assert!(packages(&items).is_empty());
+    assert!(
+        packages32(&items).is_empty(),
+        "no NVIDIA card, no NVIDIA library of 32 bits"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -225,6 +230,10 @@ fn a_laptop_with_two_cards_has_both_in_the_plan() {
             "libva-nvidia-driver"
         ]
     );
+    assert!(
+        packages32(&items).is_empty(),
+        "the 580 branch has no 32-bit package yet"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -249,6 +258,10 @@ fn an_old_nvidia_card_and_a_broadcom_wifi() {
     assert_eq!(items[1].driver, Driver::BroadcomWl);
     assert_eq!(items[2].driver, Driver::System);
     assert_eq!(packages(&items), ["broadcom-wl-dkms", "linux-headers"]);
+    assert!(
+        packages32(&items).is_empty(),
+        "nothing of 32 bits for the open driver"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 

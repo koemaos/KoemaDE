@@ -1,8 +1,8 @@
-//! The Tiling page: `koemawm.toml` and the folder `layouts/` go in, its cards and the windows
+//! The Tiling page: `koema-comp.toml` and the folder `layouts/` go in, its cards and the windows
 //! drawn on top come out.
 
 use koema_config::{
-    koemawm::{Koemawm, RuleAction, RuleChange, RuleDraft, Tiling},
+    koema_comp::{KoemaComp, RuleAction, RuleChange, RuleDraft, Tiling},
     toml_edit::value,
 };
 use koema_painel::{Control, Lead, change, tiling};
@@ -35,7 +35,7 @@ fn without_the_file_each_option_shows_its_default_and_its_control() {
     assert_eq!(
         shown,
         [
-            ("Layout padrão", "\"bsp\"".to_owned(), None),
+            ("Layout padrão", "\"bsp\"".to_owned(), Some("Para as Áreas novas")),
             ("Espaço entre as janelas", "8".into(), Some("Espaço e margem")),
             ("Margem", "8".into(), None),
             ("Largura da borda", "2".into(), Some("Borda")),
@@ -97,7 +97,7 @@ fn without_the_file_each_option_shows_its_default_and_its_control() {
     assert_eq!(*controls[12], opacity);
     assert_eq!(*controls[13], Control::Rules(vec![]));
     for setting in &page.settings {
-        assert_eq!(setting.file, "koemawm.toml");
+        assert_eq!(setting.file, "koema-comp.toml");
         assert!(!setting.written && setting.dimmed.is_none(), "{}", setting.name);
         assert!(setting.error.is_none(), "{}", setting.name);
         assert!(!setting.description.contains('\n'), "{}", setting.name);
@@ -110,7 +110,7 @@ fn without_the_file_each_option_shows_its_default_and_its_control() {
 fn the_file_values_show_and_the_windows_on_top_are_drawn_with_them() {
     let dir = config_dir("tiling-file");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[tiling]\ndefault_layout = \"grid\"\ngap = 20\nmargin = 0\nborder_width = 5\n\
          border_active = \"#010203\"\nborder_floating = \"#0a0b0c\"\n",
     )
@@ -132,7 +132,7 @@ fn the_file_values_show_and_the_windows_on_top_are_drawn_with_them() {
 #[test]
 fn a_value_out_of_range_is_said_on_its_card() {
     let dir = config_dir("tiling-range");
-    std::fs::write(dir.join("koemawm.toml"), "[tiling]\ngap = 500\n").unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), "[tiling]\ngap = 500\n").unwrap();
     let page = tiling::page(&dir);
     assert_eq!(page.settings[1].value.to_string(), "8");
     assert!(page.settings[1].error.is_some());
@@ -146,9 +146,13 @@ fn the_layouts_of_the_folder_are_listed_after_the_seven_and_follow_its_files() {
     std::fs::create_dir_all(&layouts).unwrap();
     std::fs::write(layouts.join("meu.toml"), LAYOUT).unwrap();
     std::fs::write(layouts.join("amplo.toml"), LAYOUT).unwrap();
-    // not a layout: left out, koemaWM says why in the Faixa de erros
+    // not a layout: left out, Koema Comp says why in the Faixa de erros
     std::fs::write(layouts.join("quebrado.toml"), "[[column]\n").unwrap();
-    std::fs::write(dir.join("koemawm.toml"), "[tiling]\ndefault_layout = \"meu\"\n").unwrap();
+    std::fs::write(
+        dir.join("koema-comp.toml"),
+        "[tiling]\ndefault_layout = \"meu\"\n",
+    )
+    .unwrap();
     let page = tiling::page(&dir);
     let listed = names(&page.settings[0].control);
     assert_eq!(listed.len(), 9, "{listed:?}");
@@ -156,7 +160,7 @@ fn the_layouts_of_the_folder_are_listed_after_the_seven_and_follow_its_files() {
     assert_eq!(page.settings[0].value.to_string(), "\"meu\"");
     assert_eq!(page.settings[0].error, None);
 
-    // the file gone: its name stays listed, as the file has it, with koemaWM's reason
+    // the file gone: its name stays listed, as the file has it, with Koema Comp's reason
     std::fs::remove_file(layouts.join("meu.toml")).unwrap();
     let page = tiling::page(&dir);
     let listed = names(&page.settings[0].control);
@@ -169,7 +173,7 @@ fn the_layouts_of_the_folder_are_listed_after_the_seven_and_follow_its_files() {
 #[test]
 fn each_option_writes_its_key_alone_and_goes_back_to_its_default() {
     let dir = config_dir("tiling-change");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     let start = "# o meu arquivo\n[frame]\nshadow = false # sem sombra\n";
     std::fs::write(&file, start).unwrap();
     let new = [
@@ -193,7 +197,7 @@ fn each_option_writes_its_key_alone_and_goes_back_to_its_default() {
     }
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.starts_with(start), "{text}");
-    let read = koema_config::load(&dir, &Koemawm::default());
+    let read = koema_config::load(&dir, &KoemaComp::default());
     assert!(read.errors.is_empty(), "{:?}", read.errors);
     let tiling = read.config.tiling;
     assert_eq!(tiling.default_layout.name(), "rows");
@@ -225,7 +229,7 @@ fn each_option_writes_its_key_alone_and_goes_back_to_its_default() {
     assert!(text.starts_with(start), "{text}");
     assert_eq!(text.matches('=').count(), 1, "only the user's own key: {text}");
     assert_eq!(
-        koema_config::load(&dir, &Koemawm::default()).config.tiling,
+        koema_config::load(&dir, &KoemaComp::default()).config.tiling,
         Tiling::default()
     );
     assert!(tiling::page(&dir).settings.iter().all(|s| !s.written));
@@ -250,7 +254,7 @@ fn rules(page: &koema_painel::Page) -> Vec<(&str, Option<&str>)> {
 fn the_rules_of_the_file_show_in_its_order_in_words_each_with_its_error() {
     let dir = config_dir("tiling-rules");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[[tiling.rules]]\napp_id = \"org.gnome.Calculator\"\naction = \"float\"\n\
          [[tiling.rules]]\napp_id = { starts_with = \"org.kde\" }\ntitle = { contains = \"Salvar\" }\n\
          action = \"ignore\"\nworkspace = 2\n\
@@ -285,8 +289,8 @@ fn the_rules_of_the_file_show_in_its_order_in_words_each_with_its_error() {
 #[test]
 fn the_rules_change_by_their_place_in_the_file_and_one_not_valid_is_refused() {
     let dir = config_dir("tiling-rules-change");
-    let file = dir.join("koemawm.toml");
-    // the first is not valid: koemaWM has one rule, the file two
+    let file = dir.join("koema-comp.toml");
+    // the first is not valid: Koema Comp has one rule, the file two
     std::fs::write(
         &file,
         "[[tiling.rules]]\napp_id = { regex = \"(\" }\naction = \"float\"\n\
@@ -324,13 +328,13 @@ fn the_rules_change_by_their_place_in_the_file_and_one_not_valid_is_refused() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     tiling::change(&dir, RuleChange::Remove(0)).unwrap();
     assert_eq!(rules(&tiling::page(&dir)).len(), 2);
-    assert!(koema_config::load(&dir, &Koemawm::default()).errors.is_empty());
+    assert!(koema_config::load(&dir, &KoemaComp::default()).errors.is_empty());
 }
 
 #[test]
 fn rules_written_another_way_are_dimmed_with_the_way_to_the_file() {
     let dir = config_dir("tiling-rules-inline");
-    let file = dir.join("koemawm.toml");
+    let file = dir.join("koema-comp.toml");
     std::fs::write(
         &file,
         "[tiling]\nrules = [{ app_id = \"a\", action = \"float\" }]\n",

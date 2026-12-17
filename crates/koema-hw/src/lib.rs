@@ -178,6 +178,18 @@ impl Driver {
             Driver::System | Driver::Missing | Driver::Nvidia(nvidia::Branch::Nouveau) => &[],
         }
     }
+
+    /// The 32-bit libraries that go with the driver (Steam and Proton load them next to the 64-bit
+    /// ones). They ask for the very version of the driver's utilities: they go in its transaction
+    /// and out with it. Not among `packages`: a system without the `multilib` repository, or the
+    /// driver files of the image (which carry none), still gets the driver.
+    pub fn packages32(self) -> &'static [&'static str] {
+        match self {
+            Driver::Nvidia(nvidia::Branch::Current) => &["lib32-nvidia-utils"],
+            // the 580 branch has no 32-bit package in the repositories yet
+            _ => &[],
+        }
+    }
 }
 
 /// One device of the plan and the driver chosen for it.
@@ -250,8 +262,17 @@ pub fn plan(devices: &[Device], claimed: &dyn Fn(&str) -> bool) -> Vec<Item> {
 
 /// The packages of the whole plan, each once, in the order they first appear.
 pub fn packages(items: &[Item]) -> Vec<&'static str> {
+    each_once(items.iter().flat_map(|item| item.driver.packages()))
+}
+
+/// The 32-bit libraries of the whole plan (see `Driver::packages32`), each once.
+pub fn packages32(items: &[Item]) -> Vec<&'static str> {
+    each_once(items.iter().flat_map(|item| item.driver.packages32()))
+}
+
+fn each_once<'a>(packages: impl Iterator<Item = &'a &'static str>) -> Vec<&'static str> {
     let mut all = Vec::new();
-    for package in items.iter().flat_map(|item| item.driver.packages()) {
+    for package in packages {
         if !all.contains(package) {
             all.push(*package);
         }

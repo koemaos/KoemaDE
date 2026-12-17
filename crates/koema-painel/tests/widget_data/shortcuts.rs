@@ -1,5 +1,5 @@
-//! The Atalhos page: `[shortcuts]` of `koemawm.toml` and the run mode go in, its cards, the
-//! recorder's outcome and the mode koemaWM tells come out.
+//! The Atalhos page: `[shortcuts]` of `koema-comp.toml` and the run mode go in, its cards, the
+//! recorder's outcome and the mode Koema Comp tells come out.
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -17,7 +17,7 @@ use super::config_dir;
 
 fn page(name: &str, text: &str, session: Option<Modifier>, programs: &Programs) -> Page {
     let dir = config_dir(name);
-    std::fs::write(dir.join("koemawm.toml"), text).unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), text).unwrap();
     shortcuts::page_for(&dir, session, programs)
 }
 
@@ -62,10 +62,14 @@ fn every_action_is_listed_once_by_group_with_its_name_and_keys() {
             "Janelas",
             "Áreas de Trabalho",
             "Tiling",
+            "Foco e posição no Tiling",
+            "Tamanho no Tiling",
+            "Pilhas",
             "Som, brilho e mídia",
             "Captura de tela",
             "Teclado e sessão",
-            "Atalhos que rodam um comando"
+            "Atalhos que rodam um comando",
+            "Voltar ao padrão"
         ]
     );
     let close = card(&page, "close_window");
@@ -154,12 +158,12 @@ fn the_tiling_group_lists_its_actions_and_says_why_one_has_no_keys() {
     assert_eq!(written(&changes), ["toggle_floating = \"Mod+Shift+G\""]);
 }
 
-/// The Pilha's actions are in the Tiling group, each with its name and keys.
+/// The Pilha's actions are in the Pilhas group, each with its name and keys.
 #[test]
 fn the_tiling_group_lists_the_pilhas_actions() {
     let page = page("shortcuts-stacks", "", Some(Modifier::Super), &none());
     let tiling = (page.settings.iter())
-        .position(|s| s.section.as_deref() == Some("Tiling"))
+        .position(|s| s.section.as_deref() == Some("Pilhas"))
         .unwrap();
     let next = tiling
         + 1
@@ -192,26 +196,26 @@ fn in_the_window_mode_the_page_shows_alt_where_the_real_session_has_super() {
     let window = page("shortcuts-window", text, Some(Modifier::Alt), &none());
     let real = page("shortcuts-real", text, Some(Modifier::Super), &none());
     let outside = page("shortcuts-outside", text, None, &none());
-    for (action, in_window, in_real, outside_koemawm) in [
+    for (action, in_window, in_real, outside_koema_comp) in [
         ("maximize_window", "Alt+Up", "Super+Up", "Mod+Up"),
         ("close_window", "Alt+F4", "Alt+F4", "Alt+F4"),
         ("quit", "Alt+Shift+E", "Super+Shift+E", "Mod+Shift+E"),
         ("open_browser", "Alt+B", "Super+B", "Mod+B"),
         ("unminimize_window", "Nenhum", "Nenhum", "Nenhum"),
-        // the defaults that differ by mode; outside koemaWM, the real session's
+        // the defaults that differ by mode; outside Koema Comp, the real session's
         ("remove_workspace", "Alt+Ctrl+W", "Super+Ctrl+F4", "Mod+Ctrl+F4"),
         ("start_menu", "Alt+S", "Nenhum", "Nenhum"),
     ] {
         assert_eq!(shown(&window, action), in_window, "{action}");
         assert_eq!(shown(&real, action), in_real, "{action}");
-        assert_eq!(shown(&outside, action), outside_koemawm, "{action}");
+        assert_eq!(shown(&outside, action), outside_koema_comp, "{action}");
     }
     // the line that explains it, on the page's first card
-    let line = |page: &Page| page.settings[0].description.clone();
+    let line = |page: &Page| page.settings.last().unwrap().description.clone();
     assert!(line(&window).contains("Alt"), "{}", line(&window));
     assert!(line(&window).contains("Super"), "{}", line(&window));
     assert!(
-        line(&outside).starts_with("Fora do koemaWM"),
+        line(&outside).starts_with("Fora do Koema Comp"),
         "{}",
         line(&outside)
     );
@@ -230,11 +234,15 @@ fn quit_cannot_be_removed_and_the_others_can() {
 
 #[test]
 fn putting_every_shortcut_back_is_offered_while_the_file_changes_one_even_in_a_clash() {
-    let reset =
-        |name: &str, text: &str| match page(name, text, Some(Modifier::Alt), &none()).settings[0].control {
-            Control::ResetShortcuts { changed, .. } => changed,
-            ref other => panic!("{other:?}"),
-        };
+    let reset = |name: &str, text: &str| match page(name, text, Some(Modifier::Alt), &none())
+        .settings
+        .last()
+        .unwrap()
+        .control
+    {
+        Control::ResetShortcuts { changed, .. } => changed,
+        ref other => panic!("{other:?}"),
+    };
     assert!(!reset("shortcuts-reset-none", "[shortcuts]\nsuper_tap = false\n"));
     assert!(reset("shortcuts-reset-one", "[shortcuts]\nquit = \"Mod+Q\"\n"));
     let clash = "[shortcuts]\nclose_window = \"Mod+Up\"\n";
@@ -349,7 +357,7 @@ fn keys(text: &str) -> Keys {
 
 fn in_force(name: &str, text: &str, modifier: Modifier) -> koema_config::shortcuts::Shortcuts {
     let dir = config_dir(&format!("shortcuts-record-{name}"));
-    std::fs::write(dir.join("koemawm.toml"), text).unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), text).unwrap();
     shortcuts::in_force(&dir, Some(modifier))
 }
 
@@ -453,7 +461,7 @@ fn a_users_shortcut_is_made_edited_and_deleted_as_its_list() {
 }
 
 #[test]
-fn the_mode_comes_from_koemawms_canal_de_consultas() {
+fn the_mode_comes_from_koema_comps_canal_de_consultas() {
     let socket = Path::new(env!("CARGO_TARGET_TMPDIR")).join("shortcuts-session.sock");
     let _ = std::fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket).unwrap();
@@ -475,11 +483,11 @@ fn the_mode_comes_from_koemawms_canal_de_consultas() {
     assert_eq!(shortcuts::ask_session(&socket), Some(Modifier::Super));
     server.join().unwrap();
     std::fs::remove_file(&socket).unwrap();
-    assert_eq!(shortcuts::ask_session(&socket), None, "outside koemaWM");
+    assert_eq!(shortcuts::ask_session(&socket), None, "outside Koema Comp");
 }
 
 /// Review, items 1 and 9: two shortcuts with the same combination show why on both cards, and the
-/// user's shortcuts, which koemaWM then leaves out, are dimmed: the page cannot show them.
+/// user's shortcuts, which Koema Comp then leaves out, are dimmed: the page cannot show them.
 #[test]
 fn a_clash_shows_on_both_cards_and_dims_the_users_shortcuts() {
     let text = "[shortcuts]\nclose_window = \"Mod+Return\"\n\n[[shortcuts.custom]]\nkeys = \"Mod+B\"\ncommand = [\"firefox\"]\n";
@@ -551,7 +559,7 @@ fn the_users_shortcuts_can_go_back_to_none() {
         .find(|setting| setting.path == ["shortcuts", "custom"])
         .unwrap();
     assert!(custom.resettable());
-    let all = &written.settings[0];
+    let all = &written.settings.last().unwrap();
     assert!(matches!(
         all.control,
         Control::ResetShortcuts { changed: false, .. }
@@ -565,12 +573,12 @@ fn the_users_shortcuts_can_go_back_to_none() {
 }
 
 /// The actions that go round, reorder and stack new windows in a Pilha are
-/// in the Tiling group, each with its name and keys.
+/// in the Pilhas group, each with its name and keys.
 #[test]
 fn the_tiling_group_lists_the_actions_that_go_round_the_pilha() {
     let page = page("shortcuts-stack-round", "", Some(Modifier::Super), &none());
     let tiling = (page.settings.iter())
-        .position(|s| s.section.as_deref() == Some("Tiling"))
+        .position(|s| s.section.as_deref() == Some("Pilhas"))
         .unwrap();
     let next = tiling
         + 1

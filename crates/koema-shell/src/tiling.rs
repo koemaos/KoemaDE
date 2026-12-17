@@ -1,6 +1,6 @@
-//! What koemaWM tells of the Tiling, through `koema_shell_v1` version 6: the layouts there are,
+//! What Koema Comp tells of the Tiling, through `koema_shell_v1` version 6: the layouts there are,
 //! and the Tiling of each Área de Trabalho and of each window. Fed by the real source in
-//! `src/koemawm/`; generic over the handles of an Área (`A`) and of a window (`W`) so the tests
+//! `src/koema_comp/`; generic over the handles of an Área (`A`) and of a window (`W`) so the tests
 //! feed it plain values.
 
 /// The Tiling of an Área de Trabalho.
@@ -28,7 +28,7 @@ pub struct WindowTiling {
     pub shown: bool,
 }
 
-/// What koemaWM told, as of its last `tiling_done` and its last whole list of layouts.
+/// What Koema Comp told, as of its last `tiling_done` and its last whole list of layouts.
 #[derive(Debug)]
 pub struct Told<A, W> {
     layouts: Vec<String>,
@@ -104,13 +104,13 @@ impl<A: PartialEq, W: PartialEq> Told<A, W> {
         self.windows_being_told.retain(|(w, _)| w != window);
     }
 
-    /// The layouts there are, in the order koemaWM's shortcuts go through them: none before
-    /// its first list, or from a koemaWM that does not tell them.
+    /// The layouts there are, in the order Koema Comp's shortcuts go through them: none before
+    /// its first list, or from a Koema Comp that does not tell them.
     pub fn layouts(&self) -> &[String] {
         &self.layouts
     }
 
-    /// The Tiling of `area`; `None` until koemaWM told it.
+    /// The Tiling of `area`; `None` until Koema Comp told it.
     pub fn area(&self, area: &A) -> Option<&AreaTiling> {
         self.areas
             .iter()
@@ -118,7 +118,11 @@ impl<A: PartialEq, W: PartialEq> Told<A, W> {
             .map(|(_, tiling)| tiling)
     }
 
-    /// The place of `window` in the Tiling; `None` until koemaWM told it.
+    /// Every Área de Trabalho Koema Comp told the Tiling of, with it.
+    pub fn areas(&self) -> impl Iterator<Item = (&A, &AreaTiling)> {
+        self.areas.iter().map(|(area, tiling)| (area, tiling))
+    }
+    /// The place of `window` in the Tiling; `None` until Koema Comp told it.
     pub fn window(&self, window: &W) -> Option<WindowTiling> {
         let told = self.windows.iter().find(|(w, _)| w == window);
         told.map(|(_, tiling)| *tiling)
@@ -127,14 +131,14 @@ impl<A: PartialEq, W: PartialEq> Told<A, W> {
 
 /// What the Ilha's Widget of the Tiling layout shows of the Área de Trabalho of its monitor: the
 /// layout's name as the user reads it. `None`, not shown, for an Área that floats or that
-/// koemaWM told nothing of.
+/// Koema Comp told nothing of.
 pub fn layout_shown(area: Option<&AreaTiling>) -> Option<String> {
     let area = area.filter(|area| area.tiling && !area.layout.is_empty())?;
-    Some(koema_config::koemawm::TilingLayout::label(&area.layout))
+    Some(koema_config::koema_comp::TilingLayout::label(&area.layout))
 }
 
 /// The layout `steps` after `current` in `layouts` (before it when negative), going round, as
-/// koemaWM's shortcuts go; the first for one that is not there. `None` with no list, and when
+/// Koema Comp's shortcuts go; the first for one that is not there. `None` with no list, and when
 /// that is `current` itself.
 pub fn layout_after<'a>(layouts: &'a [String], current: &str, steps: isize) -> Option<&'a str> {
     let at = layouts.iter().position(|name| name == current).unwrap_or(0);
@@ -186,8 +190,8 @@ pub struct Control {
     pub floating: Option<bool>,
 }
 
-/// The control of an Área de Trabalho as koemaWM told it, with the active window of its
-/// monitor, if any; `None`, not shown, before koemaWM told the Área.
+/// The control of an Área de Trabalho as Koema Comp told it, with the active window of its
+/// monitor, if any; `None`, not shown, before Koema Comp told the Área.
 pub fn control(area: Option<&AreaTiling>, active: Option<WindowTiling>) -> Option<Control> {
     let area = area?;
     Some(Control {

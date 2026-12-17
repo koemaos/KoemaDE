@@ -1,10 +1,10 @@
-//! The Atalhos page: koemaWM's shortcuts, `[shortcuts]` of `koemawm.toml`, in groups, each
+//! The Atalhos page: Koema Comp's shortcuts, `[shortcuts]` of `koema-comp.toml`, in groups, each
 //! changed with the shortcut recorder; the terminal and the browser they open; the tap of Super;
 //! and the user's shortcuts that run a command.
 //!
 //! The file writes the run mode's own modifier as `Mod`. The page shows it as the mode reads
-//! it, which koemaWM's canal de consultas tells ([`session`]): Alt in the window mode, Super in
-//! the real session. Outside koemaWM there is no mode: the page shows `Mod` as the file writes
+//! it, which Koema Comp's canal de consultas tells ([`session`]): Alt in the window mode, Super in
+//! the real session. Outside Koema Comp there is no mode: the page shows `Mod` as the file writes
 //! it and checks clashes for the real session, the one the file is for.
 
 use std::path::Path;
@@ -13,7 +13,7 @@ use gettextrs::gettext;
 use gtk4::{gio, glib, prelude::*};
 use koema_config::{
     FileError, Model,
-    koemawm::Koemawm,
+    koema_comp::KoemaComp,
     noop,
     shortcuts::{Action, Bound, Custom, Keys, Modifier, Shortcuts},
     toml_edit::{Item, value},
@@ -24,7 +24,7 @@ use crate::{App, Control, Dimmed, File, Page, Setting, key_state};
 pub const ID: &str = "shortcuts";
 const ICON: &str = "preferences-desktop-keyboard-shortcuts-symbolic";
 
-/// A change to `koemawm.toml`: a key of `[shortcuts]` and its value, `None` for its default.
+/// A change to `koema-comp.toml`: a key of `[shortcuts]` and its value, `None` for its default.
 pub type Change = ([&'static str; 2], Option<Item>);
 
 /// Each action's key, in [`Action::ALL`]'s order.
@@ -51,6 +51,9 @@ enum Group {
     Windows,
     Workspaces,
     Tiling,
+    TilingFocus,
+    TilingSize,
+    TilingStacks,
     SoundBrightnessAndMedia,
     Screenshots,
     KeyboardAndSession,
@@ -64,6 +67,7 @@ fn about(action: Action) -> (Group, &'static str) {
         OpenBrowser => (Group::Apps, noop("Abrir o navegador")),
         StartMenu => (Group::Apps, noop("Abrir o Menu Iniciar")),
         FocusTaskbar => (Group::Apps, noop("Levar o teclado à Barra de Tarefas")),
+        FocusIsland => (Group::Apps, noop("Levar o teclado à Ilha")),
         CloseWindow => (Group::Windows, noop("Fechar a janela")),
         MaximizeWindow => (Group::Windows, noop("Maximizar a janela")),
         RestoreWindow => (Group::Windows, noop("Restaurar a janela")),
@@ -81,34 +85,34 @@ fn about(action: Action) -> (Group, &'static str) {
         SendWindowToNextWorkspace => (Group::Workspaces, noop("Enviar a janela à Área seguinte")),
         RemoveWorkspace => (Group::Workspaces, noop("Remover a Área de Trabalho")),
         ToggleTiling => (Group::Tiling, noop("Ligar ou desligar o Tiling")),
-        FocusLeft => (Group::Tiling, noop("Foco à esquerda")),
-        FocusDown => (Group::Tiling, noop("Foco abaixo")),
-        FocusUp => (Group::Tiling, noop("Foco acima")),
-        FocusRight => (Group::Tiling, noop("Foco à direita")),
-        MoveWindowLeft => (Group::Tiling, noop("Mover a janela para a esquerda")),
-        MoveWindowDown => (Group::Tiling, noop("Mover a janela para baixo")),
-        MoveWindowUp => (Group::Tiling, noop("Mover a janela para cima")),
-        MoveWindowRight => (Group::Tiling, noop("Mover a janela para a direita")),
-        GrowHorizontally => (Group::Tiling, noop("Aumentar na horizontal")),
-        ShrinkHorizontally => (Group::Tiling, noop("Diminuir na horizontal")),
-        GrowVertically => (Group::Tiling, noop("Aumentar na vertical")),
-        ShrinkVertically => (Group::Tiling, noop("Diminuir na vertical")),
+        FocusLeft => (Group::TilingFocus, noop("Foco à esquerda")),
+        FocusDown => (Group::TilingFocus, noop("Foco abaixo")),
+        FocusUp => (Group::TilingFocus, noop("Foco acima")),
+        FocusRight => (Group::TilingFocus, noop("Foco à direita")),
+        MoveWindowLeft => (Group::TilingFocus, noop("Mover a janela para a esquerda")),
+        MoveWindowDown => (Group::TilingFocus, noop("Mover a janela para baixo")),
+        MoveWindowUp => (Group::TilingFocus, noop("Mover a janela para cima")),
+        MoveWindowRight => (Group::TilingFocus, noop("Mover a janela para a direita")),
+        GrowHorizontally => (Group::TilingSize, noop("Aumentar na horizontal")),
+        ShrinkHorizontally => (Group::TilingSize, noop("Diminuir na horizontal")),
+        GrowVertically => (Group::TilingSize, noop("Aumentar na vertical")),
+        ShrinkVertically => (Group::TilingSize, noop("Diminuir na vertical")),
         NextTilingLayout => (Group::Tiling, noop("Próximo layout")),
         PreviousTilingLayout => (Group::Tiling, noop("Layout anterior")),
         ToggleFloating => (Group::Tiling, noop("Alternar flutuante")),
         ToggleMonocle => (Group::Tiling, noop("Monóculo")),
-        StackLeft => (Group::Tiling, noop("Empilhar com a da esquerda")),
-        StackDown => (Group::Tiling, noop("Empilhar com a de baixo")),
-        StackUp => (Group::Tiling, noop("Empilhar com a de cima")),
-        StackRight => (Group::Tiling, noop("Empilhar com a da direita")),
-        Unstack => (Group::Tiling, noop("Desempilhar")),
-        UnstackAll => (Group::Tiling, noop("Desfazer todas as pilhas")),
-        StackAll => (Group::Tiling, noop("Empilhar todas")),
-        StackNext => (Group::Tiling, noop("Próxima janela da pilha")),
-        StackPrevious => (Group::Tiling, noop("Janela anterior da pilha")),
-        StackMoveNext => (Group::Tiling, noop("Levar adiante na pilha")),
-        StackMovePrevious => (Group::Tiling, noop("Levar para trás na pilha")),
-        ToggleStackNewWindows => (Group::Tiling, noop("Empilhar as janelas novas")),
+        StackLeft => (Group::TilingStacks, noop("Empilhar com a da esquerda")),
+        StackDown => (Group::TilingStacks, noop("Empilhar com a de baixo")),
+        StackUp => (Group::TilingStacks, noop("Empilhar com a de cima")),
+        StackRight => (Group::TilingStacks, noop("Empilhar com a da direita")),
+        Unstack => (Group::TilingStacks, noop("Desempilhar")),
+        UnstackAll => (Group::TilingStacks, noop("Desfazer todas as pilhas")),
+        StackAll => (Group::TilingStacks, noop("Empilhar todas")),
+        StackNext => (Group::TilingStacks, noop("Próxima janela da pilha")),
+        StackPrevious => (Group::TilingStacks, noop("Janela anterior da pilha")),
+        StackMoveNext => (Group::TilingStacks, noop("Levar adiante na pilha")),
+        StackMovePrevious => (Group::TilingStacks, noop("Levar para trás na pilha")),
+        ToggleStackNewWindows => (Group::TilingStacks, noop("Empilhar as janelas novas")),
         VolumeUp => (Group::SoundBrightnessAndMedia, noop("Aumentar o volume")),
         VolumeDown => (Group::SoundBrightnessAndMedia, noop("Diminuir o volume")),
         VolumeMute => (Group::SoundBrightnessAndMedia, noop("Silenciar o som")),
@@ -133,12 +137,56 @@ fn about(action: Action) -> (Group, &'static str) {
     }
 }
 
+/// The icon of a group's lines, the subject's, where the action has none of its own.
+fn group_icon(group: Group) -> &'static str {
+    match group {
+        Group::Apps => "view-app-grid-symbolic",
+        Group::Windows => "focus-windows-symbolic",
+        Group::Workspaces => "view-grid-symbolic",
+        Group::Tiling => "view-dual-symbolic",
+        Group::TilingFocus => "go-jump-symbolic",
+        Group::TilingSize => "zoom-fit-best-symbolic",
+        Group::TilingStacks => "view-paged-symbolic",
+        Group::SoundBrightnessAndMedia => "audio-volume-high-symbolic",
+        Group::Screenshots => "camera-photo-symbolic",
+        Group::KeyboardAndSession => ICON,
+    }
+}
+
+/// An action's icon: its group's, or its own where what it does has a well known one.
+fn icon(action: Action) -> &'static str {
+    use Action::*;
+    match action {
+        OpenTerminal => "utilities-terminal-symbolic",
+        OpenBrowser => "web-browser-symbolic",
+        CloseWindow => "window-close-symbolic",
+        MaximizeWindow => "window-maximize-symbolic",
+        RestoreWindow => "window-restore-symbolic",
+        UnminimizeWindow => "window-minimize-symbolic",
+        VolumeDown => "audio-volume-low-symbolic",
+        VolumeMute => "audio-volume-muted-symbolic",
+        MicrophoneMute => "microphone-sensitivity-muted-symbolic",
+        BrightnessUp | BrightnessDown => "display-brightness-symbolic",
+        MediaPlayPause => "media-playback-start-symbolic",
+        MediaNext => "media-skip-forward-symbolic",
+        MediaPrevious => "media-skip-backward-symbolic",
+        MediaStop => "media-playback-stop-symbolic",
+        Lock => "system-lock-screen-symbolic",
+        Quit => "system-log-out-symbolic",
+        ToggleScreenReader => "preferences-desktop-accessibility-symbolic",
+        _ => group_icon(about(action).0),
+    }
+}
+
 fn group_title(group: Group) -> String {
     match group {
         Group::Apps => gettext("Aplicativos"),
         Group::Windows => gettext("Janelas"),
         Group::Workspaces => gettext("Áreas de Trabalho"),
         Group::Tiling => gettext("Tiling"),
+        Group::TilingFocus => gettext("Foco e posição no Tiling"),
+        Group::TilingSize => gettext("Tamanho no Tiling"),
+        Group::TilingStacks => gettext("Pilhas"),
         Group::SoundBrightnessAndMedia => gettext("Som, brilho e mídia"),
         Group::Screenshots => gettext("Captura de tela"),
         Group::KeyboardAndSession => gettext("Teclado e sessão"),
@@ -173,9 +221,9 @@ impl Programs {
     }
 }
 
-/// The run mode's modifier, as koemaWM's canal de consultas tells it; `None` outside koemaWM.
+/// The run mode's modifier, as Koema Comp's canal de consultas tells it; `None` outside Koema Comp.
 pub fn session() -> Option<Modifier> {
-    ask_session(Path::new(&std::env::var_os("KOEMAWM_SOCKET")?))
+    ask_session(Path::new(&koema_config::compositor_socket()?))
 }
 
 /// The `session` query on the canal de consultas at `socket` (`docs/canal-de-consultas.md`).
@@ -183,19 +231,19 @@ pub fn ask_session(socket: &Path) -> Option<Modifier> {
     Modifier::named(crate::query::ask_at(socket, "session")?["modifier"].as_str()?)
 }
 
-fn in_force_over(session: Option<Modifier>) -> Koemawm {
-    let mut in_force = Koemawm::default();
-    // outside koemaWM, the file's own session
+fn in_force_over(session: Option<Modifier>) -> KoemaComp {
+    let mut in_force = KoemaComp::default();
+    // outside Koema Comp, the file's own session
     in_force.shortcuts.modifier = session.unwrap_or(Modifier::Super);
     in_force
 }
 
-/// The shortcuts of `dir`'s file as koemaWM reads them in the run mode `session`.
+/// The shortcuts of `dir`'s file as Koema Comp reads them in the run mode `session`.
 pub fn in_force(dir: &Path, session: Option<Modifier>) -> Shortcuts {
     koema_config::load(dir, &in_force_over(session)).config.shortcuts
 }
 
-/// `keys` as the run mode `session` reads them: `Mod` outside koemaWM.
+/// `keys` as the run mode `session` reads them: `Mod` outside Koema Comp.
 fn shown(keys: Option<Keys>, session: Option<Modifier>) -> String {
     match (keys, session) {
         (None, _) => gettext("Nenhum"),
@@ -208,7 +256,7 @@ pub fn page(dir: &Path) -> Page {
     page_for(dir, session(), &Programs::installed())
 }
 
-/// [`page`], with what koemaWM answered and the apps installed, asked once for every page.
+/// [`page`], with what Koema Comp answered and the apps installed, asked once for every page.
 pub fn page_among(dir: &Path, running: Option<&crate::query::Running>, installed: &[gio::AppInfo]) -> Page {
     page_for(dir, running.and_then(|r| r.modifier), &Programs::among(installed))
 }
@@ -225,14 +273,14 @@ pub fn page_for(dir: &Path, session: Option<Modifier>, programs: &Programs) -> P
         ),
         Some(Modifier::Super) => gettext("Mod, no arquivo, é a tecla Super."),
         None => gettext(
-            "Fora do koemaWM: as combinações aparecem como o arquivo as guarda, com Mod, que é \
+            "Fora do Koema Comp: as combinações aparecem como o arquivo as guarda, com Mod, que é \
              Super na sessão real e Alt no modo janela. Os conflitos são conferidos para a sessão \
              real.",
         ),
     };
     let (_, dimmed) = key_state(&file.document, &file.path, &["shortcuts"]);
-    let mut settings = vec![Setting {
-        file: Koemawm::FILE,
+    let mut reset_all = Setting {
+        file: KoemaComp::FILE,
         path: &["shortcuts"],
         icon: ICON,
         name: gettext("Todos os atalhos"),
@@ -251,12 +299,17 @@ pub fn page_for(dir: &Path, session: Option<Modifier>, programs: &Programs) -> P
         dimmed,
         error: None,
         section: None,
-    }];
+        hidden: false,
+    };
+    let mut settings = Vec::new();
     for group in [
         Group::Apps,
         Group::Windows,
         Group::Workspaces,
         Group::Tiling,
+        Group::TilingFocus,
+        Group::TilingSize,
+        Group::TilingStacks,
         Group::SoundBrightnessAndMedia,
         Group::Screenshots,
         Group::KeyboardAndSession,
@@ -269,7 +322,7 @@ pub fn page_for(dir: &Path, session: Option<Modifier>, programs: &Programs) -> P
             }
             settings.push(file.setting(
                 &PATHS[i],
-                ICON,
+                icon(action),
                 gettext(name),
                 gettext(action.description()),
                 Control::Keys {
@@ -304,11 +357,17 @@ pub fn page_for(dir: &Path, session: Option<Modifier>, programs: &Programs) -> P
     }
     custom.section = Some(gettext("Atalhos que rodam um comando"));
     settings.push(custom);
+    // last: a button that undoes everything is not what a page of shortcuts opens with
+    reset_all.section = Some(gettext("Voltar ao padrão"));
+    settings.push(reset_all);
     Page {
         id: ID,
-        group: gettext("Teclado e atalhos"),
+        group: gettext("Janelas"),
         icon: ICON,
         name: gettext("Atalhos"),
+        about: gettext(
+            "As combinações de teclas que fazem as coisas acontecerem. Para trocar uma, aperte a nova.",
+        ),
         settings,
         preview: None,
         tiling: None,
@@ -316,7 +375,7 @@ pub fn page_for(dir: &Path, session: Option<Modifier>, programs: &Programs) -> P
 }
 
 /// The terminal the shortcut opens (the Aplicativos padrão page's too), and the tap of Super.
-fn programs_and_tap(file: &File<Koemawm>, session: Option<Modifier>, programs: &Programs) -> [Setting; 2] {
+fn programs_and_tap(file: &File<KoemaComp>, session: Option<Modifier>, programs: &Programs) -> [Setting; 2] {
     let shortcuts = &file.loaded.config.shortcuts;
     let choices = |default: String, installed: &[App], chosen: &str| {
         let mut apps = vec![App {
@@ -399,7 +458,7 @@ pub enum Recorded {
 }
 
 /// What recording `keys` (as the file writes them) for `target` does, with `shortcuts` the ones
-/// in force in the run mode: clashes are checked as koemaWM matches keys in that mode.
+/// in force in the run mode: clashes are checked as Koema Comp matches keys in that mode.
 pub fn record(shortcuts: &Shortcuts, target: &Target, keys: Keys) -> Recorded {
     let mode = shortcuts.modifier;
     let own = match target {
@@ -507,7 +566,7 @@ pub fn reset_all(shortcuts: &Shortcuts) -> Result<Vec<Change>, String> {
 
 /// Why the user's shortcuts in force are not the file's, which writing them would lose: an
 /// entry in error, or shortcuts that clash, which leave none in force.
-fn custom_in_error(file: &File<Koemawm>) -> Option<String> {
+fn custom_in_error(file: &File<KoemaComp>) -> Option<String> {
     let written = (file.document.as_ref().ok())
         .and_then(|document| document.get("shortcuts")?.get("custom"))
         .map_or(0, |item| {
@@ -522,7 +581,7 @@ fn custom_in_error(file: &File<Koemawm>) -> Option<String> {
     })
 }
 
-/// Writes `changes` to `dir`'s `koemawm.toml` in one step: koemaWM, which reads every save,
+/// Writes `changes` to `dir`'s `koema-comp.toml` in one step: Koema Comp, which reads every save,
 /// never sees half of them (two actions with the same combination for a moment). The user's
 /// shortcuts are never written over a list in error in the run mode `mode`: the page could not
 /// show them.
@@ -541,7 +600,7 @@ pub fn apply(dir: &Path, mode: Modifier, changes: &[Change]) -> Result<(), FileE
         .iter()
         .map(|(path, item)| (path.as_slice(), item.clone()))
         .collect();
-    koema_config::set_all(&dir.join(Koemawm::FILE), &changes)
+    koema_config::set_all(&koema_config::file_in(dir, KoemaComp::FILE), &changes)
 }
 
 /// A command as typed: words split as a shell splits them, without running one.

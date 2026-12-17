@@ -148,6 +148,11 @@ impl Polkitd {
 
     /// polkitd asks the agent to authenticate one of `uids`; the reply comes when it ends.
     pub fn begin(&self, cookie: &str, message: &str, icon: &str, uids: &[u32]) -> Reply {
+        self.begin_action("org.freedesktop.policykit.exec", cookie, message, icon, uids)
+    }
+
+    /// [`Polkitd::begin`] for the action `action_id`.
+    pub fn begin_action(&self, action_id: &str, cookie: &str, message: &str, icon: &str, uids: &[u32]) -> Reply {
         let users: Vec<(String, HashMap<String, glib::Variant>)> = uids
             .iter()
             .map(|uid| {
@@ -158,7 +163,7 @@ impl Polkitd {
             })
             .collect();
         let params = (
-            "org.freedesktop.policykit.exec",
+            action_id,
             message,
             icon,
             HashMap::<String, String>::new(),

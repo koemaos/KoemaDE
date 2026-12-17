@@ -2,13 +2,13 @@
 # deixe só as chaves que quer mudar: uma chave ausente vale o padrão.
 
 
-# As barras da Ilha, um [[bar]] para cada: name, obrigatório e único; position, só "top" por enquanto; width, "content" (a largura dos Widgets) ou "full" (a do monitor); monitors, como [{ connector = "DP-1" }] ou [{ make = "…", model = "…", serial = "…" }], todos sem a chave; e as Zonas left, center e right, cada uma a lista dos Widgets dela. Um Widget é um tipo (workspaces, window_title, media, volume, keyboard_layout, clock, tiling_layout, stack, tiling_control, notifications, do_not_disturb, quick_settings, bluetooth, network) ou o nome de um [widget.<nome>]. bar = [] tira a Ilha.
+# As barras da Ilha, um [[bar]] para cada: name, obrigatório e único; position, só "top" por enquanto; width, "content" (a largura dos Widgets) ou "full" (a do monitor); monitors, como [{ connector = "DP-1" }] ou [{ make = "…", model = "…", serial = "…" }], todos sem a chave; e as Zonas left, center e right, cada uma a lista dos Widgets dela. Um Widget é um tipo (workspaces, window_title, media, volume, keyboard_layout, clock, tiling_layout, stack, tiling_control, notifications, do_not_disturb, quick_settings, bluetooth, network, cpu_memory, network_speed, timer, calendar, tiling, weather, privacy, battery, brightness) ou o nome de um [widget.<nome>]. bar = [] tira a Ilha.
 [[bar]]
 name = "main"
 position = "top"
 width = "content"
-left = ["workspaces"]
-center = ["window_title"]
-right = ["media", "volume", "keyboard_layout"]
+left = ["workspaces", "tiling"]
+center = ["media"]
+right = ["weather", "privacy", "network", "volume", "battery", "keyboard_layout", "notifications"]
 
-# Os Widgets com nome próprio, um [widget.<nome>] para cada, com type, o tipo, e as opções dele: window_title tem max_length, quantas letras do título aparecem (de 1 a 200; 50 sem a chave); tiling_control tem tiling, monocle e floating, true ou false, que mostram ou escondem cada botão (true sem a chave). Uma Zona cita o Widget pelo nome, que não pode ser o de um tipo.
+# Os Widgets com nome próprio, um [widget.<nome>] para cada, com type, o tipo, e as opções dele: window_title (que não vem de fábrica) tem max_length, quantas letras do título aparecem e a largura que o Widget sempre ocupa (de 1 a 200; 30 sem a chave; a largura para em 60 letras, e o título inteiro se lê na dica); tiling_control tem tiling, monocle e floating, true ou false, que mostram ou escondem cada botão (true sem a chave). Uma Zona cita o Widget pelo nome, que não pode ser o de um tipo.

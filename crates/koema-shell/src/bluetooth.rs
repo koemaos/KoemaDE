@@ -14,6 +14,9 @@ pub const MAX_NAME: usize = 60;
 /// The most letters of an error shown: it comes from the service.
 pub const MAX_ERROR: usize = 200;
 
+/// The page of the Painel de Configurações that has the Bluetooth's settings.
+pub const PAGE: &str = "bluetooth";
+
 /// The adapter's radio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Power {

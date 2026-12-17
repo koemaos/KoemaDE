@@ -1,12 +1,12 @@
 //! "Vidro Líquido e animações": the quality of the effects
-//! and the direction of the light, `[effects] quality` and `light` in `koemawm.toml`, whether and
+//! and the direction of the light, `[effects] quality` and `light` in `koema-comp.toml`, whether and
 //! how slowly windows animate, `[animations] enabled` and `duration_factor`, and how they go to
 //! their icons, `[animations] minimize`.
 
 use std::path::PathBuf;
 
 use koema_config::{
-    koemawm::{Animations, Effects, Koemawm, Level, Light, Minimize, Quality},
+    koema_comp::{Animations, Effects, KoemaComp, Level, Light, Minimize, Quality},
     load,
 };
 
@@ -20,7 +20,7 @@ fn config_dir(name: &str) -> PathBuf {
 #[test]
 fn without_the_key_the_quality_is_automatic() {
     assert_eq!(
-        Koemawm::default().effects,
+        KoemaComp::default().effects,
         Effects {
             quality: Quality::Auto,
             light: Light::TopLeft,
@@ -38,11 +38,11 @@ fn the_file_sets_each_quality() {
         ("low", Quality::Fixed(Level::Low)),
     ] {
         std::fs::write(
-            dir.join("koemawm.toml"),
+            dir.join("koema-comp.toml"),
             format!("[effects]\nquality = \"{name}\"\n"),
         )
         .unwrap();
-        let loaded = load(&dir, &Koemawm::default());
+        let loaded = load(&dir, &KoemaComp::default());
         assert_eq!(loaded.errors, vec![], "{name}");
         assert_eq!(loaded.config.effects.quality, quality, "{name}");
         assert_eq!(quality.name(), name);
@@ -52,16 +52,16 @@ fn the_file_sets_each_quality() {
 #[test]
 fn a_quality_it_does_not_know_is_an_error_of_its_line_which_keeps_the_one_in_force() {
     let dir = config_dir("effects-quality-invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         effects: Effects {
             quality: Quality::Fixed(Level::Medium),
             ..Effects::default()
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     for text in ["quality = \"ultra\"", "quality = 2", "quality = \"High\""] {
         std::fs::write(
-            dir.join("koemawm.toml"),
+            dir.join("koema-comp.toml"),
             format!("[frame]\nshadow = true\n[effects]\n{text}\n"),
         )
         .unwrap();
@@ -97,11 +97,11 @@ fn the_file_sets_each_of_the_eight_directions_of_the_light() {
         ("top_left", Light::TopLeft, (-1.0, -1.0)),
     ] {
         std::fs::write(
-            dir.join("koemawm.toml"),
+            dir.join("koema-comp.toml"),
             format!("[effects]\nlight = \"{name}\"\n"),
         )
         .unwrap();
-        let loaded = load(&dir, &Koemawm::default());
+        let loaded = load(&dir, &KoemaComp::default());
         assert_eq!(loaded.errors, vec![], "{name}");
         assert_eq!(loaded.config.effects.light, light, "{name}");
         assert_eq!(light.name(), name);
@@ -117,15 +117,15 @@ fn the_file_sets_each_of_the_eight_directions_of_the_light() {
 #[test]
 fn a_light_it_does_not_know_is_an_error_of_its_line_which_keeps_the_one_in_force() {
     let dir = config_dir("effects-light-invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         effects: Effects {
             light: Light::Bottom,
             ..Effects::default()
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     for text in ["light = \"north\"", "light = 45", "light = \"Top\""] {
-        std::fs::write(dir.join("koemawm.toml"), format!("[effects]\n{text}\n")).unwrap();
+        std::fs::write(dir.join("koema-comp.toml"), format!("[effects]\n{text}\n")).unwrap();
         let loaded = load(&dir, &in_force);
         assert_eq!(loaded.config, in_force, "{text}");
         let errors: Vec<_> = loaded
@@ -148,7 +148,7 @@ fn a_light_it_does_not_know_is_an_error_of_its_line_which_keeps_the_one_in_force
 #[test]
 fn without_the_section_animations_are_on_at_their_normal_duration() {
     assert_eq!(
-        Koemawm::default().animations,
+        KoemaComp::default().animations,
         Animations {
             enabled: true,
             duration_factor: 1.0,
@@ -167,8 +167,8 @@ fn the_file_turns_animations_off_and_sets_their_duration_factor() {
         ("duration_factor = 4", (true, 4.0)),
         ("enabled = true\nduration_factor = 2.5", (true, 2.5)),
     ] {
-        std::fs::write(dir.join("koemawm.toml"), format!("[animations]\n{text}\n")).unwrap();
-        let loaded = load(&dir, &Koemawm::default());
+        std::fs::write(dir.join("koema-comp.toml"), format!("[animations]\n{text}\n")).unwrap();
+        let loaded = load(&dir, &KoemaComp::default());
         assert_eq!(loaded.errors, vec![], "{text}");
         let got = &loaded.config.animations;
         assert_eq!((got.enabled, got.duration_factor), animations, "{text}");
@@ -178,13 +178,13 @@ fn the_file_turns_animations_off_and_sets_their_duration_factor() {
 #[test]
 fn a_wrong_animations_key_is_an_error_of_its_line_which_keeps_the_value_in_force() {
     let dir = config_dir("animations-invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         animations: Animations {
             enabled: false,
             duration_factor: 2.0,
             ..Animations::default()
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     // the other key, valid, keeps its own line
     for (text, reason) in [
@@ -213,7 +213,7 @@ fn a_wrong_animations_key_is_an_error_of_its_line_which_keeps_the_value_in_force
             "duration_factor: precisa ser um número de 0 a 4",
         ),
     ] {
-        std::fs::write(dir.join("koemawm.toml"), format!("[animations]\n{text}\n")).unwrap();
+        std::fs::write(dir.join("koema-comp.toml"), format!("[animations]\n{text}\n")).unwrap();
         let loaded = load(&dir, &in_force);
         assert_eq!(loaded.config, in_force, "{text}");
         let errors: Vec<_> = loaded
@@ -232,8 +232,8 @@ fn the_file_picks_how_a_window_goes_to_its_icon() {
         ("minimize = \"shrink\"", Minimize::Shrink),
         ("minimize = \"genie\"", Minimize::Genie),
     ] {
-        std::fs::write(dir.join("koemawm.toml"), format!("[animations]\n{text}\n")).unwrap();
-        let loaded = load(&dir, &Koemawm::default());
+        std::fs::write(dir.join("koema-comp.toml"), format!("[animations]\n{text}\n")).unwrap();
+        let loaded = load(&dir, &KoemaComp::default());
         assert_eq!(loaded.errors, vec![], "{text}");
         assert_eq!(loaded.config.animations.minimize, minimize, "{text}");
     }
@@ -242,16 +242,16 @@ fn the_file_picks_how_a_window_goes_to_its_icon() {
 #[test]
 fn a_minimize_it_does_not_know_is_an_error_of_its_line_which_keeps_the_one_in_force() {
     let dir = config_dir("minimize-invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         animations: Animations {
             minimize: Minimize::Genie,
             ..Animations::default()
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     for text in ["minimize = \"lamp\"", "minimize = \"Genie\"", "minimize = 1"] {
         std::fs::write(
-            dir.join("koemawm.toml"),
+            dir.join("koema-comp.toml"),
             format!("[animations]\nenabled = true\n{text}\n"),
         )
         .unwrap();

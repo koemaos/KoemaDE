@@ -3,7 +3,7 @@
 
 use koema_config::{
     island::{Bar, Island, Width},
-    koemawm::MonitorId,
+    koema_comp::MonitorId,
 };
 use koema_shell::island::{bars_on, remade};
 

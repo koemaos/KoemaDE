@@ -1,16 +1,17 @@
-//! The Ilha page: `island.toml` goes in, its bars, their Zonas and monitors, the preview, and
-//! what each change writes come out. Every reordering is the one move, from (Zona, place) to
-//! (Zona, place), that the buttons ask for.
+//! The Ilha page: `island.toml` goes in, its bars, their Zonas and monitors, the preview, the
+//! Galeria de Widgets, and what each change writes come out. Every reordering is the one move,
+//! from (Zona, place) to (Zona, place), that the keys and a drop in the preview ask for; a switch
+//! of the Galeria is the one toggle.
 
 use std::path::Path;
 
 use koema_config::{
     island::{Island, Widget, Width},
-    koemawm::MonitorId,
+    koema_comp::MonitorId,
 };
 use koema_painel::{
     Control, Lead, Page,
-    island::{self, Bars, Change, Half, MonitorChoice, Spot, Zone},
+    island::{self, Bars, Change, Half, MonitorChoice, Spot, Zone, gallery},
     monitors::Output,
 };
 use serde_json::json;
@@ -70,7 +71,7 @@ fn the_page_is_in_the_koema_shell_group_with_the_bars_of_the_file_in_order() {
     std::fs::write(dir.join("island.toml"), TWO_BARS).unwrap();
     let page = island::page(&dir);
     assert_eq!((page.id, page.name.as_str()), ("island", "Ilha"));
-    assert_eq!(page.group, "Koema Shell");
+    assert_eq!(page.group, "Personalização");
     let setting = &page.settings[0];
     assert_eq!((setting.file, setting.path), ("island.toml", &["bar"][..]));
     assert_eq!(setting.name, "Barras da Ilha");
@@ -109,13 +110,167 @@ fn without_the_file_the_page_shows_the_default_ilha() {
     assert_eq!(
         zones(bars, 0),
         [
-            names(&["workspaces"]),
-            names(&["window_title"]),
+            names(&["workspaces", "tiling"]),
+            names(&["media"]),
+            names(&[
+                "weather",
+                "privacy",
+                "network",
+                "volume",
+                "battery",
+                "keyboard_layout",
+                "notifications"
+            ])
+        ]
+    );
+    // the title of the window is in the Galeria, off: it is for Tiling and windows with no title bar
+    let rows = bars.gallery(0);
+    let title = rows
+        .iter()
+        .find(|row| row.entry.type_name == "window_title")
+        .unwrap();
+    assert!(!title.on() && title.has_options());
+    // the Widgets of the factory's Ilha are the ones the Galeria shows on, and no other
+    let on: Vec<_> = rows
+        .iter()
+        .filter(|row| row.on())
+        .map(|row| row.entry.type_name)
+        .collect();
+    for name in [
+        "workspaces",
+        "tiling",
+        "media",
+        "weather",
+        "privacy",
+        "network",
+        "volume",
+        "battery",
+        "keyboard_layout",
+        "notifications",
+    ] {
+        assert!(on.contains(&name), "{name} is on in the factory's Ilha: {on:?}");
+    }
+    assert_eq!(on.len(), 10, "{on:?}");
+}
+
+/// The Ilha somebody saved before the factory's changed is theirs as it is: the Galeria shows
+/// the Widgets that came after as off, a switch puts one at the end of its Zona, and "Voltar ao
+/// padrão" gives them the factory's now.
+#[test]
+fn an_ilha_saved_from_the_old_factory_keeps_itself_and_the_galeria_offers_the_new_widgets_off() {
+    let dir = config_dir("island-old-factory");
+    let old = "[[bar]]\nname = \"main\"\nposition = \"top\"\nwidth = \"content\"\n\
+               left = [\"workspaces\", \"tiling\"]\ncenter = []\nright = [\"media\", \"volume\", \"keyboard_layout\"]\n";
+    std::fs::write(dir.join("island.toml"), old).unwrap();
+    let page = island::page(&dir);
+    assert!(
+        page.settings[0].resettable(),
+        "the file can be taken back to the factory's"
+    );
+    let shown = bars(&page);
+    assert_eq!(
+        zones(shown, 0),
+        [
+            names(&["workspaces", "tiling"]),
+            vec![],
             names(&["media", "volume", "keyboard_layout"])
         ]
     );
-    // the letters of the default title
-    assert_eq!(bars.rows(0, Zone::Center)[0].max_length, Some(50));
+    let rows = shown.gallery(0);
+    for name in ["weather", "network", "battery", "notifications"] {
+        let row = rows.iter().find(|row| row.entry.type_name == name).unwrap();
+        assert!(!row.on(), "{name} is off: it is not in the file");
+    }
+    // a switch writes the file and only what it says: the Widget at the end of its Zona
+    toggle(&dir, 0, "battery", true);
+    assert_eq!(
+        loaded(&dir).bars[0].right,
+        ["media", "volume", "keyboard_layout", "battery"]
+    );
+    assert_eq!(loaded(&dir).bars[0].left, ["workspaces", "tiling"]);
+    toggle(&dir, 0, "battery", false);
+    assert_eq!(
+        text(&dir),
+        old,
+        "switched on and off again, the file is as it was"
+    );
+
+    // "Voltar ao padrão": the factory's Ilha, which is the new one
+    let page = island::page(&dir);
+    koema_painel::change(&dir, &page.settings[0], None).unwrap();
+    let page = island::page(&dir);
+    assert_eq!(bars(&page).island.bars, Island::default().bars);
+    assert_eq!(
+        zones(bars(&page), 0),
+        [
+            names(&["workspaces", "tiling"]),
+            names(&["media"]),
+            names(&[
+                "weather",
+                "privacy",
+                "network",
+                "volume",
+                "battery",
+                "keyboard_layout",
+                "notifications"
+            ])
+        ]
+    );
+}
+
+/// The factory's Ilha from before the weather, saved by the page, is theirs as it is: the Galeria
+/// shows the weather off, a switch puts it at the end of the right and no more, and "Voltar ao
+/// padrão" gives them the factory's, with the weather first.
+#[test]
+fn an_ilha_saved_from_the_factory_before_the_weather_keeps_itself_and_the_galeria_offers_it_off() {
+    let dir = config_dir("island-before-weather");
+    let saved = "[[bar]]\nname = \"main\"\nposition = \"top\"\nwidth = \"content\"\n\
+                 left = [\"workspaces\", \"tiling\"]\ncenter = [\"media\"]\n\
+                 right = [\"network\", \"volume\", \"battery\", \"notifications\", \"keyboard_layout\"]\n";
+    std::fs::write(dir.join("island.toml"), saved).unwrap();
+    let page = island::page(&dir);
+    let shown = bars(&page);
+    assert_eq!(
+        zones(shown, 0),
+        [
+            names(&["workspaces", "tiling"]),
+            names(&["media"]),
+            names(&["network", "volume", "battery", "notifications", "keyboard_layout"])
+        ]
+    );
+    let weather = |dir: &Path| {
+        let page = island::page(dir);
+        bars(&page)
+            .gallery(0)
+            .iter()
+            .find(|row| row.entry.type_name == "weather")
+            .unwrap()
+            .on()
+    };
+    assert!(!weather(&dir), "the weather is off: it is not in the file");
+    toggle(&dir, 0, "weather", true);
+    assert_eq!(
+        loaded(&dir).bars[0].right,
+        [
+            "network",
+            "volume",
+            "battery",
+            "notifications",
+            "keyboard_layout",
+            "weather"
+        ]
+    );
+    toggle(&dir, 0, "weather", false);
+    assert_eq!(
+        text(&dir),
+        saved,
+        "switched on and off again, the file is as it was"
+    );
+
+    let page = island::page(&dir);
+    koema_painel::change(&dir, &page.settings[0], None).unwrap();
+    assert_eq!(loaded(&dir).bars, Island::default().bars);
+    assert!(weather(&dir));
 }
 
 #[test]
@@ -174,36 +329,6 @@ fn the_preview_is_the_ilha_of_the_file_and_follows_each_change() {
 fn a_widget_added_or_taken_out_is_written_and_the_comments_stay() {
     let dir = config_dir("island-add");
     std::fs::write(dir.join("island.toml"), TWO_BARS).unwrap();
-    // what a Zona can be given: the types, then the file's own
-    let addable: Vec<(String, String)> = read(&dir).addable();
-    assert_eq!(
-        addable.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
-        [
-            "workspaces",
-            "window_title",
-            "media",
-            "volume",
-            "keyboard_layout",
-            "clock",
-            "tiling_layout",
-            "stack",
-            "tiling_control",
-            "notifications",
-            "do_not_disturb",
-            "quick_settings",
-            "bluetooth",
-            "network",
-            "short"
-        ]
-    );
-    assert_eq!(addable[5].1, "Relógio");
-    // The three of the Tiling, each with its name
-    let labels: Vec<&str> = addable[6..9].iter().map(|(_, label)| label.as_str()).collect();
-    assert_eq!(
-        labels,
-        ["Layout do Tiling", "Pilha da janela ativa", "Controle do Tiling"]
-    );
-
     read(&dir)
         .change(Change::Add {
             bar: 0,
@@ -320,16 +445,16 @@ fn a_drop_on_a_half_of_a_row_or_on_an_empty_zona_is_the_one_move() {
     let moved = |from: Spot, to: Spot| Some(Change::Move { bar: 0, from, to });
     let (left, right) = (Zone::Left, Zone::Right);
     // in its Zona, below its place: the place it ends at is one less once it leaves its own
-    let dropped = bars.dropped(0, at(left, 0), left, Some((1, Half::Lower)));
+    let dropped = bars.dropped(0, at(left, 0), left, Some((1, Half::After)));
     assert_eq!(dropped, moved(at(left, 0), at(left, 1)));
     // above its place
-    let dropped = bars.dropped(0, at(left, 1), left, Some((0, Half::Upper)));
+    let dropped = bars.dropped(0, at(left, 1), left, Some((0, Half::Before)));
     assert_eq!(dropped, moved(at(left, 1), at(left, 0)));
     // another Zona: before the row on its upper half, the first place; after it on its lower
     // half, the last place
-    let dropped = bars.dropped(0, at(left, 0), right, Some((0, Half::Upper)));
+    let dropped = bars.dropped(0, at(left, 0), right, Some((0, Half::Before)));
     assert_eq!(dropped, moved(at(left, 0), at(right, 0)));
-    let dropped = bars.dropped(0, at(left, 0), right, Some((0, Half::Lower)));
+    let dropped = bars.dropped(0, at(left, 0), right, Some((0, Half::After)));
     assert_eq!(dropped, moved(at(left, 0), at(right, 1)));
     // an empty Zona, no row under the drop
     let dropped = bars.dropped(1, at(right, 0), left, None);
@@ -343,12 +468,12 @@ fn a_drop_on_a_half_of_a_row_or_on_an_empty_zona_is_the_one_move() {
     );
     // where it is: on itself, or next to itself on the row before or after
     for (from, on) in [
-        (0, (0, Half::Upper)),
-        (0, (0, Half::Lower)),
-        (0, (1, Half::Upper)),
-        (1, (0, Half::Lower)),
-        (1, (1, Half::Upper)),
-        (1, (1, Half::Lower)),
+        (0, (0, Half::Before)),
+        (0, (0, Half::After)),
+        (0, (1, Half::Before)),
+        (1, (0, Half::After)),
+        (1, (1, Half::Before)),
+        (1, (1, Half::After)),
     ] {
         assert_eq!(
             bars.dropped(0, at(left, from), left, Some(on)),
@@ -361,7 +486,7 @@ fn a_drop_on_a_half_of_a_row_or_on_an_empty_zona_is_the_one_move() {
 
     // what the drop writes is what the buttons write
     bars.change(
-        bars.dropped(0, at(left, 0), right, Some((0, Half::Upper)))
+        bars.dropped(0, at(left, 0), right, Some((0, Half::Before)))
             .unwrap(),
     )
     .unwrap();
@@ -410,7 +535,7 @@ fn output(connector: &str, make: &str, serial: &str) -> serde_json::Value {
 }
 
 #[test]
-fn the_monitors_are_koemawms_and_those_the_file_names_written_as_koemawm_tells_them() {
+fn the_monitors_are_koema_comps_and_those_the_file_names_written_as_koema_comp_tells_them() {
     let dir = config_dir("island-monitors");
     std::fs::write(dir.join("island.toml"), TWO_BARS).unwrap();
     let answer = json!([output("DP-1", "Dell", "A1"), output("HDMI-A-1", "", "")]);
@@ -445,7 +570,7 @@ fn the_monitors_are_koemawms_and_those_the_file_names_written_as_koemawm_tells_t
         ]
     );
 
-    // the Dell is written by what koemaWM tells, never by its connector
+    // the Dell is written by what Koema Comp tells, never by its connector
     read(&dir)
         .change(Change::Monitor {
             bar: 0,
@@ -481,7 +606,7 @@ fn the_monitors_are_koemawms_and_those_the_file_names_written_as_koemawm_tells_t
 }
 
 #[test]
-fn outside_koemawm_the_monitors_are_dimmed_with_the_reason() {
+fn outside_koema_comp_the_monitors_are_dimmed_with_the_reason() {
     let dir = config_dir("island-outside");
     std::fs::write(dir.join("island.toml"), TWO_BARS).unwrap();
     assert_eq!(island::outputs(None), None);
@@ -489,7 +614,7 @@ fn outside_koemawm_the_monitors_are_dimmed_with_the_reason() {
     assert_eq!(
         choices.dimmed.as_deref(),
         Some(
-            "Fora do koemaWM o Painel de Configurações não sabe quais monitores há: os \
+            "Fora do Koema Comp o Painel de Configurações não sabe quais monitores há: os \
              monitores de uma barra se escolhem dentro dele."
         )
     );
@@ -513,8 +638,8 @@ fn a_bar_is_added_with_a_name_renamed_and_taken_out() {
     assert_eq!(
         text(&dir),
         format!(
-            "{TWO_BARS}\n[[bar]]\nname = \"extra\"\nleft = [\"workspaces\"]\ncenter = \
-             [\"window_title\"]\nright = [\"media\", \"volume\", \"keyboard_layout\"]\n"
+            "{TWO_BARS}\n[[bar]]\nname = \"extra\"\nleft = [\"workspaces\", \"tiling\"]\ncenter = [\"media\"]\n\
+             right = [\"weather\", \"privacy\", \"network\", \"volume\", \"battery\", \"keyboard_layout\", \"notifications\"]\n"
         )
     );
 
@@ -542,21 +667,22 @@ fn the_letters_of_the_title_are_set_on_the_page_with_a_widget_of_its_own_when_ne
     std::fs::write(dir.join("island.toml"), TWO_BARS).unwrap();
     // a Widget of its own: its option changes in place
     read(&dir)
-        .change(Change::MaxLength {
+        .change(Change::Options {
             bar: 0,
             at: at(Zone::Center, 0),
-            max_length: 20,
+            widget: Widget::WindowTitle { max_length: 20 },
         })
         .unwrap();
     assert_eq!(text(&dir), TWO_BARS.replace("max_length = 30", "max_length = 20"));
 
     // the type: a Widget of its own is made, named, and the Zona cites it
     let dir = config_dir("island-letters-type");
+    std::fs::write(dir.join("island.toml"), ONE_TITLE).unwrap();
     read(&dir)
-        .change(Change::MaxLength {
+        .change(Change::Options {
             bar: 0,
             at: at(Zone::Center, 0),
-            max_length: 25,
+            widget: Widget::WindowTitle { max_length: 25 },
         })
         .unwrap();
     let bars = read(&dir);
@@ -572,14 +698,15 @@ fn the_letters_of_the_title_are_set_on_the_page_with_a_widget_of_its_own_when_ne
     );
     // the type at its default: nothing to write
     let dir = config_dir("island-letters-default");
+    std::fs::write(dir.join("island.toml"), ONE_TITLE).unwrap();
     read(&dir)
-        .change(Change::MaxLength {
+        .change(Change::Options {
             bar: 0,
             at: at(Zone::Center, 0),
-            max_length: 50,
+            widget: Widget::of_type("window_title").unwrap(),
         })
         .unwrap();
-    assert_eq!(text(&dir), "");
+    assert_eq!(text(&dir), ONE_TITLE);
 }
 
 #[test]
@@ -617,6 +744,19 @@ fn an_ilha_in_error_is_dimmed_with_the_file_to_open() {
         // the Ilha in force is shown, and nothing is written over the file
         assert_eq!(bars(&page).island, Island::default(), "{name}");
         assert!(bars(&page).change(Change::AddBar { name: "b".into() }).is_err());
+        // the Galeria's switch and the gear are refused too, the file untouched
+        let toggle = Change::Toggle {
+            bar: 0,
+            type_name: "clock".into(),
+            on: true,
+        };
+        assert!(bars(&page).change(toggle).is_err(), "{name}");
+        let options = Change::Options {
+            bar: 0,
+            at: at(Zone::Right, 0),
+            widget: Widget::WindowTitle { max_length: 20 },
+        };
+        assert!(bars(&page).change(options).is_err(), "{name}");
         assert_eq!(text(&dir), wrong);
     }
 }
@@ -642,9 +782,17 @@ fn a_new_bar_has_the_widgets_of_the_default_ilha_in_the_same_zonas() {
     assert_eq!(
         zones(&bars, 2),
         [
-            names(&["workspaces"]),
-            names(&["window_title"]),
-            names(&["media", "volume", "keyboard_layout"])
+            names(&["workspaces", "tiling"]),
+            names(&["media"]),
+            names(&[
+                "weather",
+                "privacy",
+                "network",
+                "volume",
+                "battery",
+                "keyboard_layout",
+                "notifications"
+            ])
         ]
     );
 }
@@ -653,10 +801,10 @@ fn a_new_bar_has_the_widgets_of_the_default_ilha_in_the_same_zonas() {
 /// Painel's own named `window_title_1`.
 fn made(dir: &Path, bar: usize, zone: Zone) {
     read(dir)
-        .change(Change::MaxLength {
+        .change(Change::Options {
             bar,
             at: at(zone, 0),
-            max_length: 25,
+            widget: Widget::WindowTitle { max_length: 25 },
         })
         .unwrap();
 }
@@ -700,26 +848,38 @@ fn a_widget_the_painel_made_goes_once_no_zona_cites_it() {
     assert_eq!(text(&dir), "# my Ilha\n[[bar]]\nname = \"desk\"\n");
 }
 
-/// With no file, the default Ilha's title given its letters, then taken
-/// out: the Widget the Painel made, first in the file, goes too.
+/// With no file, the title switched on and given its letters, then taken out: the Widget the
+/// Painel made goes too, and nothing of it is left in the file.
 #[test]
 fn without_the_file_a_widget_the_painel_made_goes_once_taken_out() {
     let dir = config_dir("island-made-fresh");
-    made(&dir, 0, Zone::Center);
+    toggle(&dir, 0, "window_title", true);
+    // switched on, the title goes at the end of the centre, after the media
+    assert_eq!(zones(&read(&dir), 0)[1], names(&["media", "window_title"]));
+    read(&dir)
+        .change(Change::Options {
+            bar: 0,
+            at: at(Zone::Center, 1),
+            widget: Widget::WindowTitle { max_length: 25 },
+        })
+        .unwrap();
     assert!(
-        text(&dir).starts_with(koema_config::island::MADE),
+        text(&dir).contains(&format!(
+            "{}\n[widget.window_title_1]\n",
+            koema_config::island::MADE
+        )),
         "{}",
         text(&dir)
     );
     read(&dir)
         .change(Change::Remove {
             bar: 0,
-            at: at(Zone::Center, 0),
+            at: at(Zone::Center, 1),
         })
         .unwrap();
     let left = text(&dir);
     assert!(!left.contains("widget") && !left.contains("Painel"), "{left}");
-    assert_eq!(zones(&read(&dir), 0)[1], Vec::<String>::new());
+    assert_eq!(zones(&read(&dir), 0)[1], names(&["media"]));
 }
 
 /// A Widget of its own written by hand stays when no Zona cites it, even
@@ -774,4 +934,391 @@ fn a_bar_taken_out_takes_the_widgets_the_painel_made_only_it_cited() {
     assert!(left.starts_with("# my Ilha\n"), "{left}");
     assert!(!left.contains("[widget"), "{left}");
     assert_eq!(read(&dir).island.bars, vec![]);
+}
+
+// The Galeria de Widgets.
+
+/// A bar that cites the title three ways, by its type and twice by a Widget of the file's own,
+/// next to another bar, with the comments a person writes.
+const BUSY: &str = "# my Ilha
+[[bar]]
+# the desk
+name = \"desk\"
+width = \"full\"
+left = [\"workspaces\", \"clock\"] # first
+center = [\"short\", \"window_title\"]
+right = [\"volume\", \"short\"]
+
+[widget.short]
+type = \"window_title\"
+max_length = 30
+
+[[bar]]
+name = \"laptop\"
+right = [\"media\", \"clock\"]
+";
+
+/// The Ilha `dir` has, loaded as the shell loads it, with no error.
+fn loaded(dir: &Path) -> Island {
+    let loaded = koema_config::load(dir, &Island::default());
+    assert_eq!(loaded.errors, vec![], "{}", text(dir));
+    loaded.config
+}
+
+fn toggle(dir: &Path, bar: usize, type_name: &str, on: bool) {
+    read(dir)
+        .change(Change::Toggle {
+            bar,
+            type_name: type_name.into(),
+            on,
+        })
+        .unwrap();
+}
+
+#[test]
+fn every_type_of_widget_has_a_row_in_the_galeria() {
+    let entries = gallery::entries();
+    for widget in &Widget::TYPES {
+        let name = widget.type_name();
+        assert!(
+            entries.iter().any(|entry| entry.type_name == name),
+            "the type {name} of koema_config has no entry in the Galeria's table"
+        );
+    }
+    // and no row for a type that is not there, nor twice for one
+    let mut names: Vec<&str> = entries.iter().map(|entry| entry.type_name).collect();
+    for name in &names {
+        assert!(Widget::of_type(name).is_some(), "{name} is no type of Widget");
+    }
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), entries.len(), "a type twice");
+    // the rows the page draws are the entries: none is made up for a type missing from them
+    assert_eq!(gallery::rows(), entries);
+}
+
+#[test]
+fn every_row_of_the_galeria_has_an_icon_a_name_and_one_line_on_what_it_does() {
+    let mut names = Vec::new();
+    let bars = read(&config_dir("island-label"));
+    for entry in gallery::entries() {
+        let name = entry.type_name;
+        assert!(entry.icon.ends_with("-symbolic"), "{name}: {}", entry.icon);
+        assert!(!entry.name.is_empty(), "{name}");
+        assert!(
+            !names.contains(&entry.name),
+            "{name}: the name {} twice",
+            entry.name
+        );
+        names.push(entry.name.clone());
+        let about = &entry.about;
+        assert!(!about.is_empty() && !about.contains('\n'), "{name}: {about:?}");
+        assert!(
+            about.chars().count() <= 80,
+            "{name}: {about:?} is longer than one line"
+        );
+        assert!(about.ends_with('.'), "{name}: {about:?}");
+        // the label the rest of the page gives the Widget is the Galeria's
+        assert_eq!(bars.label(name), entry.name, "{name}");
+    }
+    // the title of the window says who it is for
+    let title = gallery::of("window_title").unwrap();
+    assert!(title.about.contains("Tiling"), "{}", title.about);
+    assert!(title.about.contains("sem barra de título"), "{}", title.about);
+    // what is gone from the Ilha while it has nothing to show says so
+    let comes_and_goes: Vec<&str> = (gallery::entries().iter())
+        .filter(|entry| entry.comes_and_goes)
+        .map(|entry| entry.type_name)
+        .collect();
+    for name in [
+        "media",
+        "keyboard_layout",
+        "notifications",
+        "tiling_layout",
+        "stack",
+        "privacy",
+        "battery",
+    ] {
+        assert!(comes_and_goes.contains(&name), "{name}");
+    }
+    // the title is always drawn, empty without a window: it does not come and go
+    for name in [
+        "window_title",
+        "workspaces",
+        "volume",
+        "clock",
+        "calendar",
+        "timer",
+        "do_not_disturb",
+        "brightness",
+    ] {
+        assert!(!comes_and_goes.contains(&name), "{name}");
+    }
+    assert_eq!(
+        gallery::when_there_is_something(),
+        "Aparece quando há o que mostrar"
+    );
+}
+
+#[test]
+fn the_weather_is_a_row_of_the_galeria_off_until_it_is_switched_on_and_has_no_gear() {
+    let entry = gallery::of("weather").expect("a row for the weather");
+    assert_eq!(entry.name, "Clima");
+    assert_eq!(entry.icon, "weather-few-clouds-symbolic");
+    assert_eq!((entry.zone, entry.group), (Zone::Right, gallery::Group::Time));
+    assert!(!entry.comes_and_goes);
+    // the city is chosen on the Widget's own Painel, in the Ilha, not in a gear
+    assert!(gallery::options_of("weather").is_empty());
+    // a search for the name finds it by what the row says
+    assert!(entry.about.contains("24 horas"), "{}", entry.about);
+    // the Ilha the file has is without it, and the switch puts it at the end of the right
+    let dir = config_dir("island-weather");
+    std::fs::write(dir.join("island.toml"), BUSY).unwrap();
+    assert!(
+        !read(&dir)
+            .gallery(0)
+            .iter()
+            .any(|row| row.entry.type_name == "weather" && row.on())
+    );
+    toggle(&dir, 0, "weather", true);
+    assert_eq!(
+        text(&dir),
+        BUSY.replace(
+            "right = [\"volume\", \"short\"]",
+            "right = [\"volume\", \"short\", \"weather\"]"
+        )
+    );
+    assert!(loaded(&dir).widget("weather").is_some());
+    toggle(&dir, 0, "weather", false);
+    assert_eq!(text(&dir), BUSY);
+}
+
+#[test]
+fn a_row_of_the_galeria_knows_where_the_bar_cites_its_type_by_any_name() {
+    let dir = config_dir("island-gallery-rows");
+    std::fs::write(dir.join("island.toml"), BUSY).unwrap();
+    let bars = read(&dir);
+    let rows = bars.gallery(0);
+    assert_eq!(rows.len(), Widget::TYPES.len());
+    let row = |name: &str| rows.iter().find(|row| row.entry.type_name == name).unwrap();
+    // the title: its type's name and the file's own Widget, which is cited twice
+    let title = row("window_title");
+    assert!(title.on() && title.has_options());
+    let places: Vec<(Spot, &str)> = title
+        .places
+        .iter()
+        .map(|(spot, name, _)| (*spot, name.as_str()))
+        .collect();
+    assert_eq!(
+        places,
+        [
+            (at(Zone::Center, 0), "short"),
+            (at(Zone::Center, 1), "window_title"),
+            (at(Zone::Right, 1), "short"),
+        ]
+    );
+    assert_eq!(title.places[0].2, Widget::WindowTitle { max_length: 30 });
+    assert_eq!(title.places[1].2, Widget::of_type("window_title").unwrap());
+    assert!(row("workspaces").on() && row("clock").on() && row("volume").on());
+    assert!(!row("media").on() && !row("network").on());
+    assert!(!row("workspaces").has_options() && row("tiling_control").has_options());
+    // the other bar is its own
+    let rows = bars.gallery(1);
+    let on: Vec<&str> = (rows.iter())
+        .filter(|row| row.on())
+        .map(|row| row.entry.type_name)
+        .collect();
+    assert_eq!(on, ["media", "clock"]);
+}
+
+#[test]
+fn a_switch_on_puts_the_widget_at_the_end_of_its_usual_zona_and_nothing_else_changes() {
+    let dir = config_dir("island-switch-on");
+    std::fs::write(dir.join("island.toml"), BUSY).unwrap();
+    toggle(&dir, 0, "media", true);
+    assert_eq!(
+        text(&dir),
+        BUSY.replace(
+            "center = [\"short\", \"window_title\"]",
+            "center = [\"short\", \"window_title\", \"media\"]"
+        )
+    );
+    toggle(&dir, 0, "tiling_layout", true);
+    assert_eq!(
+        zones(&read(&dir), 0),
+        [
+            names(&["workspaces", "clock", "tiling_layout"]),
+            names(&["short", "window_title", "media"]),
+            names(&["volume", "short"])
+        ]
+    );
+    // the comments, the other bar and the Widget of its own are as they were
+    let written = text(&dir);
+    assert!(
+        written.starts_with("# my Ilha\n[[bar]]\n# the desk\nname = \"desk\"\n"),
+        "{written}"
+    );
+    assert!(written.contains("] # first\n"), "{written}");
+    assert!(
+        written.ends_with("[[bar]]\nname = \"laptop\"\nright = [\"media\", \"clock\"]\n"),
+        "{written}"
+    );
+    assert!(
+        written.contains("[widget.short]\ntype = \"window_title\"\nmax_length = 30\n"),
+        "{written}"
+    );
+    // already on: asked again, nothing is written
+    let before = text(&dir);
+    toggle(&dir, 0, "clock", true);
+    assert_eq!(text(&dir), before);
+    loaded(&dir);
+}
+
+#[test]
+fn a_switch_off_takes_every_citation_of_the_type_out_of_the_bar_and_only_those() {
+    let dir = config_dir("island-switch-off");
+    std::fs::write(dir.join("island.toml"), BUSY).unwrap();
+    // the type's name and the Widget of its own cited twice: all three places of the bar
+    toggle(&dir, 0, "window_title", false);
+    assert_eq!(
+        text(&dir),
+        BUSY.replace("center = [\"short\", \"window_title\"]\n", "")
+            .replace("right = [\"volume\", \"short\"]", "right = [\"volume\"]")
+    );
+    // the Widget the file wrote stays in it, and so does the other bar's clock
+    let island = loaded(&dir);
+    assert_eq!(
+        island.widget("short"),
+        Some(Widget::WindowTitle { max_length: 30 })
+    );
+    assert_eq!(island.bars[1].right, ["media", "clock"]);
+
+    // the other bar's switch is its own
+    toggle(&dir, 1, "clock", false);
+    assert_eq!(loaded(&dir).bars[1].right, ["media"]);
+    assert_eq!(loaded(&dir).bars[0].left, ["workspaces", "clock"]);
+
+    // what is off asked off again: nothing is written
+    let before = text(&dir);
+    toggle(&dir, 0, "window_title", false);
+    assert_eq!(text(&dir), before);
+}
+
+#[test]
+fn a_switch_touched_and_put_back_leaves_the_file_byte_for_byte() {
+    let dir = config_dir("island-switch-back");
+    std::fs::write(dir.join("island.toml"), BUSY).unwrap();
+    toggle(&dir, 0, "network", true);
+    toggle(&dir, 0, "network", false);
+    assert_eq!(text(&dir), BUSY);
+    // the repeated title with its options stays whole through another type's switch
+    toggle(&dir, 0, "stack", true);
+    toggle(&dir, 0, "stack", false);
+    assert_eq!(text(&dir), BUSY);
+}
+
+#[test]
+fn switching_the_last_widget_off_leaves_an_ilha_the_file_accepts_and_it_can_be_switched_on_again() {
+    let dir = config_dir("island-last");
+    std::fs::write(
+        dir.join("island.toml"),
+        "[[bar]]\nname = \"a\"\nright = [\"media\"]\n",
+    )
+    .unwrap();
+    toggle(&dir, 0, "media", false);
+    assert_eq!(text(&dir), "[[bar]]\nname = \"a\"\n");
+    let island = loaded(&dir);
+    assert_eq!(island.bars.len(), 1, "the bar stays, empty");
+    let bar = &island.bars[0];
+    assert!(bar.left.is_empty() && bar.center.is_empty() && bar.right.is_empty());
+    // the page reads it again: the bar is still there to switch on
+    assert_eq!(read(&dir).gallery(0).iter().filter(|row| row.on()).count(), 0);
+    toggle(&dir, 0, "media", true);
+    assert_eq!(loaded(&dir).bars[0].center, ["media"]);
+
+    // with no file at all: every Widget of the default Ilha off, one by one
+    let dir = config_dir("island-last-default");
+    for name in [
+        "workspaces",
+        "window_title",
+        "media",
+        "weather",
+        "privacy",
+        "network",
+        "volume",
+        "battery",
+        "keyboard_layout",
+        "notifications",
+    ] {
+        toggle(&dir, 0, name, false);
+        loaded(&dir);
+    }
+    let island = loaded(&dir);
+    assert_eq!(island.bars.len(), 1);
+    assert_eq!(island.bars[0].name, "main");
+    assert!(!text(&dir).contains("bar = []"), "{}", text(&dir));
+    toggle(&dir, 0, "clock", true);
+    assert_eq!(loaded(&dir).bars[0].right, ["clock"]);
+}
+
+#[test]
+fn the_options_of_a_type_make_a_widget_of_its_own_that_goes_with_its_last_citation() {
+    let dir = config_dir("island-options");
+    std::fs::write(
+        dir.join("island.toml"),
+        "[[bar]]\nname = \"a\"\nleft = [\"tiling_control\"]\n",
+    )
+    .unwrap();
+    let off = Widget::TilingControl {
+        tiling: true,
+        monocle: false,
+        floating: true,
+    };
+    read(&dir)
+        .change(Change::Options {
+            bar: 0,
+            at: at(Zone::Left, 0),
+            widget: off.clone(),
+        })
+        .unwrap();
+    let bars = read(&dir);
+    assert_eq!(zones(&bars, 0)[0], ["tiling_control_1"]);
+    assert_eq!(bars.island.widget("tiling_control_1"), Some(off));
+    assert_eq!(
+        bars.rows(0, Zone::Left)[0].label,
+        "Controle do Tiling (tiling_control_1)"
+    );
+    let written = text(&dir);
+    let made = format!("{}\n[widget.tiling_control_1]\n", koema_config::island::MADE);
+    assert!(written.contains(&made), "{written}");
+    assert!(written.contains("monocle = false"), "{written}");
+    // its row of the Galeria is on, and its place is the Widget's with the options
+    let rows = bars.gallery(0);
+    let row = rows
+        .iter()
+        .find(|row| row.entry.type_name == "tiling_control")
+        .unwrap();
+    assert!(row.on() && row.has_options());
+    // switched off, the Widget the Painel made goes with it
+    toggle(&dir, 0, "tiling_control", false);
+    assert_eq!(text(&dir), "[[bar]]\nname = \"a\"\n");
+}
+
+#[test]
+fn where_a_widget_is_says_its_zona_and_its_place_for_a_screen_reader() {
+    let dir = config_dir("island-where");
+    std::fs::write(dir.join("island.toml"), BUSY).unwrap();
+    let bars = read(&dir);
+    assert_eq!(
+        bars.where_is(0, at(Zone::Center, 1)),
+        "Título da janela ativa: Centro, posição 2 de 2"
+    );
+    assert_eq!(
+        bars.where_is(0, at(Zone::Center, 0)),
+        "Título da janela ativa (short): Centro, posição 1 de 2"
+    );
+    assert_eq!(
+        bars.where_is(1, at(Zone::Right, 0)),
+        "Mídia: Direita, posição 1 de 2"
+    );
 }

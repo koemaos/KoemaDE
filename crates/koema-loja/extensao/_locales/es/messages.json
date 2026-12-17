@@ -1,0 +1,75 @@
+{
+  "nome": {
+    "message": "Tienda de KoemaOS"
+  },
+  "descricao": {
+    "message": "Pasa a la Tienda de KoemaOS las descargas de AppImage, para instalarlas y mantenerlas al día. No lee las páginas."
+  },
+  "acao_titulo": {
+    "message": "Tienda de KoemaOS"
+  },
+  "popup_titulo": {
+    "message": "Tienda de KoemaOS"
+  },
+  "interruptor": {
+    "message": "Retener las descargas de AppImage"
+  },
+  "ajuda_ligado": {
+    "message": "Activado: la descarga de un AppImage se detiene y su enlace va a la Tienda."
+  },
+  "ajuda_desligado": {
+    "message": "Desactivado: las descargas de AppImage siguen con normalidad."
+  },
+  "lista_titulo": {
+    "message": "Últimos enlaces retenidos"
+  },
+  "vazio": {
+    "message": "Ningún enlace retenido en esta sesión."
+  },
+  "abrir": {
+    "message": "Abrir en la Tienda"
+  },
+  "baixar": {
+    "message": "Descargar normalmente"
+  },
+  "status_abrindo": {
+    "message": "Abriendo la Tienda…"
+  },
+  "status_baixando": {
+    "message": "La descarga ha empezado."
+  },
+  "ocupado": {
+    "message": "Ya se está abriendo un enlace. Espera un momento."
+  },
+  "aviso_loja": {
+    "message": "¿No se abrió nada? Esta extensión es para KoemaOS, con la Tienda instalada. En otro sistema, desactiva el interruptor de arriba y usa Descargar normalmente."
+  },
+  "menu": {
+    "message": "Instalar con la Tienda de KoemaOS"
+  },
+  "abrindo_titulo": {
+    "message": "Abriendo la Tienda"
+  },
+  "abrindo_texto": {
+    "message": "El enlace se pasó a la Tienda de KoemaOS. Si el navegador pregunta, elige abrir y marca la casilla para recordar."
+  },
+  "fechar": {
+    "message": "Cerrar esta pestaña"
+  },
+  "abrir_item": {
+    "message": "Abrir $nome$ en la Tienda",
+    "placeholders": {
+      "nome": {
+        "content": "$1"
+      }
+    }
+  },
+  "baixar_item": {
+    "message": "Descargar $nome$ normalmente",
+    "placeholders": {
+      "nome": {
+        "content": "$1"
+      }
+    }
+  }
+}

@@ -1,24 +1,39 @@
 /* Koema Claro: o Tema claro do Koema Shell. Os elementos e a forma de criar um Tema estão
  * comentados no Koema Escuro (koema-escuro.css).
  *
- * Paleta:
+ * Paleta (a da identidade: `identidade/tokens.json`, versão 2; um teste confere):
  *
- *     fundo da barra     rgb(243, 245, 248), translúcido (60%) sobre o vidro
- *     texto              rgb(32, 37, 46)
- *     texto apagado      rgb(96, 104, 118), só no traço de um aplicativo aberto
- *     borda              rgb(204, 209, 217)
- *     destaque           rgb(53, 122, 204)
+ *     fundo da barra     rgb(243, 245, 248), translúcido (78%) sobre o vidro
+ *     texto              rgb(27, 31, 36)
+ *     texto apagado      rgb(91, 100, 114), no Marcador de um aplicativo aberto e na data do
+ *                        relógio (4,9 para 1 ou mais sobre o vidro, com o tom do Desfoque)
+ *     borda              rgb(225, 230, 237)
+ *     destaque           rgb(31, 95, 168)
  */
 
+/* o Tema é claro: a Moldura, o Painel de Configurações e os aplicativos também */
+* {
+  -koema-color-scheme: light;
+}
+
 .taskbar {
-  min-height: 48px;
-  background: rgba(243, 245, 248, 0.6);
-  color: rgb(32, 37, 46);
+  min-height: 52px;
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   border-radius: 0;
   -koema-blur-strength: 0.375;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
   -koema-glass: on;
   -koema-glass-refraction: 1;
+  /* uma linha fina escura no alto: uma branca, sobre uma barra clara e um papel de parede
+     claro, não se vê, e sem sombra (também nos níveis de qualidade que a desligam) a barra
+     quase some */
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
   /* a barra encosta na borda: não flutua, então sem sombra */
   -koema-glass-shadow: 0;
 }
@@ -28,9 +43,29 @@
 }
 
 .taskbar-clock {
+  border: none;
+  margin: 4px;
+  min-height: 44px;
   padding: 0 12px;
+  border-radius: 4px;
+  background: none;
   color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.taskbar-clock-time {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.taskbar-clock-date {
+  color: rgb(91, 100, 114);
   font-size: 12px;
+  font-weight: 400;
   font-feature-settings: "tnum";
 }
 
@@ -38,13 +73,22 @@
   min-height: 40px;
   padding: 0 4px;
   border-radius: 12px;
-  background: rgba(243, 245, 248, 0.6);
-  color: rgb(32, 37, 46);
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   -koema-blur-strength: 0.375;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
   -koema-blur-corner-radius: 12px;
   -koema-glass: on;
   -koema-glass-refraction: 1;
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
+  -koema-glass-shadow: 0.14;
+  -koema-glass-shadow-color: rgb(11, 30, 54);
+  -koema-glass-shadow-size: 12px;
 }
 
 .island-left,
@@ -55,7 +99,7 @@
 
 /* as zonas ficam mais longe uma da outra que dois Widgets da mesma zona */
 .island-center {
-  margin: 0 12px;
+  margin: 0 28px;
 }
 
 .island-clock {
@@ -69,14 +113,14 @@
   min-height: 0;
   margin: 6px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 12px;
 }
 
 .island-keyboard-layout:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .island-notifications,
@@ -87,21 +131,21 @@
   min-width: 0;
   margin: 6px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 12px;
 }
 
 .island-bluetooth.connected {
-  color: rgb(30, 92, 168);
+  color: rgb(31, 95, 168);
 }
 
 .island-notifications:hover,
 .island-quick-settings:hover,
 .island-bluetooth:hover,
 .island-network:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .island-notifications:disabled,
@@ -114,17 +158,17 @@
   min-width: 0;
   margin: 6px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
 }
 
 .island-do-not-disturb:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .island-do-not-disturb:checked {
-  background: rgb(53, 122, 204);
+  background: rgb(31, 95, 168);
   color: rgb(255, 255, 255);
 }
 
@@ -132,14 +176,14 @@
   min-height: 0;
   margin: 6px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 12px;
 }
 
 .island-tiling-layout:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .island-stack-window,
@@ -148,7 +192,7 @@
   min-width: 0;
   margin: 6px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 12px;
@@ -162,24 +206,42 @@
 
 .island-stack-window:hover,
 .island-tiling-control-button:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .island-stack-window:checked,
 .island-tiling-control-button:checked {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
   color: inherit;
-  box-shadow: inset 0 -2px rgb(53, 122, 204);
+  box-shadow: inset 0 -2px rgb(31, 95, 168);
 }
 
 .island-tiling-control-button:disabled {
   opacity: 0.4;
 }
 
+/* o título é o botão que abre o Painel de mídia: o realce de um botão da Ilha */
 .island-media-title {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
   padding: 0 6px;
+  border-radius: 4px;
+  background: transparent;
   color: inherit;
   font-size: 13px;
+}
+
+.island-media-title label {
+  color: inherit;
+}
+
+.island-media-title:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-media-title.open {
+  background: rgba(27, 31, 36, 0.14);
 }
 
 .island-media-button {
@@ -187,18 +249,18 @@
   min-width: 0;
   margin: 6px 0;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
 }
 
 .island-media-button:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .island-media-button:disabled {
   background: transparent;
-  color: rgba(32, 37, 46, 0.35);
+  color: rgba(27, 31, 36, 0.35);
 }
 
 /* um botão como o do layout do teclado; mudo, só o ícone muda (um texto apagado não se
@@ -207,7 +269,7 @@
   min-height: 0;
   margin: 6px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 12px;
@@ -215,7 +277,16 @@
 }
 
 .island-volume:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
+}
+
+/* o Painel de um Widget da Ilha na tela: o botão fica no realce do clique */
+.island-volume.open,
+.island-quick-settings.open,
+.island-notifications.open,
+.island-bluetooth.open,
+.island-network.open {
+  background: rgba(27, 31, 36, 0.14);
 }
 
 /* o texto toma a cor do botão: o tema do GTK pinta o texto de janela sem foco */
@@ -227,11 +298,11 @@
   color: inherit;
 }
 
-.island-volume:disabled {
+.island-volume.unavailable {
   opacity: 0.55;
 }
 
-.island-volume:disabled image {
+.island-volume.unavailable image {
   -gtk-icon-filter: none;
 }
 
@@ -239,6 +310,191 @@
   padding: 0 8px;
   color: inherit;
   font-size: 13px;
+}
+
+/* O Tiling na Ilha: um ícone de 16 px, as janelas do layout. Desligado, fica no texto secundário
+   com só o contorno de uma janela; ligado, na cor de destaque. */
+.island-tiling {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-tiling.on {
+  color: rgb(31, 95, 168);
+}
+
+.island-tiling.off {
+  color: rgb(91, 100, 114);
+}
+
+.island-tiling:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-tiling:active,
+.island-tiling.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+/* As janelas de um ícone de layout: a primeira cheia, as outras mais fracas; desligado, só o
+   contorno de uma janela. Uma cor só, a do texto do que o contém. */
+.layout-glyph .layout-tile {
+  border-radius: 0;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.layout-glyph .layout-tile.main {
+  opacity: 1;
+}
+
+.layout-glyph.large .layout-tile {
+  border-radius: 3px;
+}
+
+.layout-glyph.off .layout-tile {
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background: transparent;
+  opacity: 1;
+}
+
+/* O Painel do Tiling (no .widget-panel): o interruptor, a linha do que ele faz, o seletor de
+   layouts e a linha do atalho. Espaços de 4 em 4 px. */
+.tiling-panel {
+  padding: 16px;
+}
+
+/* O interruptor, como o dos Ajustes rápidos. */
+.tiling-panel switch {
+  background: rgba(27, 31, 36, 0.16);
+}
+
+.tiling-panel switch:checked {
+  background: rgb(42, 108, 186);
+}
+
+.tiling-panel switch slider {
+  background: rgb(255, 255, 255);
+}
+
+.tiling-panel label {
+  color: inherit;
+}
+
+.tiling-panel .tiling-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tiling-panel .tiling-about,
+.tiling-panel .tiling-hint,
+.tiling-panel .tiling-section {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.tiling-panel .tiling-section {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.tiling-panel .tiling-hint {
+  margin-top: 12px;
+}
+
+.tiling-rule {
+  min-height: 1px;
+  margin: 12px 0;
+  border: none;
+  background: rgb(201, 209, 220);
+}
+
+/* O seletor de layouts: cartões pequenos com a miniatura e o nome. O escolhido tem o contorno
+   de destaque; o do teclado, o anel de foco por fora dele. */
+.layout-picker {
+  background: transparent;
+  color: inherit;
+}
+
+.layout-picker .layout-card {
+  padding: 8px;
+  border-radius: 8px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.layout-picker .layout-card:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.layout-picker .layout-card.chosen {
+  background: rgba(31, 95, 168, 0.12);
+  box-shadow: inset 0 0 0 2px rgb(31, 95, 168);
+}
+
+.layout-picker .layout-card:focus-visible {
+  box-shadow: 0 0 0 2px rgb(31, 95, 168);
+}
+
+.layout-picker .layout-card.chosen:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(31, 95, 168), 0 0 0 2px rgb(31, 95, 168);
+}
+
+.layout-picker .layout-name {
+  color: inherit;
+  font-size: 12px;
+}
+
+.layout-picker .layout-card.chosen .layout-name {
+  font-weight: 600;
+}
+
+.layout-thumb {
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.06);
+}
+
+.layout-thumb .layout-tile {
+  border-radius: 3px;
+  background: rgba(27, 31, 36, 0.32);
+}
+
+.layout-thumb .layout-tile.main {
+  background: rgb(31, 95, 168);
+}
+
+/* O aviso de que o Tiling ligou, desligou ou mudou de layout, e o de que o Caps Lock ligou ou
+   desligou: o cartão do indicador das teclas, que aparece e some pela Regra de movimento (a curva
+   de entrada para vir, a de saída para ir). */
+.tiling-indicator,
+.caps-lock-indicator {
+  opacity: 0;
+  transition: opacity 167ms cubic-bezier(0.4, 0.2, 0.8, 0.5);
+}
+
+.tiling-indicator.shown,
+.caps-lock-indicator.shown {
+  opacity: 1;
+  transition: opacity 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.tiling-indicator .layout-glyph {
+  color: rgb(31, 95, 168);
+}
+
+/* a Ilha pelo teclado (Mod+Shift+B): o Widget com o teclado ganha um contorno de destaque */
+.island button:focus-visible,
+.island .island-item:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
 }
 
 .island-workspace {
@@ -256,160 +512,1300 @@
 }
 
 .island-workspace:checked {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
   color: inherit;
-  box-shadow: inset 0 -2px rgb(53, 122, 204);
+  box-shadow: inset 0 -2px rgb(31, 95, 168);
 }
 
-/* os tamanhos da barra (taskbar_size no shell.toml): a média é a das regras de sempre */
+/* os tamanhos da barra (taskbar_size no shell.toml), na tabela do Koema Escuro; a média é a das
+   regras de base */
 .taskbar-small {
-  min-height: 40px;
+  min-height: 44px;
+}
+
+.taskbar-small .taskbar-app,
+.taskbar-small .taskbar-start-button,
+.taskbar-small .taskbar-quick-settings,
+.taskbar-small .taskbar-tray-item,
+.taskbar-small .taskbar-clock,
+.taskbar-small .taskbar-workspace {
+  margin: 4px 2px;
+  min-height: 36px;
+}
+
+.taskbar-small .taskbar-app,
+.taskbar-small .taskbar-start-button,
+.taskbar-small .taskbar-quick-settings,
+.taskbar-small .taskbar-tray-item {
+  min-width: 36px;
 }
 
 .taskbar-small .taskbar-app,
 .taskbar-small .taskbar-start-button {
-  -gtk-icon-size: 20px;
+  -gtk-icon-size: 24px;
+}
+
+.taskbar-small .taskbar-quick-settings,
+.taskbar-small .taskbar-tray-item {
+  -gtk-icon-size: 16px;
 }
 
 .taskbar-small .taskbar-workspace {
-  margin: 6px 1px;
+  min-width: 28px;
+}
+
+.taskbar-small .taskbar-clock-date {
+  margin-left: 8px;
+}
+
+.taskbar-small .taskbar-app-marker {
+  min-height: 2px;
+  margin-bottom: 2px;
 }
 
 .taskbar-large {
-  min-height: 60px;
+  min-height: 64px;
+}
+
+.taskbar-large .taskbar-app,
+.taskbar-large .taskbar-start-button,
+.taskbar-large .taskbar-quick-settings,
+.taskbar-large .taskbar-tray-item,
+.taskbar-large .taskbar-clock,
+.taskbar-large .taskbar-workspace {
+  min-height: 56px;
+}
+
+.taskbar-large .taskbar-app,
+.taskbar-large .taskbar-start-button,
+.taskbar-large .taskbar-quick-settings,
+.taskbar-large .taskbar-tray-item {
+  min-width: 56px;
 }
 
 .taskbar-large .taskbar-app,
 .taskbar-large .taskbar-start-button {
-  -gtk-icon-size: 32px;
+  -gtk-icon-size: 36px;
+}
+
+.taskbar-large .taskbar-quick-settings,
+.taskbar-large .taskbar-tray-item {
+  -gtk-icon-size: 24px;
 }
 
 .taskbar-large .taskbar-workspace {
-  margin: 12px 1px;
+  min-width: 48px;
 }
 
-.taskbar-large .taskbar-clock {
-  font-size: 13px;
+.taskbar-large .taskbar-clock-time {
+  font-size: 20px;
 }
 
-/* o alternador de Áreas de Trabalho da barra: cada Área um número; a visível como o
-   aplicativo ativo */
+/* o alternador de Áreas de Trabalho da barra: cada Área um número, no mesmo alvo dos outros itens,
+   mais estreito; a visível em destaque */
 .taskbar-workspaces {
   margin: 0 4px;
 }
 
 .taskbar-workspace {
-  margin: 8px 1px;
-  padding: 0 8px;
-  min-width: 12px;
+  border: none;
+  margin: 4px;
+  min-width: 36px;
+  min-height: 44px;
+  padding: 0;
   border-radius: 4px;
   background: none;
   color: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-feature-settings: "tnum";
 }
 
 .taskbar-workspace label {
   color: inherit;
+  padding-top: 2px;
 }
 
 .taskbar-workspace:checked {
-  background: rgba(32, 37, 46, 0.08);
-  color: inherit;
-  box-shadow: inset 0 -2px rgb(53, 122, 204);
+  background: rgba(27, 31, 36, 0.06);
+  color: rgb(31, 95, 168);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(27, 31, 36, 0.6);
+}
+
+.taskbar-workspace:checked label {
+  color: rgb(31, 95, 168);
 }
 
 .taskbar-app {
-  margin: 4px 2px;
+  border: none;
+  margin: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   color: inherit;
-  padding: 0 8px;
   border-radius: 4px;
-  -gtk-icon-size: 24px;
-  box-shadow: inset 0 -2px rgb(96, 104, 118);
+  -gtk-icon-size: 28px;
 }
 
 .taskbar-app.active {
-  background: rgba(32, 37, 46, 0.08);
-  box-shadow: inset 0 -3px rgb(53, 122, 204);
+  background: rgba(27, 31, 36, 0.06);
+  /* só o véu de 6% não se vê contra a barra (1,1 para 1): a linha de 1 px, 3 para 1 ou mais */
+  box-shadow: inset 0 0 0 1px rgba(27, 31, 36, 0.6);
 }
 
-.taskbar-app.closed {
-  box-shadow: none;
+/* o Marcador de aplicativo aberto: o que cada estado mostra está no Koema Escuro */
+.taskbar-app-marker {
+  min-width: 8px;
+  min-height: 3px;
+  margin-bottom: 3px;
+  border-radius: 4px;
+  background: rgb(91, 100, 114);
+  transition: min-width 167ms cubic-bezier(0, 0, 0, 1), background 167ms cubic-bezier(0, 0, 0, 1),
+    opacity 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.taskbar-app-marker.several {
+  min-width: 12px;
+}
+
+.taskbar-app-marker.active {
+  min-width: 16px;
+  background: rgb(31, 95, 168);
+}
+
+.taskbar-app-marker.active.several {
+  min-width: 20px;
+}
+
+.taskbar-app-marker.closed {
+  min-width: 0;
+  opacity: 0;
+}
+
+.taskbar-app.attention .taskbar-app-marker {
+  min-width: 16px;
+  background: rgb(143, 95, 7);
+}
+
+.taskbar-app.attention,
+.taskbar-tray-item.attention,
+.taskbar-workspace.attention,
+.island-workspace.attention {
+  background: rgba(143, 95, 7, 0.16);
+  /* a placa sozinha, de 16%, não se vê contra a barra: a linha de 1 px na cor de aviso */
+  box-shadow: inset 0 0 0 1px rgba(143, 95, 7, 0.85);
+}
+/* o aplicativo que pede atenção pulsa a linha e o Marcador: ver o Koema Escuro */
+.taskbar-app.attention,
+.taskbar-app.attention .taskbar-app-marker {
+  animation-duration: 333ms;
+  animation-timing-function: cubic-bezier(0, 0, 0, 1);
+  animation-iteration-count: 6;
+  animation-direction: alternate;
+}
+.taskbar-app.attention {
+  animation-name: taskbar-attention;
+}
+.taskbar-app.attention .taskbar-app-marker {
+  animation-name: taskbar-attention-marker;
+}
+.taskbar-app.attention.noticed,
+.taskbar-app.attention.noticed .taskbar-app-marker {
+  animation-name: none;
+}
+@keyframes taskbar-attention {
+  from {
+    box-shadow: inset 0 0 0 1px rgba(143, 95, 7, 0.85);
+  }
+  to {
+    box-shadow: inset 0 0 0 2px rgb(143, 95, 7);
+  }
+}
+@keyframes taskbar-attention-marker {
+  from {
+    min-width: 16px;
+  }
+  to {
+    min-width: 24px;
+  }
+}
+
+.taskbar-tray-item.attention {
+  color: rgb(143, 95, 7);
+}
+
+/* o número de uma Área que pede fica na cor do texto: a cor de aviso sobre a placa dela dá só 4,1
+   para 1, e um número é texto */
+.taskbar-workspace.attention,
+.island-workspace.attention {
+  color: rgb(27, 31, 36);
 }
 
 .taskbar-tray-item {
+  border: none;
+  margin: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 4px;
   color: inherit;
+  -gtk-icon-size: 20px;
 }
 
 .calendar-panel {
   padding: 12px;
   border-radius: 12px;
-  background: rgba(243, 245, 248, 0.6);
-  color: rgb(32, 37, 46);
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   -koema-blur-strength: 0.375;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
   -koema-blur-corner-radius: 12px;
   -koema-glass: on;
   -koema-glass-refraction: 1;
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
+  -koema-glass-shadow: 0.14;
+  -koema-glass-shadow-color: rgb(11, 30, 54);
+  -koema-glass-shadow-size: 16px;
 }
 
-.calendar-panel calendar {
+/* O Painel do calendário: o mesmo conteúdo (.calendar-view) no vidro do relógio da Barra de
+   Tarefas (.calendar-panel) e no do Widget da Ilha (.widget-panel). Espaços de 4 em 4 px; o mês
+   são sete colunas de dias de 40 px; o realce de um controle muda em 83ms, pela Regra de
+   movimento. */
+.calendar-panel.calendar-view,
+.widget-panel.calendar-view {
+  padding: 16px;
+}
+
+.calendar-view label {
+  color: inherit;
+}
+
+/* o mês e o ano, as setas e o botão de volta a hoje */
+.calendar-month-head {
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+
+.calendar-month-name {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.calendar-view .calendar-month-year {
+  color: rgb(91, 100, 114);
+  font-size: 14px;
+}
+
+.calendar-step,
+.calendar-today {
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-today {
+  padding: 0 12px;
+  color: rgb(31, 95, 168);
+  font-weight: 600;
+}
+
+.calendar-step:hover,
+.calendar-today:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.calendar-step:active,
+.calendar-today:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.calendar-step:focus-visible,
+.calendar-today:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+/* os nomes das colunas */
+.calendar-view .calendar-weekday {
+  min-height: 24px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+/* um dia: hoje no destaque, o escolhido preenchido, os dos meses vizinhos no texto secundário */
+.calendar-day {
+  min-width: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  font-feature-settings: "tnum";
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-day:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.calendar-day.other {
+  color: rgb(91, 100, 114);
+}
+
+.calendar-day.today {
+  color: rgb(31, 95, 168);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgb(31, 95, 168);
+}
+
+.calendar-day:checked {
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.calendar-day:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+.calendar-day:checked:focus-visible {
+  outline-color: rgb(255, 255, 255);
+  outline-offset: -4px;
+}
+
+/* a marca de um dia com evento: um ponto sob o número */
+.calendar-day-mark {
+  min-width: 4px;
+  min-height: 4px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+}
+
+.calendar-day:checked .calendar-day-mark {
+  background: rgb(255, 255, 255);
+}
+
+/* "A seguir": o próximo evento, no alto, que leva ao dia dele */
+.calendar-next {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  background: rgba(31, 95, 168, 0.14);
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-next image {
+  color: rgb(31, 95, 168);
+}
+
+.calendar-next:hover {
+  background: rgba(31, 95, 168, 0.22);
+}
+
+.calendar-next:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+/* o dia escolhido: a data, o botão do evento novo e a lista */
+.calendar-agenda-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.calendar-view .calendar-agenda-date {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+/* a lista do dia que rola esmaece na borda de onde ainda há eventos, como a lista do Painel do
+   volume: o GTK desenha o undershoot só com mais fileiras nesse lado, e ele some no fim da rolagem */
+.calendar-agenda-list undershoot.top {
+  background-image: linear-gradient(to bottom, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+
+.calendar-agenda-list undershoot.bottom {
+  background-image: linear-gradient(to top, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+.calendar-new,
+.calendar-secondary {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.08);
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-new:hover,
+.calendar-secondary:hover {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.calendar-new:active,
+.calendar-secondary:active {
+  background: rgba(27, 31, 36, 0.2);
+}
+
+.calendar-new:disabled,
+.calendar-import:disabled {
+  opacity: 0.5;
+}
+
+.calendar-view .calendar-empty {
+  padding: 8px 0;
+  color: rgb(91, 100, 114);
+  font-size: 14px;
+}
+
+.calendar-event {
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.06);
+  color: inherit;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-event:hover {
+  background: rgba(27, 31, 36, 0.1);
+}
+
+.calendar-event:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.calendar-event-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.calendar-view .calendar-event-detail {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.calendar-view .calendar-event-warning {
+  color: rgb(143, 95, 7);
+  font-size: 12px;
+}
+
+.calendar-event-repeat {
+  color: rgb(91, 100, 114);
+  -gtk-icon-size: 16px;
+}
+
+/* importar um arquivo .ics, e o que veio dele */
+.calendar-import {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-import:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+/* o que veio da importação: um cartão com o ícone, no peso de uma resposta (o texto do Painel, não
+   o texto secundário), sob o botão que a pediu; .error quando o arquivo não serve */
+.calendar-view .calendar-import-result {
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(31, 95, 168, 0.14);
+  color: inherit;
+  font-size: 14px;
+}
+
+.calendar-view .calendar-import-result label {
+  color: inherit;
+}
+
+.calendar-view .calendar-import-result image {
+  color: rgb(31, 95, 168);
+}
+
+.calendar-view .calendar-import-result.error {
+  background: rgba(192, 57, 43, 0.14);
+}
+
+.calendar-view .calendar-import-result.error image {
+  color: rgb(192, 57, 43);
+}
+
+/* o arquivo de eventos que não se lê: uma faixa calma, com o caminho dele */
+.calendar-notice {
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(143, 95, 7, 0.14);
+}
+
+.calendar-notice image {
+  color: rgb(143, 95, 7);
+}
+
+.calendar-notice-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.calendar-view .calendar-notice-path {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+/* o editor de um evento, a segunda vista do Painel */
+.calendar-editor-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.calendar-view .calendar-field-name {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.calendar-entry {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid rgb(201, 209, 220);
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.06);
+  color: inherit;
+  font-size: 14px;
+}
+
+.calendar-entry:focus-within {
+  border-color: rgb(31, 95, 168);
+  box-shadow: inset 0 0 0 1px rgb(31, 95, 168);
+}
+
+.calendar-entry.invalid {
+  border-color: rgb(192, 57, 43);
+  box-shadow: inset 0 0 0 1px rgb(192, 57, 43);
+}
+
+.calendar-notes-box {
+  border: 1px solid rgb(201, 209, 220);
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.06);
+}
+
+.calendar-notes,
+.calendar-notes text {
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+
+.calendar-notes text {
+  padding: 4px 8px;
+}
+
+.calendar-editor switch {
+  min-width: 40px;
+  min-height: 22px;
+  border-radius: 11px;
+  background: rgba(27, 31, 36, 0.12);
+  border: 1px solid rgb(201, 209, 220);
+}
+
+.calendar-editor switch:checked {
+  background: rgb(31, 95, 168);
+}
+
+.calendar-editor switch > slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 1px;
+  border-radius: 9px;
+  background: rgb(255, 255, 255);
+}
+
+.calendar-editor switch:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+}
+
+/* a repetição: uma escolha entre botões, sem lista que abre */
+.calendar-repeat flowboxchild {
+  padding: 0;
+}
+
+.calendar-choice {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid rgb(201, 209, 220);
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-choice:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.calendar-choice:checked {
+  border-color: rgb(31, 95, 168);
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
+  font-weight: 600;
+}
+
+.calendar-choice:focus-visible,
+.calendar-primary:focus-visible,
+.calendar-secondary:focus-visible,
+.calendar-danger:focus-visible,
+.calendar-danger-fill:focus-visible,
+.calendar-new:focus-visible,
+.calendar-import:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: 2px;
+}
+
+/* "Avisar": uma lista que abre, desenhada como um campo; a lista em si como os menus */
+.calendar-remind > button {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid rgb(201, 209, 220);
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.06);
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-remind > button:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.calendar-remind > button:focus-visible {
+  border-color: rgb(31, 95, 168);
+  box-shadow: inset 0 0 0 1px rgb(31, 95, 168);
+}
+
+.calendar-remind > popover > contents {
+  padding: 4px;
+  border: 1px solid rgb(225, 230, 237);
+  border-radius: 8px;
+  background: rgb(243, 245, 248);
+  color: rgb(27, 31, 36);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+}
+
+.calendar-remind popover listview {
   background: none;
   color: inherit;
-  border: none;
 }
 
-/* o mês e o ano: o tema do GTK pode lhes dar uma cor própria */
-.calendar-panel calendar > header {
-  color: inherit;
+.calendar-remind popover row {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: none;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
 }
 
-/* hoje: o destaque num traço, não no texto, que sobre o vidro não se leria */
-.calendar-panel calendar > grid > label.today {
-  color: inherit;
-  font-weight: bold;
-  box-shadow: inset 0 -2px rgb(53, 122, 204);
+.calendar-remind popover row:hover {
+  background: rgba(31, 95, 168, 0.18);
 }
 
-/* os dias dos meses vizinhos: o tema do GTK os apaga, e apagados não se leem sobre o vidro */
-.calendar-panel calendar > grid > label.other-month {
-  color: inherit;
-}
-
-.calendar-panel calendar > grid > label:selected {
-  /* mais escuro que o destaque: o branco sobre ele chega a 4,5 para 1 */
-  background-color: rgb(43, 100, 170);
+.calendar-remind popover row:selected {
+  background: rgb(31, 95, 168);
   color: rgb(255, 255, 255);
 }
 
-.calendar-panel-today {
-  margin-top: 8px;
+.calendar-remind popover row image {
+  margin-left: 12px;
 }
 
-.calendar-panel button {
-  background: rgba(32, 37, 46, 0.08);
-  color: inherit;
-  border-color: rgb(204, 209, 217);
+.calendar-view .calendar-message {
+  color: rgb(192, 57, 43);
+  font-size: 12px;
 }
+
+.calendar-view .calendar-note {
+  color: rgb(143, 95, 7);
+  font-size: 12px;
+}
+
+.calendar-ask {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* um botão principal por vista: Salvar, ou a resposta que muda algo */
+.calendar-primary,
+.calendar-danger,
+.calendar-danger-fill {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 16px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.calendar-primary {
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
+}
+
+.calendar-primary:hover {
+  background: rgb(42, 108, 186);
+}
+
+.calendar-primary:active {
+  background: rgb(23, 74, 133);
+}
+
+.calendar-primary:disabled {
+  opacity: 0.5;
+}
+
+.calendar-danger {
+  background: transparent;
+  color: rgb(192, 57, 43);
+}
+
+.calendar-danger:hover {
+  background: rgba(192, 57, 43, 0.14);
+}
+
+.calendar-danger-fill {
+  background: rgb(192, 57, 43);
+  color: rgb(255, 255, 255);
+}
+
+.calendar-danger-fill:hover {
+  box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.14);
+}
+
+/* o Widget da Ilha: a data e o próximo evento, um botão como o do volume */
+.island-calendar {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-calendar:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-calendar:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.island-calendar.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.island-calendar label {
+  color: inherit;
+}
+
+.island-calendar-date {
+  font-weight: 600;
+}
+
+.island-calendar .island-calendar-event {
+  color: rgb(91, 100, 114);
+}
+
 
 .quick-settings {
   padding: 12px;
   border-radius: 12px;
-  background: rgba(243, 245, 248, 0.6);
-  color: rgb(32, 37, 46);
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   -koema-blur-strength: 0.375;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
   -koema-blur-corner-radius: 12px;
   -koema-glass: on;
   -koema-glass-refraction: 1;
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
+  -koema-glass-shadow: 0.14;
+  -koema-glass-shadow-color: rgb(11, 30, 54);
+  -koema-glass-shadow-size: 16px;
+}
+
+/* o Painel que um Widget da Ilha abre: o vidro dos Ajustes rápidos, na classe sozinha */
+.widget-panel {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
+  font-family: Inter, sans-serif;
+  -koema-blur-strength: 0.375;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
+  -koema-blur-corner-radius: 12px;
+  -koema-glass: on;
+  -koema-glass-refraction: 1;
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
+  -koema-glass-shadow: 0.14;
+  -koema-glass-shadow-color: rgb(11, 30, 54);
+  -koema-glass-shadow-size: 16px;
+}
+
+/* O Painel do volume: ver koema-escuro.css */
+.volume-panel {
+  padding: 16px;
+}
+
+.volume-panel label {
+  color: inherit;
+}
+
+.volume-panel .volume-title {
+  margin-bottom: 4px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.volume-panel .volume-detail {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.volume-panel .volume-none {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.volume-panel .volume-none image {
+  color: rgb(91, 100, 114);
+}
+
+.volume-rule {
+  min-height: 1px;
+  margin: 12px 0;
+  border: none;
+  background: rgb(201, 209, 220);
+}
+
+.volume-device,
+.volume-choice,
+.volume-footer,
+.volume-mute {
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.volume-mute {
+  min-width: 32px;
+}
+
+/* a linha de um aparelho com outro de mesmo nome tem duas linhas de texto: a altura delas */
+.volume-device.volume-twin,
+.volume-choice.volume-twin {
+  min-height: 40px;
+}
+
+.volume-current {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.volume-device:hover,
+.volume-choice:hover,
+.volume-footer:hover,
+.volume-mute:hover,
+.volume-device.open {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.volume-device:active,
+.volume-choice:active,
+.volume-footer:active,
+.volume-mute:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.volume-device:focus-visible,
+.volume-choice:focus-visible,
+.volume-footer:focus-visible,
+.volume-mute:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+.volume-icon {
+  min-width: 32px;
+}
+
+.volume-chevron {
+  margin-right: 8px;
+  opacity: 0.7;
+}
+
+.volume-mark {
+  margin-right: 8px;
+  color: rgb(31, 95, 168);
+}
+
+.volume-choices {
+  margin: 4px 0;
+}
+
+.volume-apps,
+.volume-apps viewport {
+  border: none;
+  background: none;
+}
+
+/* a primeira fileira, de 24px, fica à mesma distância do título que a das outras partes, de 32px */
+.volume-apps {
+  margin-top: 4px;
+}
+
+/* a lista que rola esmaece na borda de onde ainda há o que ver: o GTK desenha o undershoot só
+   com mais fileiras nesse lado, e ele some no fim da rolagem */
+.volume-apps undershoot.top {
+  background-image: linear-gradient(to bottom, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+
+.volume-apps undershoot.bottom {
+  background-image: linear-gradient(to top, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+.volume-value {
+  min-width: 40px;
+  margin-left: 8px;
+  font-size: 14px;
+  font-feature-settings: "tnum";
+}
+
+.volume-slider {
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+}
+
+.volume-slider trough {
+  min-height: 4px;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  background: rgba(27, 31, 36, 0.16);
+}
+
+.volume-slider highlight {
+  min-width: 0;
+  min-height: 4px;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.volume-slider slider {
+  min-width: 16px;
+  min-height: 16px;
+  margin: -6px;
+  border: 1px solid rgba(27, 31, 36, 0.2);
+  border-radius: 8px;
+  outline: none;
+  background: rgb(255, 255, 255);
+  box-shadow: 0 1px 3px rgba(11, 30, 54, 0.3);
+  transition: transform 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.volume-slider:hover slider {
+  transform: scale(1.2);
+}
+
+.volume-slider:hover highlight {
+  background: rgb(42, 108, 186);
+}
+
+.volume-slider:focus-visible slider {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: 2px;
+}
+
+.volume-control.muted highlight {
+  background: rgb(91, 100, 114);
+}
+
+/* Os Widgets do processador e da memória e da velocidade da rede, na Ilha: um botão com os
+   ícones (desenhados na cor do texto) e os números, de algarismos de largura igual; a largura é
+   a do texto mais largo (100%, 888 MB/s), em qualquer valor. O realce muda em 83ms, pela Regra de
+   movimento, e o foco do teclado é um anel por dentro. */
+.island-cpu-memory,
+.island-network-speed {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-cpu-memory:hover,
+.island-network-speed:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-cpu-memory.open,
+.island-network-speed.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.island-cpu-memory:focus-visible,
+.island-network-speed:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+.island-cpu-memory label,
+.island-network-speed label {
+  color: inherit;
+}
+
+/* o uso alto por alguns segundos: o ícone e o número tomam a cor de aviso */
+.island-cpu-memory .alarm {
+  color: rgb(143, 95, 7);
+}
+
+/* sem rede em uso: palavras quietas no lugar dos números */
+.island-network-speed .usage-calm {
+  color: rgb(91, 100, 114);
+}
+
+/* O Painel do processador e da memória e o da velocidade da rede, o conteúdo do .widget-panel que
+   os Widgets abrem. Espaços de 4 em 4 px, os números grandes na escala (28px), o gráfico com a
+   grade quieta e as linhas nas cores do Tema. */
+.usage-panel {
+  padding: 16px;
+}
+
+.usage-panel label {
+  color: inherit;
+}
+
+.usage-panel .usage-title {
+  margin-bottom: 4px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.usage-panel .usage-quiet,
+.usage-panel .usage-scale {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+.usage-panel .usage-number {
+  font-size: 28px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.usage-panel .usage-detail {
+  font-size: 14px;
+  font-feature-settings: "tnum";
+}
+
+.usage-rule {
+  min-height: 1px;
+  margin: 12px 0;
+  border: none;
+  background: rgb(201, 209, 220);
+}
+
+/* a grade do gráfico é desenhada na cor do nó, bem esmaecida (a do texto, por herança); cada
+   linha, na cor do nó da série dela, que a legenda repete */
+.usage-graph {
+  color: inherit;
+}
+
+.usage-line-cpu,
+.usage-line-down {
+  color: rgb(31, 95, 168);
+}
+
+.usage-line-up {
+  color: rgb(152, 88, 38);
+}
+
+.usage-bar trough {
+  min-height: 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.16);
+}
+
+.usage-bar progress {
+  min-height: 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+}
+
+.usage-bar-thin trough,
+.usage-bar-thin progress {
+  min-height: 4px;
+}
+
+.usage-bar.alarm progress {
+  background: rgb(143, 95, 7);
+}
+
+.usage-footer {
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.usage-footer:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.usage-footer:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.usage-footer:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
 }
 
 .quick-settings button {
   color: inherit;
 }
 
+/* o botão que silencia, ao lado do controle do volume: o realce, o apertado e o foco dos outros botões */
+.quick-settings-volume button {
+  border-radius: 4px;
+}
+
+.quick-settings-volume button:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.quick-settings-volume button:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.quick-settings-volume button:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
 .quick-settings scale trough {
-  background: rgba(32, 37, 46, 0.16);
+  background: rgba(27, 31, 36, 0.16);
 }
 
 .quick-settings scale slider {
@@ -417,18 +1813,24 @@
 }
 
 .quick-settings scale highlight {
-  background: rgb(38, 110, 196);
+  background: rgb(42, 108, 186);
 }
 
 .quick-settings switch {
-  background: rgba(32, 37, 46, 0.16);
+  border: 2px solid rgb(91, 100, 114);
+  background: transparent;
 }
 
 .quick-settings switch:checked {
-  background: rgb(38, 110, 196);
+  border-color: rgb(42, 108, 186);
+  background: rgb(42, 108, 186);
 }
 
 .quick-settings switch slider {
+  background: rgb(91, 100, 114);
+}
+
+.quick-settings switch:checked slider {
   background: rgb(255, 255, 255);
 }
 
@@ -445,59 +1847,363 @@
 
 .quick-settings-volume:disabled,
 .quick-settings-brightness:disabled,
-.quick-settings-bluetooth:disabled,
-.quick-settings-network:disabled,
 .quick-settings-item:disabled {
   opacity: 0.55;
 }
 
+/* sem o serviço a linha diz por quê e continua legível: o que se esmaece é o interruptor (como nos
+   Painéis de rede e de Bluetooth) */
+.quick-settings-bluetooth:disabled,
+.quick-settings-network:disabled {
+  opacity: 1;
+}
+
+.quick-settings-bluetooth:disabled switch,
+.quick-settings-network:disabled switch {
+  opacity: 0.55;
+}
+
+/* o estado: o texto secundário do Tema, inteiro; o texto principal a 75% não chega a 4,5 sobre o vidro */
 .quick-settings-status {
+  color: rgb(91, 100, 114);
   font-size: 12px;
-  opacity: 0.75;
+}
+
+.quick-settings-item.connected .quick-settings-status {
+  color: rgb(31, 95, 168);
 }
 
 .quick-settings-item {
   min-height: 0;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   font-weight: normal;
 }
 
 .quick-settings-item:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .quick-settings-item.connected {
-  color: rgb(30, 92, 168);
+  color: rgb(31, 95, 168);
 }
 
 .quick-settings-power-button {
   min-height: 0;
   padding: 6px 4px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   font-size: 12px;
   font-weight: normal;
 }
 
 .quick-settings-power-button:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .quick-settings-power-button:disabled {
   opacity: 0.55;
 }
 
+.quick-settings-item:active,
+.quick-settings-power-button:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+/* o foco do teclado: um anel por dentro, que o painel não corta, o mesmo dos outros Painéis */
+.quick-settings-item:focus-visible,
+.quick-settings-power-button:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+/* o do interruptor por fora: por dentro o anel cairia sobre o trilho cheio, da cor dele */
+.quick-settings switch:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: 2px;
+}
+
+.quick-settings scale:focus-visible slider {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: 2px;
+}
+
 .quick-settings-error {
-  color: rgb(170, 30, 30);
+  color: rgb(192, 57, 43);
   font-size: 12px;
+}
+
+/* Os Painéis que os Widgets de rede, de Bluetooth, de mídia e de notificações da Ilha abrem, no
+   conteúdo do .widget-panel: o respiro, o fio, o pé e o realce de um controle são os do Painel do
+   volume. O de rede e o de Bluetooth levam a linha dos Ajustes rápidos, e o dela é o do
+   .quick-settings; o de notificações leva o Histórico do calendário. */
+.network-panel,
+.bluetooth-panel,
+.media-panel,
+.notifications-panel {
+  padding: 16px;
+}
+
+/* o fio fino entre as partes, e o pé que leva a uma página do Painel de Configurações */
+.panel-rule {
+  min-height: 1px;
+  margin: 12px 0;
+  border: none;
+  background: rgb(201, 209, 220);
+}
+
+.panel-footer,
+.media-button {
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.panel-footer:hover,
+.media-button:hover,
+.network-panel .quick-settings-item:hover,
+.bluetooth-panel .quick-settings-item:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.panel-footer:active,
+.media-button:active,
+.network-panel .quick-settings-item:active,
+.bluetooth-panel .quick-settings-item:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+/* o foco do teclado: um anel por dentro, que o painel não corta */
+.panel-footer:focus-visible,
+.media-button:focus-visible,
+.network-panel .quick-settings-item:focus-visible,
+.bluetooth-panel .quick-settings-item:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+/* por fora: por dentro o anel some sobre o trilho cheio, que é da mesma cor */
+.network-panel switch:focus-visible,
+.bluetooth-panel switch:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: 2px;
+}
+
+/* a linha dos Ajustes rápidos no Painel de rede e no de Bluetooth: as regras do .quick-settings,
+   sem a classe dele */
+.network-panel button,
+.bluetooth-panel button {
+  color: inherit;
+}
+
+.network-panel label:disabled,
+.bluetooth-panel label:disabled {
+  color: inherit;
+}
+
+/* o interruptor: desligado é um contorno e um botão no texto secundário do Tema (a 3 ou mais do vidro,
+   o que um trilho de cor de vidro não dá); ligado é o destaque, com o botão claro */
+.network-panel switch,
+.bluetooth-panel switch {
+  border: 2px solid rgb(91, 100, 114);
+  background: transparent;
+}
+
+/* o estado de uma rede ou de um aparelho, e a frase sob o título: o texto secundário do Tema, inteiro;
+   o texto principal a 75% (o que o .quick-settings faz) não chega a 4,5 sobre o vidro claro */
+.network-panel .quick-settings-status,
+.bluetooth-panel .quick-settings-status {
+  color: rgb(91, 100, 114);
+  opacity: 1;
+}
+
+.network-panel .quick-settings-item.connected .quick-settings-status,
+.bluetooth-panel .quick-settings-item.connected .quick-settings-status {
+  color: rgb(31, 95, 168);
+}
+
+/* sem o serviço o Painel diz por quê e continua legível: o que se esmaece é o interruptor */
+.network-panel .quick-settings-network:disabled,
+.bluetooth-panel .quick-settings-bluetooth:disabled {
+  opacity: 1;
+}
+
+.network-panel .quick-settings-network:disabled switch,
+.bluetooth-panel .quick-settings-bluetooth:disabled switch {
+  opacity: 0.55;
+}
+
+.network-panel switch:checked,
+.bluetooth-panel switch:checked {
+  border-color: rgb(42, 108, 186);
+  background: rgb(42, 108, 186);
+}
+
+.network-panel switch slider,
+.bluetooth-panel switch slider {
+  background: rgb(91, 100, 114);
+}
+
+.network-panel switch:checked slider,
+.bluetooth-panel switch:checked slider {
+  background: rgb(255, 255, 255);
+}
+
+/* a linha dos Ajustes rápidos na grade do Painel do volume: o ícone numa coluna de 32px, que é
+   onde o título e os nomes começam, e o realce da linha de ponta a ponta do Painel */
+.network-panel .quick-settings-head image,
+.bluetooth-panel .quick-settings-head image,
+.network-panel .quick-settings-item image:first-child,
+.bluetooth-panel .quick-settings-item image:first-child {
+  min-width: 32px;
+}
+
+.network-panel .quick-settings-item,
+.bluetooth-panel .quick-settings-item {
+  padding: 6px 0;
+}
+
+.network-panel .quick-settings-item .quick-settings-status,
+.bluetooth-panel .quick-settings-item .quick-settings-status {
+  margin-right: 8px;
+}
+
+/* o campo da senha de uma rede nova, sob a lista, com o respiro que a lista não tem */
+.network-panel .quick-settings-password {
+  margin-top: 8px;
+}
+
+/* "Conectar", o botão que manda a senha de uma rede nova: o destaque do Tema com o texto que se lê
+   sobre ele (o azul do tema do GTK não passa de 4,3 com o texto escuro, no vidro claro) */
+.network-panel button.suggested-action {
+  border: none;
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
+}
+
+.network-panel button.suggested-action:hover {
+  background: rgb(42, 108, 186);
+}
+
+.network-panel button.suggested-action:disabled {
+  opacity: 0.55;
+}
+
+.network-panel scrolledwindow,
+.network-panel scrolledwindow viewport,
+.bluetooth-panel scrolledwindow,
+.bluetooth-panel scrolledwindow viewport {
+  border: none;
+  background: none;
+}
+
+/* a lista que rola esmaece na borda de onde ainda há o que ver, como a dos aplicativos do volume */
+.network-panel scrolledwindow undershoot.top,
+.bluetooth-panel scrolledwindow undershoot.top {
+  background-image: linear-gradient(to bottom, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+
+.network-panel scrolledwindow undershoot.bottom,
+.bluetooth-panel scrolledwindow undershoot.bottom {
+  background-image: linear-gradient(to top, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+/* o Painel de mídia: a capa de 96px de cantos de 8, e o ícone no lugar dela quando não há; o
+   título em 14px, os artistas em 12px no texto secundário, e os botões do tocador */
+.media-cover {
+  border-radius: 8px;
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.media-cover picture {
+  border-radius: 8px;
+}
+
+.media-cover-none {
+  color: rgb(91, 100, 114);
+}
+
+.media-panel .media-title {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.media-panel .media-artists {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.media-button {
+  min-width: 36px;
+  -gtk-icon-size: 18px;
+}
+
+.media-button:disabled {
+  opacity: 0.4;
+}
+
+/* o Histórico no seu Painel: sem o fio e o respiro de quando está sob o mês */
+.notifications-panel .calendar-panel-notifications {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* o Não perturbe no Painel das notificações: o interruptor desligado tem um trilho que se vê contra
+   o vidro (3 para 1), e a lista que rola esmaece nas bordas, como a dos outros Painéis */
+.notifications-panel .calendar-panel-quiet switch {
+  border: 2px solid rgb(91, 100, 114);
+  background: transparent;
+}
+
+.notifications-panel .calendar-panel-quiet switch > slider {
+  min-width: 14px;
+  min-height: 14px;
+  background: rgb(91, 100, 114);
+}
+
+.notifications-panel .calendar-panel-quiet switch:checked {
+  border-color: rgb(31, 95, 168);
+  background: rgb(31, 95, 168);
+}
+
+.notifications-panel .calendar-panel-quiet switch:checked > slider {
+  background: rgb(255, 255, 255);
+}
+
+.notifications-panel scrolledwindow undershoot.top {
+  background-image: linear-gradient(to bottom, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+
+.notifications-panel scrolledwindow undershoot.bottom {
+  background-image: linear-gradient(to top, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 100% 24px;
+  background-repeat: no-repeat;
+  background-position: bottom;
 }
 
 /* a barra pelo teclado (Mod+B): o item com o teclado ganha um contorno de destaque */
 .taskbar button:focus-visible,
 .taskbar .taskbar-item:focus-visible {
-  outline: 2px solid rgb(53, 122, 204);
+  outline: 2px solid rgb(31, 95, 168);
   outline-offset: -2px;
 }
 
@@ -508,51 +2214,106 @@
   margin: 0;
   padding: 0;
   border-radius: 0;
-  box-shadow: inset 1px 0 rgba(32, 37, 46, 0.25);
+  background: none;
+  box-shadow: none;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
 }
 
 .taskbar-show-desktop:hover,
 .taskbar-show-desktop:focus-visible {
-  background: rgba(32, 37, 46, 0.12);
+  background: rgba(27, 31, 36, 0.12);
+  box-shadow: inset 1px 0 rgba(27, 31, 36, 0.25);
+}
+
+tooltip,
+.taskbar-hint > contents {
+  border: 1px solid rgb(225, 230, 237);
+  border-radius: 8px;
+  background: rgb(243, 245, 248);
+  color: rgb(27, 31, 36);
+  box-shadow: 0 2px 4px rgba(11, 30, 54, 0.14);
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+}
+
+tooltip {
+  margin: 6px;
+}
+
+tooltip label {
+  color: inherit;
+}
+
+.taskbar-hint > contents {
+  padding: 4px 8px;
 }
 
 .taskbar-quick-settings {
-  margin: 4px 2px;
-  padding: 0 8px;
+  border: none;
+  margin: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   border-radius: 4px;
   color: inherit;
+  -gtk-icon-size: 20px;
 }
 
 .taskbar-start-button {
-  margin: 4px 2px;
-  padding: 0 8px;
+  border: none;
+  margin: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   border-radius: 4px;
-  -gtk-icon-size: 24px;
-}
-
-.taskbar-start-button:hover {
-  background: rgba(32, 37, 46, 0.08);
+  -gtk-icon-size: 28px;
 }
 
 .start-menu {
-  min-width: 400px;
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(243, 245, 248, 0.6);
-  color: rgb(32, 37, 46);
+  padding: 0;
+  border-radius: 8px;
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
+  font-size: 14px;
   -koema-blur-strength: 0.375;
-  -koema-blur-corner-radius: 12px;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
+  -koema-blur-corner-radius: 8px;
   -koema-glass: on;
   -koema-glass-refraction: 1;
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
+  -koema-glass-shadow: 0.14;
+  -koema-glass-shadow-color: rgb(11, 30, 54);
+  -koema-glass-shadow-size: 16px;
 }
 
-.start-menu-search {
-  margin-bottom: 8px;
-  border-radius: 8px;
-  background: rgba(32, 37, 46, 0.08);
+.start-menu button {
   color: inherit;
-  border-color: rgb(204, 209, 217);
+}
+
+/* o campo de busca, com a lupa à esquerda */
+.start-menu-search {
+  min-height: 40px;
+  margin: 12px 12px 8px 12px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(27, 31, 36, 0.08);
+  color: inherit;
+  border-color: rgb(225, 230, 237);
+  transition: border-color 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.start-menu-search:focus-within {
+  border-color: rgb(31, 95, 168);
+}
+
+.start-menu-search > image {
+  margin-right: 8px;
+  color: inherit;
 }
 
 /* a dica do campo vazio: o tema do GTK a apaga, e apagada não se lê sobre o vidro */
@@ -561,30 +2322,128 @@
   opacity: 1;
 }
 
-.start-menu scrolledwindow,
-.start-menu-empty {
-  min-height: 480px;
+/* o título de uma seção e a letra de um grupo: pequenos e discretos, no tamanho e no peso e na cor
+   secundária (a medida de contraste sobre o vidro dá 4,5 ou mais); a lupa e a dica da busca ficam com a
+   cor do texto, que a secundária não alcança sobre o vidro claro do Tema claro */
+.start-menu-section {
+  margin: 8px 12px 0 12px;
+  padding: 8px 12px 4px 12px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
 }
 
+.start-menu-letter {
+  padding: 12px 12px 4px 12px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* os fixados: a grade, seis por linha */
+.start-menu-grid {
+  margin: 0 12px;
+  background: none;
+  color: inherit;
+}
+
+.start-menu-grid > flowboxchild {
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  outline-offset: -2px;
+  transition: background-color 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+/* o realce do mouse: o fundo, fraco (1,3 contra o vidro), e um fio de 1 px que passa de 3 contra o vidro,
+   que é o que diz onde o ponteiro está; o foco do teclado e o escolhido da busca têm os seus */
+.start-menu-grid > flowboxchild:hover {
+  background: rgba(27, 31, 36, 0.08);
+  box-shadow: inset 0 0 0 1px rgb(91, 100, 114);
+}
+
+.start-menu-grid > flowboxchild:focus-visible,
+.start-menu-list > row:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+}
+
+.start-menu-cell {
+  padding: 12px 4px 8px 4px;
+}
+
+.start-menu-cell-name {
+  min-height: 32px;
+  margin-top: 8px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* todos os aplicativos, por letra */
 .start-menu-list {
+  margin: 0 12px;
   background: none;
   color: inherit;
 }
 
 .start-menu-list > row {
-  padding: 6px 8px;
+  padding: 6px 12px;
   border-radius: 8px;
+  /* o tema do GTK pode pintar as linhas de uma lista */
   background: none;
+  outline-offset: -2px;
+  transition: background-color 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
 }
 
-.start-menu-list > row:selected {
-  background: rgba(53, 122, 204, 0.25);
-  color: inherit;
+.start-menu-list > row:hover {
+  background: rgba(27, 31, 36, 0.08);
+  box-shadow: inset 0 0 0 1px rgb(91, 100, 114);
 }
 
 .start-menu-app image {
   margin-right: 12px;
-  -gtk-icon-size: 24px;
+}
+
+/* o resultado da busca: o escolhido, que Enter abre, é row:selected; sem margem em cima nem embaixo,
+   para o list ter a altura de linhas inteiras, que o código mede, e nenhuma ficar cortada ao meio */
+.start-menu-results {
+  margin: 0 12px;
+  background: none;
+  color: inherit;
+}
+
+.start-menu-results > row {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: none;
+  transition: background-color 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.start-menu-results > row:hover {
+  background: rgba(27, 31, 36, 0.08);
+  box-shadow: inset 0 0 0 1px rgb(91, 100, 114);
+}
+
+/* fraco: mais claro, o fundo do texto sobre o vidro baixaria o contraste; o que diz qual é o escolhido
+   é o traço de destaque à esquerda, que o fundo sozinho (1,5 contra o vidro) não diz */
+.start-menu-results > row:selected {
+  background: rgba(31, 95, 168, 0.25);
+  box-shadow: inset 3px 0 0 rgb(31, 95, 168);
+  color: inherit;
+}
+
+.start-menu-result image {
+  margin-right: 12px;
+}
+
+.start-menu-result-description {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+/* o "Instalar" de um aplicativo da Loja, à direita do texto do resultado */
+.start-menu-install {
+  margin-left: 12px;
 }
 
 /* com a cor do texto: apagada, não se leria sobre o vidro */
@@ -592,15 +2451,71 @@
   color: inherit;
 }
 
+/* o pé: um fio e um tom um pouco diferente, o usuário à esquerda e a energia à direita */
+.start-menu-footer {
+  min-height: 56px;
+  padding: 8px 12px;
+  border-top: 1px solid rgb(225, 230, 237);
+  background: rgba(27, 31, 36, 0.04);
+}
+
+.start-menu-user {
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: none;
+  font-weight: normal;
+  transition: background-color 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.start-menu-user:hover,
+.start-menu-power-button:hover {
+  background: rgba(27, 31, 36, 0.08);
+  box-shadow: inset 0 0 0 1px rgb(91, 100, 114);
+}
+
+.start-menu-user:focus-visible,
+.start-menu-power-button:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+.start-menu-avatar {
+  min-width: 32px;
+  min-height: 32px;
+  margin-right: 12px;
+  border-radius: 16px;
+}
+
+/* sem foto: a inicial, em um círculo da cor de destaque */
+label.start-menu-avatar {
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
+  font-weight: 600;
+}
+
+.start-menu-power-button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  transition: background-color 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.start-menu-power-button:disabled {
+  opacity: 0.55;
+}
+
 /* os menus do botão direito: opacos, sem Desfoque */
 /* a prévia de janela: uma caixa como a dos menus, sem Desfoque (é uma superfície à parte),
    com uma entrada por janela */
 .taskbar-preview > contents {
   padding: 8px;
-  border: 1px solid rgb(204, 209, 217);
+  border: 1px solid rgb(225, 230, 237);
   border-radius: 12px;
   background: rgb(243, 245, 248);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
 }
 
@@ -612,11 +2527,11 @@
 }
 
 .taskbar-preview-window:hover {
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .taskbar-preview-window.active {
-  box-shadow: inset 0 -2px rgb(53, 122, 204);
+  box-shadow: inset 0 -2px rgb(31, 95, 168);
 }
 
 .taskbar-preview-window label {
@@ -635,7 +2550,7 @@
   padding: 2px;
   border-radius: 10px;
   background: rgb(243, 245, 248);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   opacity: 0;
 }
 
@@ -645,48 +2560,52 @@ overlay:hover > .taskbar-preview-close,
 }
 
 .taskbar-preview-close:hover {
-  background: rgb(200, 60, 60);
+  background: rgb(192, 57, 43);
   color: rgb(255, 255, 255);
 }
 
 .taskbar-app-menu > contents,
 .taskbar-tray-menu > contents,
-.start-menu-app-menu > contents {
+.start-menu-app-menu > contents,
+.island-menu > contents {
   padding: 4px;
-  border: 1px solid rgb(204, 209, 217);
+  border: 1px solid rgb(225, 230, 237);
   border-radius: 8px;
   background: rgb(243, 245, 248);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
 }
 
 .taskbar-app-menu > arrow,
 .taskbar-tray-menu > arrow,
-.start-menu-app-menu > arrow {
-  border-color: rgb(204, 209, 217);
+.start-menu-app-menu > arrow,
+.island-menu > arrow {
+  border-color: rgb(225, 230, 237);
   background: rgb(243, 245, 248);
 }
 
 .taskbar-app-menu modelbutton,
 .taskbar-tray-menu modelbutton,
-.start-menu-app-menu modelbutton {
+.start-menu-app-menu modelbutton,
+.island-menu modelbutton {
   border-radius: 4px;
   background: none;
 }
 
 .taskbar-app-menu modelbutton:hover,
 .taskbar-tray-menu modelbutton:hover,
-.start-menu-app-menu modelbutton:hover {
-  background: rgba(53, 122, 204, 0.25);
+.start-menu-app-menu modelbutton:hover,
+.island-menu modelbutton:hover {
+  background: rgba(31, 95, 168, 0.25);
 }
 
 .config-errors {
   padding: 4px 8px;
   background: rgba(243, 245, 248, 0.9);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   font-size: 12px;
-  box-shadow: inset 0 2px rgb(53, 122, 204);
+  box-shadow: inset 0 2px rgb(31, 95, 168);
   -koema-blur-strength: 0.375;
 }
 
@@ -699,21 +2618,23 @@ overlay:hover > .taskbar-preview-close,
   margin: 2px 0;
   padding: 2px 8px;
   border-radius: 4px;
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
   color: inherit;
-  border-color: rgb(204, 209, 217);
+  border-color: rgb(225, 230, 237);
 }
 
 /* o indicador das teclas de volume, microfone e brilho: embaixo, no centro; o texto diz o valor,
-   a barra só o acompanha */
+   a barra só o acompanha. A linha escura é a da Ilha, por dentro, porque o cartão é liso e não tem
+   vidro: o anel de 0,4 do vidro chega ao pixel como uns 13% da cor dele, e é isso que ela é aqui */
 .key-indicator {
   padding: 14px 18px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgb(243, 245, 248);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   font-size: 14px;
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(27, 31, 36, 0.13);
 }
 
 .key-indicator label {
@@ -727,36 +2648,37 @@ overlay:hover > .taskbar-preview-close,
 .key-indicator-bar trough {
   min-height: 6px;
   border-radius: 3px;
-  background: rgba(32, 37, 46, 0.2);
+  background: rgba(27, 31, 36, 0.2);
 }
 
 .key-indicator-bar progress {
   min-height: 6px;
   border-radius: 3px;
-  background: rgb(32, 37, 46);
+  background: rgb(27, 31, 36);
 }
 
 /* o alternador de janelas: uma caixa só, no centro do monitor, com uma entrada por janela (a imagem,
-   o ícone do aplicativo e o título); a selecionada leva o destaque */
+   o ícone do aplicativo e o título); a selecionada leva o destaque. A borda é a linha escura da
+   Ilha, com os mesmos 13% da cor do anel dela */
 .window-switcher {
   padding: 14px;
-  border: 1px solid rgb(204, 209, 217);
-  border-radius: 14px;
+  border: 1px solid rgba(27, 31, 36, 0.13);
+  border-radius: 12px;
   background: rgb(243, 245, 248);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   font-size: 12px;
 }
 
 .window-switcher flowboxchild {
   padding: 8px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: inherit;
 }
 
 .window-switcher flowboxchild:selected {
-  background: rgba(53, 122, 204, 0.25);
-  box-shadow: inset 0 -2px rgb(53, 122, 204);
+  background: rgba(31, 95, 168, 0.25);
+  box-shadow: inset 0 -2px rgb(31, 95, 168);
 }
 
 .window-switcher label {
@@ -772,14 +2694,23 @@ overlay:hover > .taskbar-preview-close,
   padding: 12px;
   /* o raio do Desfoque acompanha o dos cantos */
   border-radius: 12px;
-  background: rgba(243, 245, 248, 0.6);
-  color: rgb(32, 37, 46);
+  background: rgba(243, 245, 248, 0.78);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   font-size: 13px;
   -koema-blur-strength: 0.375;
+  -koema-blur-luminance: 0.94;
+  -koema-blur-luminance-strength: 0.8;
+  -koema-blur-saturation: 1;
   -koema-blur-corner-radius: 12px;
   -koema-glass: on;
   -koema-glass-refraction: 1;
+  -koema-glass-rim: 0.4;
+  -koema-glass-rim-width: 1px;
+  -koema-glass-rim-color: rgb(27, 31, 36);
+  -koema-glass-shadow: 0.14;
+  -koema-glass-shadow-color: rgb(11, 30, 54);
+  -koema-glass-shadow-size: 12px;
 }
 
 .notification label {
@@ -797,13 +2728,13 @@ overlay:hover > .taskbar-preview-close,
 
 /* o urgente: um traço à esquerda e a palavra, não só a cor */
 .notification.critical {
-  box-shadow: inset 3px 0 rgb(150, 82, 0);
+  box-shadow: inset 3px 0 rgb(143, 95, 7);
 }
 
 .notification label.notification-urgent {
   font-size: 11px;
   font-weight: 600;
-  color: rgb(150, 82, 0);
+  color: rgb(143, 95, 7);
 }
 
 .notification-dismiss {
@@ -811,42 +2742,55 @@ overlay:hover > .taskbar-preview-close,
   min-height: 20px;
   padding: 0;
   border-radius: 4px;
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
   color: inherit;
-  border-color: rgb(204, 209, 217);
+  border-color: rgb(225, 230, 237);
 }
 
 .notification-dismiss:hover {
-  background: rgb(53, 122, 204);
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
 }
 
 .notification-actions {
   margin-top: 8px;
 }
 
+/* the buttons wrap on a narrow Aviso: the row of the flowbox has no padding of its own */
+.notification-actions flowboxchild {
+  padding: 0;
+}
+
 .notification-action {
   min-height: 24px;
   padding: 2px 10px;
-  border-radius: 6px;
-  background: rgba(32, 37, 46, 0.08);
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.08);
   color: inherit;
-  border-color: rgb(204, 209, 217);
+  border-color: rgb(225, 230, 237);
 }
 
 .notification-action:hover {
-  background: rgb(53, 122, 204);
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
 }
 
 .notification-action:focus-visible {
-  outline: 2px solid rgb(53, 122, 204);
+  outline: 2px solid rgb(31, 95, 168);
 }
 
 /* o Histórico de notificações, em cima do calendário */
 .calendar-panel-notifications {
-  margin-bottom: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgb(204, 209, 217);
+  padding-top: 12px;
+  border-top: 1px solid rgb(225, 230, 237);
   font-size: 13px;
+}
+
+/* os botões do Histórico: o de limpar e os dos cartões */
+.calendar-panel-notifications button {
+  background: rgba(27, 31, 36, 0.08);
+  color: inherit;
+  border-color: rgb(225, 230, 237);
 }
 
 .calendar-panel-notifications label {
@@ -858,17 +2802,17 @@ overlay:hover > .taskbar-preview-close,
 }
 
 .calendar-panel-empty {
-  opacity: 0.75;
+  color: rgb(91, 100, 114);
 }
 
 .calendar-panel-notification {
   padding: 8px;
   border-radius: 8px;
-  background: rgba(32, 37, 46, 0.08);
+  background: rgba(27, 31, 36, 0.08);
 }
 
 .calendar-panel-notification.critical {
-  box-shadow: inset 3px 0 rgb(53, 122, 204);
+  box-shadow: inset 3px 0 rgb(31, 95, 168);
 }
 
 .calendar-panel-notification .notification-urgent,
@@ -889,12 +2833,12 @@ overlay:hover > .taskbar-preview-close,
   min-width: 40px;
   min-height: 22px;
   border-radius: 11px;
-  background: rgba(32, 37, 46, 0.14);
-  border: 1px solid rgb(204, 209, 217);
+  background: rgba(27, 31, 36, 0.14);
+  border: 1px solid rgb(225, 230, 237);
 }
 
 .calendar-panel-quiet switch:checked {
-  background: rgb(53, 122, 204);
+  background: rgb(31, 95, 168);
 }
 
 .calendar-panel-quiet switch > slider {
@@ -910,7 +2854,7 @@ overlay:hover > .taskbar-preview-close,
 }
 
 .calendar-panel-quiet switch:focus-visible {
-  outline: 2px solid rgb(53, 122, 204);
+  outline: 2px solid rgb(31, 95, 168);
 }
 
 /* o pedido de senha de administrador: o fundo escurece a tela, o cartão fica no meio */
@@ -923,7 +2867,7 @@ overlay:hover > .taskbar-preview-close,
   padding: 18px;
   border-radius: 12px;
   background: rgb(243, 245, 248);
-  color: rgb(32, 37, 46);
+  color: rgb(27, 31, 36);
   font-family: Inter, sans-serif;
   font-size: 13px;
 }
@@ -932,26 +2876,992 @@ overlay:hover > .taskbar-preview-close,
   border-radius: 8px;
   background: rgb(255, 255, 255);
   color: inherit;
-  border-color: rgb(200, 205, 214);
+  border-color: rgb(201, 209, 220);
 }
 
 .password-window button {
-  border-radius: 6px;
-  background: rgba(32, 37, 46, 0.06);
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.06);
   color: inherit;
-  border-color: rgb(200, 205, 214);
+  border-color: rgb(201, 209, 220);
 }
 
 .password-window button.suggested-action {
-  background: rgb(74, 144, 226);
+  background: rgb(31, 95, 168);
   color: rgb(255, 255, 255);
 }
 
 .password-error {
-  color: rgb(176, 42, 32);
+  color: rgb(192, 57, 43);
 }
 
 /* O que o PAM disse (a senha venceu, quanto falta para destravar): um aviso, não uma falha. */
 .password-notice {
-  color: rgb(20, 90, 170);
+  color: rgb(31, 95, 168);
+}
+
+/* Realce suave, pela Regra de movimento: o fundo de um botão da Ilha e da Barra muda em 83 ms,
+   com a curva da identidade, ao passar o mouse e ao clicar. "Menos movimento" desliga as
+   transições do GTK. */
+.island-keyboard-layout,
+.island-notifications,
+.island-quick-settings,
+.island-bluetooth,
+.island-network,
+.island-do-not-disturb,
+.island-tiling-layout,
+.island-stack-window,
+.island-tiling-control-button,
+.island-media-button,
+.island-volume,
+.island-workspace {
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-workspace:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-keyboard-layout:active,
+.island-notifications:active,
+.island-quick-settings:active,
+.island-bluetooth:active,
+.island-network:active,
+.island-do-not-disturb:active,
+.island-tiling-layout:active,
+.island-stack-window:active,
+.island-tiling-control-button:active,
+.island-media-button:active,
+.island-volume:active,
+.island-workspace:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.taskbar-app,
+.taskbar-start-button,
+.taskbar-quick-settings,
+.taskbar-tray-item,
+.taskbar-clock,
+.taskbar-workspace {
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.taskbar-app:hover,
+.taskbar-start-button:hover,
+.taskbar-workspace:hover,
+.taskbar-tray-item:hover,
+.taskbar-clock:hover,
+.taskbar-quick-settings:hover {
+  background: rgba(27, 31, 36, 0.1);
+}
+
+.taskbar-app:active,
+.taskbar-start-button:active,
+.taskbar-quick-settings:active,
+.taskbar-tray-item:active,
+.taskbar-clock:active,
+.taskbar-workspace:active {
+  background: rgba(27, 31, 36, 0.16);
+}
+
+/* O Widget do clima da Ilha: um botão como o do timer, com o ícone do céu e a temperatura, numa
+   largura que não muda (quatro caracteres), para a Ilha não pular quando a previsão chega. Com a previsão velha ele esmaece (e a dica diz a idade); sem cidade,
+   o ícone e uma palavra convidam a escolher uma. Realces pela Regra de movimento: 83 ms. */
+.island-weather {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), color 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-weather:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-weather:active,
+.island-weather.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.island-weather label,
+.island-weather image {
+  color: inherit;
+}
+
+.island-weather-text {
+  font-weight: 600;
+}
+
+/* sem cidade a palavra convida, e fica no peso normal do texto da Ilha: não é a única em peso forte */
+.island-weather.invites .island-weather-text {
+  font-weight: normal;
+}
+
+.island-weather.old .island-weather-text,
+.island-weather.old .island-weather-icon {
+  opacity: 0.8;
+}
+
+/* O Painel do clima, o conteúdo do .widget-panel que o Widget do clima abre. Espaços de 4 em 4
+   px; a cidade no alto (20 px, 600) com os dois botões, a temperatura grande (40 px, 600), a
+   fileira das 24 horas que rola e, embaixo, o crédito que a licença dos dados pede. */
+.weather-panel {
+  padding: 16px;
+}
+
+.weather-panel label,
+.weather-panel image {
+  color: inherit;
+}
+
+.weather-city {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.weather-panel .weather-region,
+.weather-panel .weather-details,
+.weather-panel .weather-section,
+.weather-panel .weather-updated,
+.weather-panel .weather-note,
+.weather-panel .weather-hour-time,
+.weather-panel .weather-hour-rain,
+.weather-panel .weather-result-place {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.weather-panel .weather-section {
+  font-weight: 600;
+}
+
+.weather-heading {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.weather-icon-button {
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.08);
+  color: inherit;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.weather-icon-button:hover {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.weather-icon-button:active {
+  background: rgba(27, 31, 36, 0.2);
+}
+
+.weather-icon-button:disabled {
+  opacity: 0.55;
+}
+
+/* a linha que diz por que não há previsão ou por que ela não é nova: um ícone e uma frase, que
+   não dependem da cor */
+.weather-status {
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.weather-status-text {
+  font-size: 14px;
+}
+
+.weather-temperature {
+  min-height: 52px;
+  font-size: 40px;
+  font-weight: 600;
+}
+
+.weather-condition {
+  font-size: 14px;
+}
+
+.weather-range {
+  color: rgb(91, 100, 114);
+  font-size: 14px;
+}
+
+/* a fileira das horas: cada hora é uma coluna; a de agora tem o fundo e a palavra "Agora". Rola
+   de lado, e esmaece na borda de onde ainda há o que ver. */
+.weather-hours,
+.weather-hours viewport {
+  border: none;
+  background: none;
+}
+
+.weather-hours undershoot.left {
+  background-image: linear-gradient(to right, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 24px 100%;
+  background-repeat: no-repeat;
+  background-position: left;
+}
+
+.weather-hours undershoot.right {
+  background-image: linear-gradient(to left, rgba(243, 245, 248, 0.6), transparent);
+  background-size: 24px 100%;
+  background-repeat: no-repeat;
+  background-position: right;
+}
+
+/* a coluna tem a largura de 4,5 vezes o corpo do texto, e cresce com ele */
+.weather-hour {
+  min-width: 4.5em;
+  padding: 8px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* o fundo da hora de agora escurece o vidro: o texto dela sobe para a cor principal */
+.weather-hour.now {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.weather-panel .weather-hour.now .weather-hour-time,
+.weather-panel .weather-hour.now .weather-hour-rain {
+  color: rgb(27, 31, 36);
+}
+
+.weather-hour-temperature {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* o crédito fica sob um fio fino, separado do que o Painel diz */
+.weather-credit {
+  padding-top: 12px;
+  border-top: 1px solid rgba(27, 31, 36, 0.12);
+}
+
+/* o crédito e a licença: links sublinhados, porque a cor não basta para dizer que são links */
+.weather-link,
+.weather-link label {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.weather-link:hover label {
+  color: rgb(27, 31, 36);
+}
+
+.weather-entry {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid rgb(201, 209, 220);
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.06);
+  color: inherit;
+  font-size: 14px;
+}
+
+.weather-entry:focus-within {
+  border-color: rgb(31, 95, 168);
+  box-shadow: inset 0 0 0 1px rgb(31, 95, 168);
+}
+
+/* a dica do campo: o esmaecido do GTK a deixava com menos de 4,5, e o fundo do campo escurece o
+   vidro: com o tom do texto secundário ela media 4,44. A cor do texto, a 70%, fica em 5,4 */
+.weather-entry placeholder {
+  color: rgb(27, 31, 36);
+  opacity: 0.7;
+}
+
+.weather-message {
+  font-size: 14px;
+}
+
+.weather-results,
+.weather-results-scroll {
+  border: none;
+  background: none;
+}
+
+.weather-results row {
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: transparent;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.weather-results row:hover,
+.weather-results row.first {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.weather-result-name {
+  font-size: 14px;
+}
+
+/* o foco do teclado: um anel por dentro, que o painel não corta */
+.weather-icon-button:focus-visible,
+.weather-link:focus-visible,
+.weather-results row:focus-visible,
+.weather-hours:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+/* O Widget do timer da Ilha: um botão como o do volume, com o ícone sozinho enquanto nada
+   conta e, contando, o tempo ao lado, em algarismos tabulares para não tremer a cada segundo.
+   Pausado, o tempo esmaece (e o ícone vira o de pausa); nos últimos segundos e ao terminar, o
+   destaque. O Pomodoro leva uma marca da fase, que não depende da cor: um disco no foco, um
+   anel na pausa. Realces pela Regra de movimento: 83 ms. */
+.island-timer {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), color 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-timer:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-timer:active,
+.island-timer.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.island-timer label,
+.island-timer image {
+  color: inherit;
+}
+
+.island-timer-time {
+  font-weight: 600;
+}
+
+.island-timer.paused .island-timer-time {
+  opacity: 0.7;
+}
+
+/* a pausa tem os dois traços cheios e pesa mais que o despertador do mesmo tamanho */
+.island-timer.paused .island-timer-icon {
+  -gtk-icon-size: 12px;
+}
+
+.island-timer.soon {
+  color: rgb(31, 95, 168);
+}
+
+.island-timer-mark {
+  min-width: 8px;
+  min-height: 8px;
+  margin-left: 2px;
+  border-radius: 4px;
+  background: currentColor;
+}
+
+.island-timer-mark.rest {
+  min-width: 4px;
+  min-height: 4px;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.island-privacy {
+  min-height: 0;
+  margin: 6px 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-privacy:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-privacy:active,
+.island-privacy.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+/* 16 px com o texto no tamanho de sempre, e cresce com ele: o ícone é a informação */
+.island-privacy-icon {
+  margin: 0 3px;
+  -gtk-icon-size: 1.3334em;
+  -gtk-icon-style: symbolic;
+}
+
+.island-privacy-microphone {
+  color: rgb(143, 95, 7);
+}
+
+.island-privacy-camera {
+  color: rgb(29, 122, 87);
+}
+
+.island-privacy-screen {
+  color: #d12f35;
+}
+
+.privacy-panel {
+  padding: 16px;
+}
+
+.privacy-panel label {
+  color: inherit;
+}
+
+.privacy-panel .privacy-title {
+  margin-bottom: 4px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.privacy-panel .privacy-detail,
+.privacy-panel .privacy-limit {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.privacy-panel .privacy-app,
+.privacy-panel .privacy-none {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.privacy-panel .privacy-none image {
+  color: rgb(91, 100, 114);
+}
+
+.privacy-panel .privacy-screen {
+  color: #d12f35;
+}
+
+.privacy-rule {
+  min-height: 1px;
+  margin: 12px 0;
+  border: none;
+  background: rgb(201, 209, 220);
+}
+
+.privacy-icon {
+  min-width: 32px;
+}
+
+/* O Painel do timer, o conteúdo do .widget-panel que o Widget do timer abre. Espaços de 4 em 4
+   px; o controle segmentado no alto, o tempo grande (a escala da identidade: 40 px, 600) sobre
+   a barra fina, um botão principal e os outros discretos. */
+.timer-panel {
+  padding: 16px;
+}
+
+.timer-panel label,
+.timer-panel image {
+  color: inherit;
+}
+
+.timer-tabs {
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.timer-tab {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.timer-tab:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.timer-tab:checked {
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 2px rgba(11, 30, 54, 0.18);
+}
+
+.timer-tab-dot {
+  min-width: 4px;
+  min-height: 4px;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+}
+
+.timer-panel .timer-caption {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timer-panel .timer-time {
+  min-height: 52px;
+  font-size: 40px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  transition: color 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.timer-panel .timer-time.soon {
+  color: rgb(31, 95, 168);
+}
+
+.timer-progress trough {
+  margin: 0;
+  min-height: 4px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.18);
+}
+
+.timer-progress progress {
+  margin: 0;
+  min-width: 0;
+  min-height: 4px;
+  border: none;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+}
+
+.timer-preset,
+.timer-adjust,
+.timer-secondary {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.08);
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  font-feature-settings: "tnum";
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.timer-adjust {
+  padding: 0 8px;
+  background: transparent;
+}
+
+.timer-secondary {
+  min-height: 36px;
+}
+
+.timer-preset:hover,
+.timer-adjust:hover,
+.timer-secondary:hover {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.timer-preset:active,
+.timer-adjust:active,
+.timer-secondary:active {
+  background: rgba(27, 31, 36, 0.2);
+}
+
+.timer-preset.selected {
+  background: rgba(31, 95, 168, 0.16);
+  box-shadow: inset 0 0 0 1px rgb(31, 95, 168);
+}
+
+/* o atalho escolhido com o foco do teclado: o anel de 2 px cobre a linha de 1 px dele, então
+   o que muda é o fundo */
+.timer-preset.selected:focus-visible {
+  background: rgba(31, 95, 168, 0.32);
+}
+
+/* o esmaecido dos controles desativados dos Ajustes rápidos: 0,4 deixava os atalhos e os campos
+   com 2,3:1 de contraste enquanto algo conta */
+.timer-preset:disabled,
+.timer-secondary:disabled,
+.timer-primary:disabled,
+.timer-field:disabled {
+  opacity: 0.55;
+}
+
+.timer-primary {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgb(31, 95, 168);
+  color: rgb(255, 255, 255);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+/* o texto do botão principal troca (Iniciar, Pausar, Continuar): o GTK repinta só o que o texto novo
+   e o antigo ocupam, e com o texto em tamanho quebrado a fileira de cima do antigo (o pingo de um
+   "i") sobrava na tela. Uma sombra de cor quase nula alarga o que se repinta e não se vê. */
+.timer-primary label {
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.004);
+}
+
+.timer-primary:hover {
+  background: rgb(42, 108, 186);
+}
+
+.timer-primary:active {
+  background: rgb(23, 74, 133);
+}
+
+.timer-panel .timer-field-title,
+.timer-panel .timer-setting-unit,
+.timer-panel .timer-hint {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.timer-panel .timer-field-title {
+  font-weight: 600;
+}
+
+.timer-setting-title {
+  font-size: 14px;
+}
+
+.timer-field {
+  min-height: 32px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: rgba(27, 31, 36, 0.08);
+  color: inherit;
+}
+
+.timer-field text {
+  min-height: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-feature-settings: "tnum";
+}
+
+.timer-field button {
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+}
+
+.timer-field button:hover {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+/* o foco do teclado: um anel por dentro, que o painel não corta */
+.timer-tab:focus-visible,
+.timer-preset:focus-visible,
+.timer-adjust:focus-visible,
+.timer-secondary:focus-visible,
+.timer-primary:focus-visible,
+.timer-field:focus-within {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+/* o botão principal tem a cor do anel: o anel dele fica por fora, a 2 px */
+.timer-primary:focus-visible {
+  outline-offset: 2px;
+}
+
+/* A bateria e o brilho, na Ilha: um botão com o ícone (desenhado na cor do texto) e o número, de
+   algarismos de largura igual; a largura é a de "100%" sempre. O realce muda em 83ms, pela Regra
+   de movimento, e o foco do teclado é um anel por dentro. A bateria baixa toma a cor de aviso e a
+   crítica a de erro (a crítica também ganha um "!" no ícone: a cor não é o único sinal); sem tela
+   de brilho regulável o Widget esmaece, e o clique abre o Painel, que diz por quê. */
+.island-battery,
+.island-brightness {
+  min-height: 0;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.island-battery:hover,
+.island-brightness:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.island-battery:active,
+.island-battery.open,
+.island-brightness:active,
+.island-brightness.open {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.island-battery:focus-visible,
+.island-brightness:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+.island-battery label,
+.island-brightness label {
+  color: inherit;
+}
+
+.island-battery.low {
+  color: rgb(143, 95, 7);
+}
+
+.island-battery.critical {
+  color: rgb(192, 57, 43);
+}
+
+.island-brightness.unavailable {
+  opacity: 0.55;
+}
+
+/* Os Painéis da bateria e do brilho, o conteúdo do .widget-panel que os Widgets abrem, feitos
+   como o do volume: espaços de 4 em 4 px, os ícones e as marcas numa coluna de 32px, fios finos
+   entre as partes, as linhas de 32px com o realce de 83ms e o foco do teclado por dentro. */
+.battery-panel,
+.brightness-panel {
+  padding: 16px;
+}
+
+.battery-panel label,
+.brightness-panel label {
+  color: inherit;
+}
+
+.battery-panel .battery-title,
+.brightness-panel .brightness-title {
+  margin-bottom: 4px;
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.battery-panel .battery-number {
+  font-size: 28px;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+.battery-panel .battery-detail {
+  font-size: 14px;
+}
+
+.battery-panel .battery-quiet {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+}
+
+.battery-panel .battery-error,
+.brightness-panel .brightness-error {
+  color: rgb(192, 57, 43);
+  font-size: 12px;
+}
+
+.battery-bar trough {
+  min-height: 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(27, 31, 36, 0.16);
+}
+
+.battery-bar progress {
+  min-height: 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+}
+
+.battery-bar.low progress {
+  background: rgb(143, 95, 7);
+}
+
+.battery-bar.critical progress {
+  background: rgb(192, 57, 43);
+}
+
+/* o número e a frase de uma bateria baixa ou crítica, nas cores do Widget */
+.battery-panel .battery-number.low,
+.battery-panel .battery-warning.low {
+  color: rgb(143, 95, 7);
+}
+
+.battery-panel .battery-number.critical,
+.battery-panel .battery-warning.critical {
+  color: rgb(192, 57, 43);
+}
+
+.battery-panel .battery-warning {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.battery-choice,
+.brightness-choice {
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: normal;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.battery-choice:hover,
+.brightness-choice:hover {
+  background: rgba(27, 31, 36, 0.08);
+}
+
+.battery-choice:active,
+.brightness-choice:active {
+  background: rgba(27, 31, 36, 0.14);
+}
+
+.battery-choice:focus-visible,
+.brightness-choice:focus-visible {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: -2px;
+}
+
+.battery-icon,
+.brightness-icon {
+  min-width: 32px;
+}
+
+/* a marca do que está em vigor */
+.battery-mark,
+.brightness-mark {
+  color: rgb(31, 95, 168);
+}
+
+/* as horas da luz noturna agendada, à direita do nome */
+.brightness-panel .brightness-detail {
+  color: rgb(91, 100, 114);
+  font-size: 12px;
+  font-feature-settings: "tnum";
+}
+
+/* o que se diz no lugar dos controles tem o texto principal, para se ler sobre o vidro; só o
+   ícone fica apagado */
+.battery-none,
+.brightness-none {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.battery-none image,
+.brightness-none image {
+  color: rgb(91, 100, 114);
+}
+
+.brightness-control:disabled {
+  opacity: 0.55;
+}
+
+.brightness-panel .brightness-value {
+  min-width: 40px;
+  margin-left: 8px;
+  font-size: 14px;
+  font-feature-settings: "tnum";
+}
+
+/* o controle deslizante do brilho, o mesmo do volume: um trilho fino, a parte cheia no destaque e
+   um botão redondo que cresce de leve sob o mouse */
+.brightness-slider {
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+}
+
+.brightness-slider trough {
+  min-height: 4px;
+  border: none;
+  border-radius: 4px;
+  outline: none;
+  background: rgba(27, 31, 36, 0.16);
+}
+
+.brightness-slider highlight {
+  min-width: 0;
+  min-height: 4px;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgb(31, 95, 168);
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.brightness-slider slider {
+  min-width: 16px;
+  min-height: 16px;
+  margin: -6px;
+  border: 1px solid rgba(27, 31, 36, 0.2);
+  background: rgb(255, 255, 255);
+  box-shadow: 0 1px 3px rgba(11, 30, 54, 0.3);
+  border-radius: 8px;
+  outline: none;
+  transition: transform 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.brightness-slider:hover slider {
+  transform: scale(1.2);
+}
+
+.brightness-slider:hover highlight {
+  background: rgb(42, 108, 186);
+}
+
+.brightness-slider:focus-visible slider {
+  outline: 2px solid rgb(31, 95, 168);
+  outline-offset: 2px;
 }

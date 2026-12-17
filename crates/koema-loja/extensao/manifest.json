@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_nome__",
+  "short_name": "Loja KoemaOS",
+  "description": "__MSG_descricao__",
+  "version": "1.0.0",
+  "default_locale": "pt_BR",
+  "minimum_chrome_version": "121",
+  "icons": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png", "128": "icones/128.png" },
+  "permissions": ["downloads", "contextMenus", "storage"],
+  "incognito": "not_allowed",
+  "background": { "scripts": ["src/fundo.js"], "service_worker": "src/fundo.js", "type": "module" },
+  "action": {
+    "default_title": "__MSG_acao_titulo__",
+    "default_popup": "src/popup.html",
+    "default_icon": { "16": "icones/16.png", "32": "icones/32.png" }
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "loja@koemaos.com.br",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  }
+}

@@ -21,7 +21,7 @@ conf="$(dirname "$0")/greetd/koemaos.toml"
 [ -f "$conf" ] || exit 5
 awk '/^\[/{skip=($0=="[initial_session]")} !skip' "$conf" > "$conf.new"
 case "$1" in
-  on) printf '[initial_session]\ncommand = "koemawm --real-session"\nuser = "%s"\n' "$2" >> "$conf.new" ;;
+  on) printf '[initial_session]\ncommand = "koema-comp --real-session"\nuser = "%s"\n' "$2" >> "$conf.new" ;;
   off) ;;
   *) exit 2 ;;
 esac
@@ -45,7 +45,7 @@ pub fn write_config(dir: &Path, extra: &str) {
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(
         file,
-        format!("[terminal]\nvt = 1\n\n[default_session]\ncommand = \"koemawm --login -c koema-login\"\nuser = \"greeter\"\n{extra}"),
+        format!("[terminal]\nvt = 1\n\n[default_session]\ncommand = \"koema-comp --login -c koema-login\"\nuser = \"greeter\"\n{extra}"),
     )
     .unwrap();
 }

@@ -1,5 +1,5 @@
-//! The Mouse e touchpad page: `koemawm.toml` and what koemaWM answers go in, its cards come out,
-//! dimmed where the koemaWM running cannot use them.
+//! The Mouse e touchpad page: `koema-comp.toml` and what Koema Comp answers go in, its cards come out,
+//! dimmed where the Koema Comp running cannot use them.
 
 use koema_painel::{Control, Page, change, mouse, query::Running};
 
@@ -27,7 +27,7 @@ fn every_option_of_mouse_and_touchpad_is_a_card_of_its_key_at_its_default() {
     let page = mouse::page(&config_dir("mouse-defaults"), Some(&real(Some(1))));
     assert_eq!(
         (page.id, page.group.as_str(), page.name.as_str()),
-        ("mouse", "Dispositivos do compositor", "Mouse e touchpad")
+        ("mouse", "Dispositivos", "Mouse e touchpad")
     );
     let shown: Vec<_> = page
         .settings
@@ -52,11 +52,11 @@ fn every_option_of_mouse_and_touchpad_is_a_card_of_its_key_at_its_default() {
         expected.map(|(path, name, value)| (path.to_owned(), name, value.to_owned()))
     );
     for setting in &page.settings {
-        assert_eq!(setting.file, "koemawm.toml");
+        assert_eq!(setting.file, "koema-comp.toml");
         assert!(setting.dimmed.is_none(), "{}", setting.name);
         assert!(!setting.description.contains('\n'), "{}", setting.name);
         assert_eq!(
-            setting.description.contains("padrão do próprio aparelho"),
+            setting.description.contains("vale o padrão do aparelho"),
             setting.value.is_none(),
             "{}",
             setting.name
@@ -79,7 +79,7 @@ fn every_option_of_mouse_and_touchpad_is_a_card_of_its_key_at_its_default() {
 }
 
 #[test]
-fn without_a_touchpad_its_options_are_dimmed_with_why_and_outside_koemawm_why_is_another() {
+fn without_a_touchpad_its_options_are_dimmed_with_why_and_outside_koema_comp_why_is_another() {
     let dir = config_dir("mouse-no-touchpad");
     let none = why(&mouse::page(&dir, Some(&real(Some(0)))));
     let outside = why(&mouse::page(&dir, None));
@@ -89,7 +89,7 @@ fn without_a_touchpad_its_options_are_dimmed_with_why_and_outside_koemawm_why_is
     }
     let (none, outside) = (none[4].clone().unwrap(), outside[4].clone().unwrap());
     assert!(none.contains("Não há touchpad"), "{none}");
-    assert!(outside.contains("Fora do koemaWM"), "{outside}");
+    assert!(outside.contains("Fora do Koema Comp"), "{outside}");
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn in_window_mode_not_knowing_the_touchpads_is_not_none_and_nothing_applies() {
 fn the_file_values_show() {
     let dir = config_dir("mouse-file");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[mouse]\nspeed = -0.5\nleft_handed = true\n[touchpad]\ntap_to_click = false\n",
     )
     .unwrap();
@@ -146,7 +146,7 @@ fn a_dimmed_option_written_in_the_file_can_go_back_to_its_default() {
         ..Running::default()
     };
     let dir = config_dir("mouse-reset-dimmed");
-    std::fs::write(dir.join("koemawm.toml"), "[touchpad]\nspeed = 0.5\n").unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), "[touchpad]\nspeed = 0.5\n").unwrap();
     let page = mouse::page(&dir, Some(&window));
     let speed = (page.settings.iter())
         .find(|setting| setting.path == ["touchpad", "speed"])
@@ -154,7 +154,7 @@ fn a_dimmed_option_written_in_the_file_can_go_back_to_its_default() {
     assert!(speed.dimmed.is_some() && speed.resettable(), "{:?}", speed.dimmed);
     change(&dir, speed, None).unwrap();
     assert_eq!(
-        std::fs::read_to_string(dir.join("koemawm.toml")).unwrap(),
+        std::fs::read_to_string(dir.join("koema-comp.toml")).unwrap(),
         "[touchpad]\n"
     );
     // anything else stays refused while it is dimmed

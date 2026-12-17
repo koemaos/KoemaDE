@@ -1,5 +1,5 @@
 //! The Ilha's title of the active window. Its source is the window list, the same as the open
-//! apps' ([`crate::apps::Window`]): a window's monitor is the one koemaWM tells there, that of
+//! apps' ([`crate::apps::Window`]): a window's monitor is the one Koema Comp tells there, that of
 //! its Área de Trabalho; tests pass plain lists.
 
 use crate::apps::Window;

@@ -1,4 +1,4 @@
-# 0002: O koemaWM é código próprio sobre o Smithay, não um fork
+# 0002: O Koema Comp é código próprio sobre o Smithay, não um fork
 
 Data: 2026-11-23
 Status: aceita
@@ -9,7 +9,7 @@ O Smithay é uma biblioteca de peças, não um compositor pronto. As alternativa
 
 ## Decisão
 
-O koemaWM é escrito do zero sobre o Smithay, a partir do exemplo mínimo `smallvil`. O niri e o cosmic-comp servem de consulta, sem cópia de código.
+O Koema Comp é escrito do zero sobre o Smithay, a partir do exemplo mínimo `smallvil`. O niri e o cosmic-comp servem de consulta, sem cópia de código.
 
 ## Por quê
 

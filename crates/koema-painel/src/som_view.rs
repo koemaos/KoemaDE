@@ -11,13 +11,48 @@
 use std::{cell::Cell, cell::RefCell, rc::Rc, time::Duration};
 
 use gettextrs::gettext;
-use gtk4::{self as gtk, gio, glib, pango, prelude::*};
+use gtk4::{self as gtk, glib, pango, prelude::*};
 use koema_shell::volume::{App, Device, FALLBACK_ICON, pulse::Source};
 
-use crate::network_view::{card, head, note, status_label, wrapped};
+use crate::layout::{self, Group, Line};
+use crate::network_view::{note, wrapped};
 
 /// How long what a slider asked is waited for before the server's word is taken again.
 const WAIT: Duration = Duration::from_secs(1);
+
+/// The most letters of a device's name that its list shows, the button and the rows: a longer one,
+/// as a server writes the name of a card and its port, is cut with an ellipsis, with the whole of it
+/// in the tooltip, and does not make the page, and the window, as wide as the name.
+const DEVICE_NAME_CHARS: i32 = 34;
+
+/// Makes `list` show each name cut at [`DEVICE_NAME_CHARS`] letters.
+fn cut_long_names(list: &gtk::DropDown) {
+    let factory = gtk::SignalListItemFactory::new();
+    factory.connect_setup(|_, item| {
+        if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+            let label = gtk::Label::builder()
+                .xalign(0.0)
+                .use_markup(false)
+                .ellipsize(pango::EllipsizeMode::End)
+                .max_width_chars(DEVICE_NAME_CHARS)
+                .build();
+            item.set_child(Some(&label));
+        }
+    });
+    factory.connect_bind(|_, item| {
+        let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+            return;
+        };
+        if let (Some(label), Some(name)) = (
+            item.child().and_downcast::<gtk::Label>(),
+            item.item().and_downcast::<gtk::StringObject>(),
+        ) {
+            label.set_label(&name.string());
+            label.set_tooltip_text(Some(&name.string()));
+        }
+    });
+    list.set_factory(Some(&factory));
+}
 
 /// A volume slider with its mute button and its percent: a device's or a program's.
 struct Control {
@@ -57,10 +92,10 @@ impl Control {
         mute.add_css_class("flat");
         let slider = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
         slider.set_draw_value(false);
-        slider.set_width_request(160);
+        slider.set_width_request(200);
         slider.set_valign(gtk::Align::Center);
         let value = gtk::Label::builder().width_chars(5).xalign(1.0).build();
-        value.add_css_class("card-description");
+        value.add_css_class("slider-number");
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         row.append(&mute);
         row.append(&slider);
@@ -147,30 +182,37 @@ impl Control {
     }
 }
 
-/// Saída or Entrada: the devices to choose from, and the volume of the chosen one.
+/// Saída or Entrada: a section of its own, with the devices to choose from (when there are
+/// two or more) and the volume of the chosen one.
 struct Section {
-    card: gtk::Box,
+    /// The title and the card.
+    root: gtk::Box,
+    /// What the line of the volume says of the device chosen.
     status: gtk::Label,
-    none: gtk::Label,
-    choices: gtk::Box,
-    /// The devices listed, by the server's name, with the button that chooses each.
-    radios: RefCell<Vec<(String, gtk::CheckButton)>>,
+    /// The line that says there is no device at all.
+    none: gtk::Box,
+    /// The line of the devices, shown only with more than one.
+    devices: gtk::Box,
+    /// The list of the devices, at the end of their line.
+    list: gtk::DropDown,
+    /// The devices listed, each by the server's name and its description.
+    listed: Rc<RefCell<Vec<(String, String)>>>,
     control: Rc<Control>,
+    /// The line of the volume, shown while there is a device.
+    volume: gtk::Box,
     /// The server's name of the default, which the control sets.
     target: Rc<RefCell<String>>,
-    source: Source,
-    pick: fn(&Source, &str),
-    /// Set while the buttons are given what the server says, which they must not send.
+    /// Set while the list is given what the server says, which it must not send back: a device
+    /// plugged in must never change the default.
     showing: Rc<Cell<bool>>,
 }
 
 impl Section {
     fn new(
         source: &Source,
-        // the card's, and the mute button's
+        // the section's icon, and the mute button's
         (icon, mute_icons): (&str, [&'static str; 2]),
-        title: &str,
-        none: &str,
+        (title, none, devices_name, devices_about, volume_name): (&str, &str, &str, &str, &str),
         pick: fn(&Source, &str),
         set_percent: fn(&Source, &str, u32),
         set_mute: fn(&Source, &str, bool),
@@ -194,87 +236,76 @@ impl Section {
                 }
             },
         );
-        // a device's slider takes the card's width; a program's shares it with the name
-        control.slider.set_hexpand(true);
-        let status = status_label();
-        status.set_use_markup(false);
-        let section = Self {
-            card: card(),
-            status,
-            none: gtk::Label::builder().label(none).xalign(0.0).build(),
-            choices: gtk::Box::new(gtk::Orientation::Vertical, 4),
-            radios: RefCell::default(),
+        let (root, group) = layout::section(title);
+        // nothing to choose from
+        let line = layout::line(Some(icon), none, "");
+        line.name.set_use_markup(false);
+        group.append(&line.root);
+        // the devices, in a list at the end of their line
+        let devices = layout::line(Some(icon), devices_name, devices_about);
+        let list = gtk::DropDown::from_strings(&[]);
+        list.set_valign(gtk::Align::Center);
+        cut_long_names(&list);
+        list.update_property(&[gtk::accessible::Property::Label(devices_name)]);
+        devices.end.append(&list);
+        group.append(&devices.root);
+        let showing = Rc::new(Cell::new(false));
+        let listed: Rc<RefCell<Vec<(String, String)>>> = Rc::default();
+        list.connect_selected_notify({
+            let (source, showing, listed) = (source.clone(), showing.clone(), listed.clone());
+            move |list| {
+                if showing.get() {
+                    return;
+                }
+                if let Some((name, _)) = listed.borrow().get(list.selected() as usize) {
+                    pick(&source, name);
+                }
+            }
+        });
+        // the volume of the one chosen: its name says which
+        let volume = layout::line(Some(icon), volume_name, "");
+        volume.description.set_use_markup(false);
+        volume.description.set_ellipsize(pango::EllipsizeMode::End);
+        volume.description.set_lines(1);
+        volume.end.append(&control.row);
+        group.append(&volume.root);
+        Self {
+            root,
+            status: volume.description,
+            none: line.root,
+            devices: devices.root,
+            list,
+            listed,
             control,
+            volume: volume.root,
             target,
-            source: source.clone(),
-            pick,
-            showing: Rc::new(Cell::new(false)),
-        };
-        section.card.append(&head(icon, title, &section.status, None));
-        section.none.add_css_class("card-description");
-        section.card.append(&section.none);
-        section.card.append(&section.choices);
-        section.card.append(&section.control.row);
-        section
+            showing,
+        }
     }
 
     fn show(&self, devices: &[Device]) {
-        let mut radios = self.radios.borrow_mut();
-        if !radios
-            .iter()
-            .map(|(name, _)| name)
-            .eq(devices.iter().map(|device| &device.name))
-        {
-            while let Some(child) = self.choices.first_child() {
-                self.choices.remove(&child);
-            }
-            radios.clear();
-            for device in devices {
-                let radio = gtk::CheckButton::new();
-                radio.set_child(Some(
-                    &gtk::Label::builder()
-                        .xalign(0.0)
-                        .use_markup(false)
-                        .ellipsize(pango::EllipsizeMode::End)
-                        .label(&device.description)
-                        .build(),
-                ));
-                radio.update_property(&[gtk::accessible::Property::Label(&device.description)]);
-                if let Some((_, first)) = radios.first() {
-                    radio.set_group(Some(first));
-                }
-                radio.connect_toggled(glib::clone!(
-                    #[strong(rename_to = source)]
-                    self.source,
-                    #[strong(rename_to = showing)]
-                    self.showing,
-                    #[strong(rename_to = name)]
-                    device.name,
-                    #[strong(rename_to = pick)]
-                    self.pick,
-                    move |radio| {
-                        if radio.is_active() && !showing.get() {
-                            pick(&source, &name);
-                        }
-                    }
-                ));
-                self.choices.append(&radio);
-                radios.push((device.name.clone(), radio));
-            }
-        }
-        let default = devices.iter().find(|device| device.default);
+        let now: Vec<(String, String)> = (devices.iter())
+            .map(|device| (device.name.clone(), device.description.clone()))
+            .collect();
+        let default = devices.iter().position(|device| device.default);
         self.showing.set(true);
-        if let Some(default) = default
-            && let Some((_, radio)) = radios.iter().find(|(name, _)| *name == default.name)
-        {
-            radio.set_active(true);
+        if *self.listed.borrow() != now {
+            let labels: Vec<&str> = devices.iter().map(|device| device.description.as_str()).collect();
+            self.list.set_model(Some(&gtk::StringList::new(&labels)));
+            self.listed.replace(now);
+        }
+        if let Some(at) = default {
+            self.list.set_selected(at as u32);
         }
         self.showing.set(false);
-        self.choices.set_visible(devices.len() > 1);
+        let default = default.map(|at| &devices[at]);
+        self.devices.set_visible(devices.len() > 1);
         self.none.set_visible(devices.is_empty());
-        self.control.row.set_visible(default.is_some());
+        self.volume.set_visible(default.is_some());
         self.status
             .set_label(default.map_or("", |device| &device.description));
+        // with a list to choose from, the list already says which it is
+        self.status.set_visible(default.is_some() && devices.len() < 2);
         if let Some(default) = default {
             self.target.replace(default.name.clone());
             self.control
@@ -283,7 +314,7 @@ impl Section {
     }
 }
 
-/// A program's row: its icon and name, and its volume.
+/// A program's line: its icon and name, and its volume.
 struct Row {
     index: u32,
     root: gtk::Box,
@@ -299,9 +330,11 @@ struct View {
     missing: gtk::Label,
     output: Section,
     input: Section,
+    /// The title and the card of Aplicativos, with the lines of the programs in it.
     apps: gtk::Box,
-    apps_none: gtk::Label,
-    apps_card: gtk::Box,
+    apps_group: Group,
+    /// The line that says no program plays sound.
+    apps_none: gtk::Box,
     rows: RefCell<Vec<Row>>,
 }
 
@@ -326,14 +359,26 @@ pub fn attach(column: &gtk::Box) {
 
 impl View {
     fn new(source: &Source) -> Self {
+        let (apps, apps_group) = layout::section(&gettext("Aplicativos"));
+        let none = layout::line(
+            Some("applications-multimedia-symbolic"),
+            &gettext("Nenhum aplicativo tocando som"),
+            "",
+        );
+        apps_group.append(&none.root);
         Self {
             source: source.clone(),
             missing: wrapped(),
             output: Section::new(
                 source,
                 ("audio-speakers-symbolic", SPEAKER),
-                &gettext("Saída"),
-                &gettext("Nenhuma saída de som"),
+                (
+                    &gettext("Saída"),
+                    &gettext("Nenhuma saída de som"),
+                    &gettext("Aparelho de saída"),
+                    &gettext("Onde o som toca."),
+                    &gettext("Volume da saída"),
+                ),
                 Source::set_default_output,
                 Source::set_output_percent,
                 Source::set_output_mute,
@@ -341,38 +386,29 @@ impl View {
             input: Section::new(
                 source,
                 ("audio-input-microphone-symbolic", MICROPHONE),
-                &gettext("Entrada"),
-                &gettext("Nenhum microfone"),
+                (
+                    &gettext("Entrada"),
+                    &gettext("Nenhum microfone"),
+                    &gettext("Aparelho de entrada"),
+                    &gettext("De onde o som entra."),
+                    &gettext("Volume da entrada"),
+                ),
                 Source::set_default_input,
                 Source::set_input_percent,
                 Source::set_input_mute,
             ),
-            apps: gtk::Box::new(gtk::Orientation::Vertical, 8),
-            apps_none: gtk::Label::builder()
-                .label(gettext("Nenhum aplicativo tocando som"))
-                .xalign(0.0)
-                .build(),
-            apps_card: card(),
+            apps,
+            apps_group,
+            apps_none: none.root,
             rows: RefCell::default(),
         }
     }
 
     fn build(&self, column: &gtk::Box) {
         column.append(&self.missing);
-        column.append(&self.output.card);
-        column.append(&self.input.card);
-        let status = status_label();
-        self.apps_card.append(&head(
-            "applications-multimedia-symbolic",
-            &gettext("Aplicativos"),
-            &status,
-            None,
-        ));
-        status.set_visible(false);
-        self.apps_none.add_css_class("card-description");
-        self.apps_card.append(&self.apps_none);
-        self.apps_card.append(&self.apps);
-        column.append(&self.apps_card);
+        column.append(&self.output.root);
+        column.append(&self.input.root);
+        column.append(&self.apps);
     }
 
     fn refresh(&self) {
@@ -381,8 +417,8 @@ impl View {
         let none = mixer.server != Some(true);
         let missing = (mixer.server == Some(false)).then(|| gettext("O servidor de som não está rodando"));
         note(&self.missing, missing.as_deref());
-        for card in [&self.output.card, &self.input.card, &self.apps_card] {
-            card.set_visible(!none);
+        for section in [&self.output.root, &self.input.root, &self.apps] {
+            section.set_visible(!none);
         }
         self.output.show(&mixer.outputs);
         self.input.show(&mixer.inputs);
@@ -396,7 +432,7 @@ impl View {
         rows.retain(|row| {
             let stays = apps.iter().any(|app| app.index == row.index);
             if !stays {
-                self.apps.remove(&row.root);
+                self.apps_group.remove(&row.root);
             }
             stays
         });
@@ -423,23 +459,23 @@ impl View {
             },
             move |muted| source.set_app_mute(index, muted),
         );
-        let icon = gtk::Image::new();
-        icon.set_pixel_size(24);
-        let name = gtk::Label::builder()
-            .hexpand(true)
-            .xalign(0.0)
-            .use_markup(false)
-            .ellipsize(pango::EllipsizeMode::End)
-            .build();
-        let root = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        root.append(&icon);
-        root.append(&name);
-        root.append(&control.row);
-        self.apps.append(&root);
+        let Line {
+            root,
+            icon,
+            name,
+            end,
+            ..
+        } = layout::line(Some(FALLBACK_ICON), "", "");
+        name.set_use_markup(false);
+        name.set_wrap(false);
+        name.set_ellipsize(pango::EllipsizeMode::End);
+        end.append(&control.row);
+        // the programs' lines go before the one that says there are none, which is hidden then
+        self.apps_group.append(&root);
         Row {
             index,
             root,
-            icon,
+            icon: icon.expect("the line has an icon"),
             icon_name: RefCell::default(),
             name,
             control,
@@ -451,12 +487,14 @@ impl Row {
     fn show(&self, app: &App) {
         self.name.set_label(&app.name);
         if *self.icon_name.borrow() != app.icon {
-            self.icon.set_from_gicon(&gio::ThemedIcon::from_names(&[
-                app.icon.as_str(),
-                FALLBACK_ICON,
+            // asked of the theme, not left to a list of names: the theme in use answers with the
+            // first of them it has, before another theme has the one asked for
+            let theme = gtk::IconTheme::for_display(&self.icon.display());
+            self.icon.set_icon_name(Some(koema_painel::first_known(
                 // Breeze has no symbolic one
-                "audio-x-generic",
-            ]));
+                &[app.icon.as_str(), FALLBACK_ICON, "audio-x-generic"],
+                |name| theme.has_icon(name),
+            )));
             self.icon_name.replace(app.icon.clone());
         }
         self.control

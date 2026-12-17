@@ -104,14 +104,21 @@ impl Watch {
     /// A look when one is due: every [`INTERVAL`] seconds while jobs are not done, else every
     /// [`IDLE_INTERVAL`]; none at all while CUPS' socket is absent, so as not to start `cupsd`.
     pub fn tick(&mut self) -> Result<Vec<Told>, Error> {
+        self.tick_at(Instant::now())
+    }
+
+    /// [`Self::tick`] at the instant `now`.
+    pub fn tick_at(&mut self, now: Instant) -> Result<Vec<Told>, Error> {
         let wait = if self.active.is_empty() { IDLE_INTERVAL } else { 0 };
-        let due = self
-            .last
-            .is_none_or(|last| last.elapsed() >= Duration::from_secs(wait));
+        // the timer fires a little after each [`INTERVAL`]: the tick that is a whole wait from the
+        // last look is due, not the one after it
+        let due = (self.last).is_none_or(|last| {
+            now.saturating_duration_since(last) + Duration::from_secs(1) >= Duration::from_secs(wait)
+        });
         if !due || !self.client.socket_present() {
             return Ok(Vec::new());
         }
-        self.last = Some(Instant::now());
+        self.last = Some(now);
         self.look()
     }
 
@@ -158,13 +165,13 @@ impl Watch {
                 }
                 _ => continue,
             };
-            told.push(told_of(job, outcome));
+            told.push(self.told_of(job, outcome));
         }
         for job in waiting
             .iter()
             .filter(|job| job.state == JobState::Stopped && !self.stopped.contains(&job.id))
         {
-            told.push(told_of(job, Outcome::Stopped));
+            told.push(self.told_of(job, Outcome::Stopped));
         }
         self.seen = Some(
             ended
@@ -180,12 +187,20 @@ impl Watch {
     }
 }
 
-fn told_of(job: &Job, outcome: Outcome) -> Told {
-    Told {
-        id: job.id,
-        printer: job.printer.clone(),
-        name: job.name.clone(),
-        outcome,
+impl Watch {
+    /// `job` told of. A job the list gives no name is asked for it: CUPS answers a list from a
+    /// lighter record for a job it has dropped from memory, and the record can lack the name.
+    fn told_of(&self, job: &Job, outcome: Outcome) -> Told {
+        let name = match job.name.trim().is_empty() {
+            true => (self.client.job_name(&job.printer, job.id)).unwrap_or_default(),
+            false => job.name.clone(),
+        };
+        Told {
+            id: job.id,
+            printer: job.printer.clone(),
+            name,
+            outcome,
+        }
     }
 }
 

@@ -227,3 +227,82 @@ fn the_watch_is_cheap_when_there_is_nothing_to_watch() {
     assert_eq!(watch.tick(), Ok(vec![]));
     std::fs::rename(&moved, &socket).unwrap();
 }
+
+/// IPP lets a server send any name with its language (`nameWithLanguage`): the job is told by it,
+/// as by one without.
+#[test]
+fn a_job_whose_name_comes_with_its_language_is_told_by_that_name() {
+    let (mut watch, world, _) = setup("printers-notice-language");
+    world.lock().unwrap().jobs = vec![job(3, 9)];
+    assert_eq!(watch.look(), Ok(vec![]));
+    {
+        let mut world = world.lock().unwrap();
+        world.jobs = vec![job(3, 9), job(4, 9), job(5, 9)];
+        world.languaged = vec![4];
+    }
+    assert_eq!(
+        watch.look(),
+        Ok(vec![told(4, Outcome::Done), told(5, Outcome::Done)])
+    );
+}
+
+/// CUPS answers a list of jobs from a lighter record for a job it has dropped from memory
+/// (`copy_job_attrs`, the answer "from the job structure"), which can lack the name; the job
+/// itself has it: a job the list gives no name is asked for it.
+#[test]
+fn a_job_the_list_gives_no_name_is_asked_for_it() {
+    let (mut watch, world, _) = setup("printers-notice-nameless");
+    world.lock().unwrap().jobs = vec![job(3, 9)];
+    assert_eq!(watch.look(), Ok(vec![]));
+    {
+        let mut world = world.lock().unwrap();
+        world.jobs = vec![job(3, 9), job(4, 9), job(5, 9)];
+        world.nameless = vec![4];
+    }
+    assert_eq!(
+        watch.look(),
+        Ok(vec![told(4, Outcome::Done), told(5, Outcome::Done)])
+    );
+}
+
+/// How late the Aviso of a short job is: it began and ended between two looks of a watch with
+/// nothing to wait for, which looks once a minute, from a timer that fires every 10 s and a
+/// little early (GLib rounds it to whole seconds). Jobs end every 7 s; the clock is the test's.
+#[test]
+fn the_aviso_of_a_job_that_began_and_ended_between_two_looks_is_at_most_a_minute_late() {
+    use koema_shell::printers::notice::{IDLE_INTERVAL, INTERVAL};
+    let (mut watch, world, _) = setup("printers-notice-delay");
+    let tick = Duration::from_millis(u64::from(INTERVAL) * 1000 - 100);
+    let base = Instant::now();
+    let ends: Vec<Duration> = (0..60)
+        .map(|n| Duration::from_millis(3_000 + 7_000 * n))
+        .collect();
+    let mut delays = Vec::new();
+    for k in 0..90 {
+        let now = tick * k;
+        world.lock().unwrap().jobs = (ends.iter().enumerate())
+            .filter(|(_, end)| **end <= now)
+            .map(|(n, _)| job(10 + n as i32, 9))
+            .collect();
+        for told in watch.tick_at(base + now).unwrap() {
+            delays.push(now - ends[(told.id - 10) as usize]);
+        }
+    }
+    let (most, mean) = (
+        delays.iter().max().copied().unwrap(),
+        delays.iter().sum::<Duration>() / delays.len() as u32,
+    );
+    eprintln!(
+        "the Aviso of a short job: {} told, the latest {most:?}, on average {mean:?}",
+        delays.len()
+    );
+    assert!(
+        delays.len() > 30,
+        "most of the jobs were told of: {}",
+        delays.len()
+    );
+    assert!(
+        most <= Duration::from_secs(IDLE_INTERVAL),
+        "at most the idle wait, {IDLE_INTERVAL} s: {most:?}"
+    );
+}

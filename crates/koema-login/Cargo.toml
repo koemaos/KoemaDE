@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "The Koema's own login screen: a greetd greeter in GTK4, run by koemaWM in its login mode"
+description = "The Koema's own login screen: a greetd greeter in GTK4, run by Koema Comp in its login mode"
 
 [dependencies]
 # The minimum is GTK 4.22, raised only when a task needs it (decided 2026-12-05): never enable
@@ -23,6 +23,8 @@ glib = "0.22.11"
 gio = "0.22.11"
 
 [dev-dependencies]
-# The real login screen against an in-process headless koemaWM (tests/with_koemawm.rs).
-koemawm = { path = "../koemawm" }
+# The real login screen against an in-process headless Koema Comp (tests/with_koema_comp.rs).
+koema-comp = { path = "../koema-comp" }
 smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
+# The picture tests' PNGs (the shell's tests/camera), the version Koema Comp's tests already use.
+png = "0.18"

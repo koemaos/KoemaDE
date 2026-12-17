@@ -22,6 +22,12 @@ pub struct World {
     pub reasons: Vec<(i32, &'static str)>,
     /// The jobs (by id) that belong to another user, "bob": `my-jobs` is not honoured by this fake.
     pub others: Vec<i32>,
+    /// The jobs (by id) whose `job-name` the fake sends as a `nameWithLanguage`, with the language
+    /// of the user, as IPP lets a server do with any name.
+    pub languaged: Vec<i32>,
+    /// The jobs (by id) that a list of jobs leaves without a `job-name`, as CUPS does for a job it
+    /// no longer has in memory; the job's own attributes still have it.
+    pub nameless: Vec<i32>,
     /// The printers `cups-browsed` made (device `implicitclass://`).
     pub browsed: Vec<String>,
     pub admin_needs_auth: bool,
@@ -29,6 +35,12 @@ pub struct World {
     pub seen: Vec<(String, ipp::Message, Vec<u8>)>,
     /// The `Authorization` header of each request (empty when it had none).
     pub auth: Vec<String>,
+}
+
+/// `name` as a `nameWithLanguage` value: the language's length, the language, the name's length,
+/// the name; both lengths are small, so each is one char.
+fn with_language(name: &str) -> String {
+    format!("\0{}pt-br\0{}{name}", '\u{5}', char::from(name.len() as u8))
 }
 
 fn answer(world: &mut World, op: u16, message: &ipp::Message) -> Result<ipp::Request, u16> {
@@ -79,7 +91,13 @@ fn answer(world: &mut World, op: u16, message: &ipp::Message) -> Result<ipp::Req
                 }
                 out.group(ipp::GROUP_JOB);
                 out.int(ipp::TAG_INTEGER, "job-id", *id);
-                out.string(ipp::TAG_NAME, "job-name", name);
+                if world.nameless.contains(id) {
+                    // no name in the list
+                } else if world.languaged.contains(id) {
+                    out.string(ipp::TAG_NAME_LANGUAGE, "job-name", &with_language(name));
+                } else {
+                    out.string(ipp::TAG_NAME, "job-name", name);
+                }
                 out.int(ipp::TAG_ENUM, "job-state", *state);
                 let owner = if world.others.contains(id) { "bob" } else { "ana" };
                 out.string(ipp::TAG_NAME, "job-originating-user-name", owner);
@@ -96,6 +114,22 @@ fn answer(world: &mut World, op: u16, message: &ipp::Message) -> Result<ipp::Req
                     "job-state-reasons",
                     if reasons.is_empty() { &["none"] } else { &reasons },
                 );
+            }
+        }
+        ipp::OP_GET_JOB_ATTRIBUTES => {
+            let id = message
+                .find(ipp::GROUP_OPERATION, "job-id")
+                .and_then(|a| a.int())
+                .unwrap();
+            let Some((_, _, name, _)) = world.jobs.iter().find(|job| job.0 == id) else {
+                return Err(0x0406);
+            };
+            out.group(ipp::GROUP_JOB);
+            out.int(ipp::TAG_INTEGER, "job-id", id);
+            if world.languaged.contains(&id) {
+                out.string(ipp::TAG_NAME_LANGUAGE, "job-name", &with_language(name));
+            } else {
+                out.string(ipp::TAG_NAME, "job-name", name);
             }
         }
         ipp::OP_CANCEL_JOB => {

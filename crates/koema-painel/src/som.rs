@@ -8,14 +8,15 @@ use gettextrs::gettext;
 
 use crate::Page;
 
-pub const ID: &str = "som";
+pub const ID: &str = koema_shell::volume::PAGE;
 
 pub fn page() -> Page {
     Page {
         id: ID,
-        group: gettext("Sistema"),
+        group: gettext("Dispositivos"),
         icon: "audio-volume-high-symbolic",
         name: gettext("Som"),
+        about: gettext("A saída e a entrada de som, o volume e quem está tocando."),
         settings: Vec::new(),
         preview: None,
         tiling: None,

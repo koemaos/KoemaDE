@@ -4,7 +4,7 @@
 use koema_shell::power_menu::{Action, Can, Session, allowed, can, question, shown};
 
 const FREE: Option<[Can; 3]> = Some([Can::Free; 3]);
-/// A koemaWM that quits and locks; one that only quits; an older one, which does neither.
+/// A Koema Comp that quits and locks; one that only quits; an older one, which does neither.
 const BOTH: Session = Session {
     can_quit: true,
     can_lock: true,
@@ -43,7 +43,7 @@ fn the_row_offers_what_is_free_and_says_why_not_the_rest() {
     assert!((0..5).all(|n| icons(n).iter().all(|icon| icon.ends_with("-symbolic"))));
     assert!(icons(1).len() > 1);
 
-    // an older koemaWM, which does not take the request to quit: no button for it
+    // an older Koema Comp, which does not take the request to quit: no button for it
     // nor does it lock: that button stays, dimmed, and says why
     let old = shown(FREE, OLD, None);
     assert_eq!(old.buttons.len(), 4);
@@ -86,7 +86,7 @@ fn without_logind_the_whole_row_is_dimmed_and_says_so() {
     for action in [Action::Suspend, Action::Restart, Action::PowerOff, Action::Quit] {
         assert!(!allowed(None, QUITS, action));
     }
-    // locking is koemaWM's, which asks the system itself: it does not wait for logind's answer here
+    // locking is Koema Comp's, which asks the system itself: it does not wait for logind's answer here
     assert!(allowed(None, BOTH, Action::Lock));
 }
 

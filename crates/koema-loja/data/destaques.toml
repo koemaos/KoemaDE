@@ -1,0 +1,16 @@
+# The Destaques of the Início: the apps the project picks, by package name, in order. The first three
+# that are not installed yet lead the page; the rows of the categories show these first. Nothing in
+# the code depends on which apps are in it: a name that the catalogue does not have is skipped.
+# Groups are the catalogue's own categories.
+
+# the image brings no PDF reader, video player or calculator: these three come first
+first = ["papers", "vlc", "gnome-calculator"]
+
+[categories]
+Network = ["chromium", "thunderbird", "telegram-desktop", "discord", "signal-desktop", "qbittorrent"]
+Office = ["libreoffice-fresh", "obsidian", "xournalpp", "simple-scan", "foliate", "calibre"]
+Graphics = ["gimp", "inkscape", "krita", "darktable", "blender", "pinta"]
+AudioVideo = ["obs-studio", "kdenlive", "audacity", "handbrake", "strawberry"]
+Game = ["steam", "lutris", "prismlauncher", "retroarch", "supertuxkart", "0ad"]
+Education = ["anki", "gcompris-qt", "stellarium", "geogebra"]
+Utility = ["keepassxc", "bitwarden", "gnome-disk-utility", "warpinator"]

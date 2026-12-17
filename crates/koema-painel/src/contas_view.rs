@@ -30,7 +30,9 @@ use koema_shell::accounts::{
 };
 
 use crate::{
-    network_view::{card, escape, head, labelled, note, secret_line, set_dimmed, status_label, wrapped},
+    layout::{self, Group},
+    network_view::{escape, labelled, note, secret_line, status_label, wrapped},
+    service::ServiceLine,
     usuarios_view::{typed, wipe},
 };
 
@@ -40,9 +42,13 @@ const PHOTO: i32 = 48;
 struct View {
     source: Source,
     own: u32,
-    card: gtk::Box,
-    status: gtk::Label,
-    list: gtk::Box,
+    /// The section of the accounts and its card, with a row for each account and under it what the
+    /// services say.
+    accounts: (gtk::Box, Group),
+    rows: RefCell<Vec<gtk::Box>>,
+    /// The section that adds an account: its line, the form and the question before a delete.
+    adding: (gtk::Box, Group),
+    add_line: ServiceLine,
     /// Why the automatic login is dimmed, when the greetd file is not there.
     login_note: gtk::Label,
     /// What the accounts service refused.
@@ -102,9 +108,14 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
         View {
             source,
             own: own_uid(),
-            card: card(),
-            status: status_label(),
-            list: gtk::Box::new(gtk::Orientation::Vertical, 12),
+            accounts: layout::section(&gettext("Contas do computador")),
+            rows: RefCell::default(),
+            adding: layout::section(&gettext("Adicionar uma conta")),
+            add_line: ServiceLine::new(
+                "list-add-symbolic",
+                &gettext("Adicionar conta"),
+                &gettext("Uma pessoa a mais para usar este computador, com a senha dela."),
+            ),
             login_note: wrapped(),
             error: wrapped(),
             result: wrapped(),
@@ -259,21 +270,17 @@ impl Confirm {
 
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
-        let card = &self.card;
-        card.append(&head(
-            "system-users-symbolic",
-            &gettext("Contas do computador"),
-            &self.status,
-            None,
-        ));
-        card.append(&self.list);
-        card.append(&self.login_note);
-        card.append(&self.error);
-        card.append(&self.result);
-        self.add.set_halign(gtk::Align::Start);
-        card.append(&self.add);
-        card.append(&self.form.root);
-        card.append(&self.confirm.root);
+        // what the services say goes under the accounts' card
+        self.accounts.0.append(&self.login_note);
+        self.accounts.0.append(&self.error);
+        self.accounts.0.append(&self.result);
+        self.add.set_valign(gtk::Align::Center);
+        self.add_line.line.end.append(&self.add);
+        self.adding.1.append(self.add_line.root());
+        self.form.root.add_css_class("form-row");
+        self.adding.1.append(&self.form.root);
+        self.confirm.root.add_css_class("form-row");
+        self.adding.1.append(&self.confirm.root);
         self.add.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
@@ -340,7 +347,7 @@ impl View {
                 }
             }
         ));
-        escape(card, {
+        escape(&self.adding.0, {
             let weak = Rc::downgrade(self);
             move || {
                 if let Some(view) = weak.upgrade() {
@@ -362,7 +369,8 @@ impl View {
             self,
             move |_| view.delete()
         ));
-        column.append(card);
+        column.append(&self.accounts.0);
+        column.append(&self.adding.0);
     }
 
     /// Reads the greetd file again whenever it appears, changes or goes.
@@ -385,11 +393,11 @@ impl View {
         let ready = self.source.ready();
         let accounts = self.source.accounts();
         let absent = ready && accounts.is_empty();
-        set_dimmed(&self.card, absent);
-        self.status
-            .set_label(&if absent { absent_text() } else { String::new() });
-        self.status.set_visible(absent);
+        // without the service nothing can be added: the line says why
+        let reason = absent_text();
+        self.add_line.unavailable(absent.then_some(reason.as_str()));
         self.add.set_sensitive(!absent);
+        self.accounts.0.set_visible(!accounts.is_empty());
         let state = self.autologin.borrow().clone();
         note(
             &self.login_note,
@@ -401,11 +409,13 @@ impl View {
         note(&self.error, self.source.error().as_deref());
         // the rows are made again at each change: they are few, and what they show is the service's
         self.building.set(true);
-        while let Some(row) = self.list.first_child() {
-            self.list.remove(&row);
+        for row in self.rows.borrow_mut().drain(..) {
+            self.accounts.1.remove(&row);
         }
         for account in &accounts {
-            self.list.append(&self.row(account, &accounts, &state));
+            let row = self.row(account, &accounts, &state);
+            self.accounts.1.append(&row);
+            self.rows.borrow_mut().push(row);
         }
         self.building.set(false);
     }

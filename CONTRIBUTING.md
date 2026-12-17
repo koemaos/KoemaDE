@@ -1,6 +1,6 @@
 # Contribuindo com o KoemaDE
 
-Obrigado por querer ajudar. Este repositório é o ambiente gráfico do KoemaOS: o koemaWM, o Koema Shell, o Painel de Configurações, o login, o bloqueio de tela e o `koemactl`. A distribuição fica em [koemaos/KoemaOS](https://github.com/koemaos/KoemaOS).
+Obrigado por querer ajudar. Este repositório é o ambiente gráfico do KoemaOS: o Koema Comp, o Koema Shell, o Painel de Configurações, o login, o bloqueio de tela e o `koemactl`. A distribuição fica em [koemaos/KoemaOS](https://github.com/koemaos/KoemaOS).
 
 ## Problemas e ideias
 

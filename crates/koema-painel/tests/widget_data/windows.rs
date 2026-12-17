@@ -1,4 +1,4 @@
-//! The Janelas e Áreas de Trabalho page: `koemawm.toml` goes in, its cards come out.
+//! The Janelas e Áreas de Trabalho page: `koema-comp.toml` goes in, its cards come out.
 
 use koema_painel::{Control, windows};
 
@@ -28,7 +28,7 @@ fn without_the_file_each_option_shows_its_default_and_its_control() {
         ]
     );
     for setting in &page.settings {
-        assert_eq!(setting.file, "koemawm.toml");
+        assert_eq!(setting.file, "koema-comp.toml");
         assert!(!setting.written && setting.dimmed.is_none(), "{}", setting.name);
         assert!(!setting.description.contains('\n'), "{}", setting.name);
     }
@@ -38,7 +38,7 @@ fn without_the_file_each_option_shows_its_default_and_its_control() {
 fn the_file_values_show() {
     let dir = config_dir("windows-file");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[frame]\ncorner_radius = 0\nshadow = false\n[workspaces]\ninitial = 4\n",
     )
     .unwrap();

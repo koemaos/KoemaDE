@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+Name[pt_BR]=Loja
+Name[es]=Tienda
+GenericName=App store
+GenericName[pt_BR]=Loja de aplicativos
+GenericName[es]=Tienda de aplicaciones
+Comment=Find and install apps for KoemaOS
+Comment[pt_BR]=Procure e instale aplicativos para o KoemaOS
+Comment[es]=Busque e instale aplicaciones para KoemaOS
+Keywords=store;apps;install;software;
+Keywords[pt_BR]=loja;aplicativos;instalar;programas;
+Keywords[es]=tienda;aplicaciones;instalar;programas;
+Exec=koema-loja %U
+Icon=org.koema.Loja
+Categories=System;PackageManager;
+# the address of the Extensão da Loja, an AppImage and a .flatpakref: each only makes a confirmation appear
+MimeType=x-scheme-handler/koema-loja;application/vnd.appimage;application/x-iso9660-appimage;application/vnd.flatpak.ref;
+OnlyShowIn=Koema;
+StartupNotify=true

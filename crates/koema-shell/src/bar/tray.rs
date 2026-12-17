@@ -72,6 +72,9 @@ impl Trays {
         let button = gtk::Button::new();
         button.add_css_class("taskbar-tray-item");
         button.add_css_class("flat"); // no button frame around an icon, as on Windows 11
+        if item.attention {
+            button.add_css_class("attention");
+        }
         button.set_child(Some(&image(&item.icon)));
         button.set_tooltip_text(Some(&item.tooltip));
         button.update_property(&[gtk::accessible::Property::Label(&item.tooltip)]);

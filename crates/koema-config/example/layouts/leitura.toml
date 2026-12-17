@@ -1,6 +1,6 @@
 # Exemplo de layout do Tiling. Copie para ~/.config/koema/layouts/: o nome do arquivo, sem
 # .toml, é o nome do layout ("leitura"), que entra na volta de Mod+Espaço depois dos sete e
-# pode ser o default_layout do koemawm.toml.
+# pode ser o default_layout do koema-comp.toml.
 #
 # Colunas da esquerda para a direita; as janelas as preenchem na ordem da lista.
 

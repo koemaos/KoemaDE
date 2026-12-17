@@ -1,0 +1,51 @@
+[package]
+name = "koema-loja"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# As the Painel: GTK 4.22, no libadwaita.
+gtk4 = { version = "0.11.5", features = ["v4_22"] }
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# The HTTP client that follows and judges each hop: the screenshots go through it.
+koema-appimage = { path = "../koema-appimage" }
+# The AUR: search, recipe, checker, review, isolated build, dependencies (the window and the Fila are built over it).
+koema-aur = { path = "../koema-aur" }
+koema-config = { path = "../koema-config" }
+# Flatpak: the library that starts the helper, plans and runs what the Fila asks (no GTK), and
+# `flatpakref::read`, which reads a .flatpakref as hostile text.
+koema-flatpak = { path = "../koema-flatpak" }
+# The pages' pieces (`layout`) and the palette's style sheet (`css_in`), so that the Loja looks
+# like the Painel and follows it.
+koema-painel = { path = "../koema-painel" }
+# The look of the Painel (`accessibility`: the text's scale, the movement's speed). The Loja has its
+# own PackageKit client: the page Atualizações' (`updates::dbus`) is tied to that page's state.
+koema-shell = { path = "../koema-shell" }
+# The AppStream catalogues of the repositories and of Flathub.
+quick-xml = "0.41.0"
+# The catalogue is gunzipped with GIO's own converter and read in a thread (`gio::spawn_blocking`);
+# PackageKit is called on the bus the caller passes. The versions already in Cargo.lock.
+gio = "0.22.11"
+glib = { version = "0.22.11", features = ["v2_68"] }
+# "Abrir" gives the app's error output to the Loja to read (`DesktopAppInfo` is in gio-unix since 0.22).
+gio-unix = { version = "0.22.11", features = ["v2_58"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[features]
+# For the tests only: the Loja's own network goes to this machine's ports when the test says so
+# (KOEMA_LOJA_REDE_LOCAL). Only the tests build it, through the dev-dependency below.
+test-server = ["koema-appimage/test-server", "koema-aur/test-server"]
+
+[dev-dependencies]
+proptest.workspace = true
+koema-loja = { path = ".", features = ["test-server"] }
+# The window against an in-process headless Koema Comp (tests/with_koema_comp.rs), as the Painel's.
+koema-comp = { path = "../koema-comp" }
+smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
+# The icons and screenshots the tests draw, and the pictures' PNGs.
+png = "0.18"
+# The made-up AppImages of koema-appimage's own tests (tests/appimages): the same version and features.
+backhand = { version = "0.25.5", default-features = false, features = ["gzip", "xz", "zstd"] }

@@ -6,16 +6,26 @@ use std::{cell::RefCell, rc::Rc};
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, glib, prelude::*};
-use koema_shell::{osd, volume, volume::pulse::Source, zones};
+use koema_shell::{
+    osd, volume,
+    volume::{Mixer, pulse::Source},
+    zones,
+};
+
+mod panel;
 
 /// A row of the Ajustes rápidos, and what shows the output on it.
 type Rows = Rc<RefCell<Vec<(glib::WeakRef<gtk::Box>, Box<dyn Fn(Option<&volume::Output>)>)>>>;
+
+/// The Painéis do volume on screen, and what shows the mixer on each.
+type Contents = Rc<RefCell<Vec<(glib::WeakRef<gtk::Box>, Rc<dyn Fn(&Mixer)>)>>>;
 
 #[derive(Clone)]
 pub struct Volumes {
     source: Source,
     views: Rc<RefCell<Vec<glib::WeakRef<gtk::Button>>>>,
     rows: Rows,
+    contents: Contents,
 }
 
 impl Volumes {
@@ -25,6 +35,8 @@ impl Volumes {
         let shown = views.clone();
         let rows = Rows::default();
         let on_rows = rows.clone();
+        let contents = Contents::default();
+        let on_contents = contents.clone();
         let source = Source::start(None, move |source| {
             let now = source.output();
             let output = volume::shown(now.as_ref());
@@ -37,9 +49,37 @@ impl Volumes {
                 .borrow_mut()
                 .retain(|(row, show)| (row.upgrade()).inspect(|_| show(now.as_ref())).is_some());
         });
-        // the default input is read too, for the microphone key
-        source.watch(|_| {});
-        Self { source, views, rows }
+        // the default input is read too, for the microphone key, and the Painel do volume's
+        // devices and programs: its one watcher tells each of those on screen
+        source.watch(move |source| {
+            let mixer = source.mixer();
+            // a copy: what each shows may ask the source for something, which tells again
+            let shown: Vec<_> = (on_contents.borrow().iter())
+                .filter(|(root, _)| root.upgrade().is_some())
+                .map(|(_, show)| show.clone())
+                .collect();
+            on_contents
+                .borrow_mut()
+                .retain(|(root, _)| root.upgrade().is_some());
+            for show in shown {
+                show(&mixer);
+            }
+        });
+        Self {
+            source,
+            views,
+            rows,
+            contents,
+        }
+    }
+
+    /// Calls `show` with what the sound server lists now and at each change, until `root` goes:
+    /// for what is not the Painel do volume and wants the same watch (the privacy Widget).
+    pub fn follow_mixer(&self, root: &gtk::Box, show: impl Fn(&Mixer) + 'static) {
+        show(&self.source.mixer());
+        let mut contents = self.contents.borrow_mut();
+        contents.retain(|(root, _)| root.upgrade().is_some());
+        contents.push((root.downgrade(), Rc::new(show)));
     }
 
     /// The volume key: 5% more or less, as a notch of the wheel; what the output is after it.
@@ -139,15 +179,21 @@ impl Volumes {
         row
     }
 
-    /// A new view, showing the output now and at each change until it goes.
+    /// A new view, showing the output now and at each change until it goes. The wheel changes the
+    /// volume and the middle button mutes it; the main click is the caller's, which opens the
+    /// Painel do volume.
     pub fn view(&self) -> gtk::Button {
         let button = zones::island_volume(&volume::shown(self.source.output().as_ref()));
+        let middle = gtk::GestureClick::builder()
+            .button(gtk::gdk::BUTTON_MIDDLE)
+            .build();
         let source = self.source.clone();
-        button.connect_clicked(move |_| {
+        middle.connect_released(move |_, _, _, _| {
             if let Some(muted) = volume::clicked(source.output().as_ref()) {
                 source.set_mute(muted);
             }
         });
+        button.add_controller(middle);
         let scroll = gtk::EventControllerScroll::new(
             gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
         );

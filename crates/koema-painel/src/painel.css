@@ -1,7 +1,8 @@
 /* The Painel de Configurações' own style sheet: a Tema never reaches it. The colours
- * (@koema_background, @koema_text, @koema_dimmed, @koema_border, @koema_accent) are defined
- * above, from the palette of claro or escuro in force. Identity of KoemaOS: Inter; corners of
- * 4, 8 and 12 px; short movement without bounce. Every selector starts at the window's class. */
+ * (@koema_background, @koema_card, @koema_text, @koema_dimmed, @koema_border, @koema_accent) are
+ * defined above, from the palette of claro or escuro in force. Identity of KoemaOS: Inter; corners
+ * of 4 (a control), 8 (a card) and 12; spaces of 4, 8, 12, 16, 24 and 32; short movement without
+ * bounce. Every selector starts at the window's class. */
 
 .koema-painel {
   background: @koema_background;
@@ -10,14 +11,156 @@
   font-size: 14px;
 }
 
+/* the window's one title bar, in the palette, as tall as the Moldura of the other windows */
+.koema-painel headerbar {
+  min-height: 32px;
+  /* none: the close button ends at the window's edge, as in the Moldura, and GTK's own space
+   * at the left puts the title where the Moldura puts its */
+  padding: 0;
+  background: @koema_background;
+  color: @koema_text;
+  border-bottom: 1px solid @koema_border;
+  box-shadow: none;
+}
+
+.koema-painel headerbar .title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* the window controls as the Moldura of Koema Comp draws them: buttons of 46 x 32, square and flat,
+ * that light up when the pointer is on them, with icons of lines 1 px thick in a square of 10; the
+ * close one red, its cross white. The colours are the Moldura's (@koema_button_*, @koema_close_*,
+ * from its Frame). GTK's own icon goes and the icon is drawn here. */
+.koema-painel headerbar windowcontrols {
+  margin: 0;
+  border-spacing: 0;
+}
+
+.koema-painel headerbar windowcontrols > button {
+  min-width: 46px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: @koema_text;
+}
+
+/* GTK's theme pads the last one at the right, which would take it off the window's edge */
+.koema-painel headerbar windowcontrols.end > button:last-child {
+  padding: 0;
+}
+
+.koema-painel headerbar:backdrop windowcontrols > button {
+  color: @koema_dimmed;
+}
+
+.koema-painel headerbar windowcontrols > button:hover {
+  background-color: @koema_button_hover;
+}
+
+.koema-painel headerbar windowcontrols > button:active {
+  background-color: @koema_button_pressed;
+}
+
+.koema-painel headerbar windowcontrols > button.close:hover {
+  background-color: @koema_close_hover;
+  color: @koema_close_icon;
+}
+
+.koema-painel headerbar windowcontrols > button.close:active {
+  background-color: @koema_close_pressed;
+  color: @koema_close_icon;
+}
+
+.koema-painel headerbar windowcontrols > button > image {
+  /* GTK's own icon is kept out of sight, the icons are drawn on the button */
+  opacity: 0;
+  -gtk-icon-size: 1px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* The icons: lines of 1 px in a square of 10 at 18, 11 of the button, as the Moldura draws them.
+ * One layer for each line, a stripe of the colour of the button; background-position is
+ * the line's place and background-size its length. Each rule also names the hovered and the
+ * pressed button: the rule for every button clears the image in those states. */
+.koema-painel headerbar windowcontrols > button.minimize,
+.koema-painel headerbar windowcontrols > button.minimize:hover,
+.koema-painel headerbar windowcontrols > button.minimize:active,
+.koema-painel headerbar windowcontrols > button.maximize,
+.koema-painel headerbar windowcontrols > button.maximize:hover,
+.koema-painel headerbar windowcontrols > button.maximize:active,
+.koema-painel headerbar windowcontrols > button.close,
+.koema-painel headerbar windowcontrols > button.close:hover,
+.koema-painel headerbar windowcontrols > button.close:active {
+  background-repeat: no-repeat;
+}
+
+/* minimise: a line of 10 */
+.koema-painel headerbar windowcontrols > button.minimize,
+.koema-painel headerbar windowcontrols > button.minimize:hover,
+.koema-painel headerbar windowcontrols > button.minimize:active {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 10px 1px;
+  background-position: 18px 15px;
+}
+
+/* maximise: a square of 10 */
+.koema-painel headerbar windowcontrols > button.maximize,
+.koema-painel headerbar windowcontrols > button.maximize:hover,
+.koema-painel headerbar windowcontrols > button.maximize:active {
+  background-image:
+    linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor);
+  background-size: 10px 1px, 10px 1px, 1px 10px, 1px 10px;
+  background-position: 18px 11px, 18px 20px, 18px 11px, 27px 11px;
+}
+
+/* restore, when the window is maximised: a square of 8 and the corner of another behind it */
+.koema-painel.maximized headerbar windowcontrols > button.maximize,
+.koema-painel.maximized headerbar windowcontrols > button.maximize:hover,
+.koema-painel.maximized headerbar windowcontrols > button.maximize:active {
+  background-image:
+    linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor);
+  background-size: 8px 1px, 8px 1px, 1px 8px, 1px 8px, 1px 3px, 8px 1px, 1px 8px, 3px 1px;
+  background-position: 18px 13px, 18px 20px, 18px 13px, 25px 13px, 20px 11px, 20px 11px, 27px 11px,
+    25px 18px;
+}
+
+/* close: two diagonals across the square, as gradients that are a line of 1 px along its corners */
+.koema-painel headerbar windowcontrols > button.close,
+.koema-painel headerbar windowcontrols > button.close:hover,
+.koema-painel headerbar windowcontrols > button.close:active {
+  background-image:
+    linear-gradient(to bottom right, transparent 6.07px, currentColor 7.07px, transparent 8.07px),
+    linear-gradient(to bottom left, transparent 6.07px, currentColor 7.07px, transparent 8.07px);
+  background-size: 10px 10px, 10px 10px;
+  background-position: 18px 11px, 18px 11px;
+}
+
+/* the sidebar: a fixed width that fits the longest name, the search, the pages in groups */
 .koema-painel .sidebar {
   background: mix(@koema_background, @koema_text, 0.04);
-  padding: 12px 8px;
-  min-width: 220px;
+  padding: 12px 8px 8px;
+  /* 264 with the padding, which min-width leaves outside */
+  min-width: 248px;
 }
 
 .koema-painel .sidebar.narrow {
   min-width: 0;
+}
+
+.koema-painel .sidebar searchentry {
+  margin: 0 4px 8px;
 }
 
 .koema-painel .sidebar-pages {
@@ -26,46 +169,88 @@
 }
 
 .koema-painel .sidebar-pages row {
-  padding: 8px 12px;
+  padding: 3px 12px;
+  margin: 1px 4px;
+  min-height: 20px;
   border-radius: 8px;
   color: inherit;
-  transition: background 150ms ease-out;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
 }
 
 .koema-painel .sidebar-pages row:hover {
   background: alpha(@koema_text, 0.06);
 }
 
+/* the page shown: a soft fill and a bar of the accent at the left */
 .koema-painel .sidebar-pages row:selected {
-  background: alpha(@koema_accent, 0.18);
+  background-color: alpha(@koema_text, 0.09);
+  background-image: linear-gradient(@koema_accent, @koema_accent);
+  background-repeat: no-repeat;
+  background-size: 3px 16px;
+  background-position: 0 50%;
   color: @koema_text;
 }
 
+.koema-painel .sidebar-pages row:focus-visible {
+  outline-offset: -2px;
+}
+
 .koema-painel .sidebar-group {
-  padding: 12px 12px 4px;
+  padding: 12px 16px 4px;
   color: @koema_dimmed;
   font-size: 12px;
   font-weight: 600;
 }
 
 .koema-painel .content > searchentry {
-  margin: 12px 24px 0;
+  margin: 12px 32px 0;
 }
 
+/* a page: 32 around it, 24 between its parts; the column's width is set in the code */
 .koema-painel .page {
-  padding: 24px;
+  padding: 32px;
 }
 
 .koema-painel .page-title {
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 600;
+  /* GTK counts a text one pixel shorter than it draws the tilde of a capital's height, and the
+     pixel stayed on the next page: a shadow nobody sees takes it in */
+  text-shadow: 0 -1px alpha(currentColor, 0.004);
 }
 
-/* a group's title on a page in groups (Atalhos) */
+.koema-painel .page-about {
+  color: @koema_dimmed;
+  font-size: 14px;
+}
+
+/* why the whole page is out of reach, once, under its title; set apart as the pairing question is */
+.koema-painel .page-notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: alpha(currentColor, 0.07);
+  font-size: 13px;
+}
+
+/* the wallpaper in force, small, beside the choice of it; an empty frame when the image does not open */
+.koema-painel .wallpaper-thumb {
+  border-radius: 6px;
+  border: 1px solid alpha(currentColor, 0.2);
+  background: alpha(currentColor, 0.07);
+}
+
+.koema-painel .wallpaper-thumb.missing {
+  background-image: -gtk-icontheme("image-missing-symbolic");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 20px;
+}
+
+/* a section's title, 8 over its card */
 .koema-painel .section-title {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  margin-top: 8px;
+  margin: 0 4px;
 }
 
 /* a combination of keys, and the recorder waiting for one */
@@ -78,29 +263,189 @@
   box-shadow: 0 0 0 2px alpha(@koema_accent, 0.5);
 }
 
+/* a card: the identity's corner and its card shadow */
 .koema-painel .card {
   padding: 16px;
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1px solid @koema_border;
-  background: mix(@koema_background, @koema_text, 0.03);
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  background: @koema_card;
+  /* a sombra de cartão da identidade: 0 2px 4px, a 10% do azul-noite */
+  box-shadow: 0 2px 4px rgba(11, 30, 54, 0.10);
 }
 
-.koema-painel .card.highlighted {
-  border-color: @koema_accent;
-  box-shadow: 0 0 0 2px alpha(@koema_accent, 0.5);
+/* the card of a section: its lines reach its edges, and are set apart by a hairline */
+.koema-painel .card.group {
+  padding: 0;
 }
 
-.koema-painel .card.dimmed .card-icon,
-.koema-painel .card.dimmed .card-name {
-  opacity: 0.55;
+.koema-painel .hairline {
+  min-height: 1px;
+  background: @koema_border;
+}
+
+/* an option's line: 56 tall at least, the whole line answers the pointer. 16 at both sides: what
+ * is at the end of every line, whichever it is, ends 16 from the card's edge */
+.koema-painel .setting {
+  padding: 12px 16px;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 167ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-painel .setting-main {
+  min-height: 32px;
+}
+
+.koema-painel .setting:hover {
+  background: alpha(@koema_text, 0.04);
+}
+
+/* a line that has the keyboard itself (an option that is off, with no way to unlock it, which the
+ * search led to): GTK draws no ring on a box */
+.koema-painel .setting:focus-visible {
+  outline: 2px solid alpha(@koema_accent, 0.9);
+  outline-offset: -2px;
+}
+
+/* the line a search led to blinks once: the highlight is up in 167 ms, stays for 333 and is gone
+ * in 333 (the times of the Regra de movimento, 833 in all); the fill (@koema_found_fill, by look)
+ * is as strong as the card needs it to be seen, and the text of the line takes the colour that
+ * reads over it (@koema_found_text) while it lasts; the ring is what the eye finds. GTK puts the
+ * timing function on the whole run, not on each step, and the identity's curve would be over its
+ * steps in the first tenth of it: so the steps are linear, and the times are the steps' */
+@keyframes found {
+  from {
+    background-color: alpha(@koema_found_fill, 0);
+    box-shadow: inset 0 0 0 2px alpha(@koema_accent, 0);
+  }
+  20% {
+    background-color: @koema_found_fill;
+    box-shadow: inset 0 0 0 2px alpha(@koema_accent, 0.8);
+  }
+  60% {
+    background-color: @koema_found_fill;
+    box-shadow: inset 0 0 0 2px alpha(@koema_accent, 0.8);
+  }
+  to {
+    background-color: alpha(@koema_found_fill, 0);
+    box-shadow: inset 0 0 0 2px alpha(@koema_accent, 0);
+  }
+}
+
+@keyframes found-text {
+  from {
+    color: @koema_dimmed;
+  }
+  20% {
+    color: @koema_found_text;
+  }
+  60% {
+    color: @koema_found_text;
+  }
+  to {
+    color: @koema_dimmed;
+  }
+}
+
+.koema-painel .found {
+  animation: found 833ms linear;
+}
+
+.koema-painel .found .card-description,
+.koema-painel .found .card-why {
+  animation: found-text 833ms linear;
+}
+
+/* the same highlight, still: with "Menos movimento" GTK does not animate, and a blink would be a flash */
+.koema-painel .found-still,
+.koema-painel .setting.found-still {
+  background-color: @koema_found_fill;
+  box-shadow: inset 0 0 0 2px alpha(@koema_accent, 0.8);
+}
+
+.koema-painel .found-still .card-description,
+.koema-painel .found-still .card-why {
+  color: @koema_found_text;
+}
+
+.koema-painel .setting.dimmed .card-icon,
+.koema-painel .setting.dimmed .card-name {
+  /* still read at 4.5 to 1 or more: the reason under it is what the line says */
+  opacity: 0.65;
+}
+
+/* the button that puts an option back to its default, beside the option's name: a small mark while
+ * the option is changed, full when the pointer or the keyboard is on the line */
+.koema-painel .setting .reset {
+  min-height: 24px;
+  min-width: 24px;
+  margin: -4px 0;
+  padding: 0;
+  color: @koema_dimmed;
+  opacity: 0.7;
+  transition: opacity 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-painel .setting:hover .reset,
+.koema-painel .setting:focus-within .reset,
+.koema-painel .setting .reset:focus-visible {
+  opacity: 1;
+}
+
+/* the way to what unlocks a dimmed option, as a line under the reason */
+.koema-painel .setting .lead {
+  padding: 0;
+  min-height: 24px;
+  color: @koema_accent;
+  font-weight: 600;
 }
 
 /* what is off keeps the Painel's dimmed colour: GTK's own grey is for its own background, and on
- * the light scheme it nearly vanishes (the sentence that says why a card is off must be read) */
+ * the light scheme it nearly vanishes (the sentence that says why a line is off must be read) */
 .koema-painel label:disabled {
   color: @koema_dimmed;
   opacity: 1;
+}
+
+/* what is off looks off as a whole: GTK greys a control's own colours, and not the accent this sheet
+ * gives a chosen option, a filled track or a switch that is on, which stayed as vivid as when it
+ * was on. Off, they are a veil of the text colour instead, and the one chosen is still told from
+ * the rest (a fill and the text colour whole, the rest a little under it), the text still read at
+ * 4.5 to 1 or more */
+.koema-painel .segmented > button:disabled,
+.koema-painel .segmented > button:disabled label {
+  /* the text of a label that is off is the dimmed colour of the Painel (the rule above), which
+     read 3 to 1 on the fill of the chosen option: the text colour a little under whole instead */
+  color: alpha(@koema_text, 0.72);
+}
+
+.koema-painel .segmented > button:checked:disabled,
+.koema-painel .segmented > button:checked:disabled label {
+  color: @koema_text;
+}
+
+.koema-painel .segmented > button:checked:disabled {
+  background: alpha(@koema_text, 0.18);
+}
+
+.koema-painel scale:disabled highlight {
+  background: alpha(@koema_text, 0.4);
+}
+
+.koema-painel scale:disabled slider {
+  border-color: alpha(@koema_text, 0.55);
+}
+
+.koema-painel switch:checked:disabled {
+  background: alpha(@koema_text, 0.3);
+}
+
+.koema-painel switch:checked:disabled slider {
+  background: alpha(@koema_text, 0.8);
+}
+
+.koema-painel .theme-choice:checked:disabled,
+.koema-painel .gear:checked:disabled {
+  background: alpha(@koema_text, 0.1);
+  box-shadow: inset 0 0 0 2px alpha(@koema_text, 0.45);
 }
 
 .koema-painel .avatar {
@@ -116,10 +461,20 @@
   font-weight: 600;
 }
 
+.koema-painel .setting .card-name {
+  font-weight: 500;
+}
+
 .koema-painel .card-description,
 .koema-painel .card-why {
   color: @koema_dimmed;
   font-size: 13px;
+}
+
+/* the number beside a slider: as wide for every value, so the slider does not move */
+.koema-painel .slider-number {
+  color: @koema_dimmed;
+  font-feature-settings: "tnum";
 }
 
 /* what BlueZ asks of the user while pairing: set apart from the lists around it */
@@ -134,27 +489,80 @@
 }
 
 .koema-painel .results row {
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 8px 16px;
 }
 
+/* the row under the pointer or with the keyboard: GTK makes the text of a chosen row white, which
+ * the light Tema cannot read; and the fill is the highlight's, the strongest that the secondary
+ * text reads over at 4.5 to 1 */
 .koema-painel .results row:selected,
 .koema-painel .results row:hover {
-  background: alpha(@koema_accent, 0.18);
+  background: alpha(@koema_accent, 0.14);
+  color: @koema_text;
+}
+
+/* the name of a page over the group of the results of its lines: as the sidebar's labels of its
+ * groups (12 px, the secondary colour), so that it is read as the group's and not as one more
+ * result; in the room of a row (16 at the sides, the group's own 16 above and 4 under) */
+.koema-painel .results .results-page {
+  padding: 16px 16px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: @koema_dimmed;
+}
+
+/* the controls, one look for each kind on every page */
+.koema-painel button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid @koema_border;
+  background: alpha(@koema_text, 0.04);
+  background-image: none;
+  box-shadow: none;
+  color: @koema_text;
+}
+
+.koema-painel button:hover {
+  background: alpha(@koema_text, 0.09);
+}
+
+.koema-painel button.flat {
+  background: none;
+  border-color: transparent;
+}
+
+.koema-painel button.flat:hover {
+  background: alpha(@koema_text, 0.09);
 }
 
 .koema-painel button,
 .koema-painel dropdown > button,
 .koema-painel colorbutton > button {
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
-.koema-painel .segmented > button:first-child {
-  border-radius: 8px 0 0 8px;
+.koema-painel dropdown {
+  min-width: 168px;
 }
 
-.koema-painel .segmented > button:last-child {
-  border-radius: 0 8px 8px 0;
+/* a choice among a few: one track, the chosen one filled with the accent */
+.koema-painel .segmented {
+  padding: 2px;
+  border-radius: 6px;
+  background: alpha(@koema_text, 0.06);
+}
+
+.koema-painel .segmented > button {
+  min-height: 28px;
+  padding: 0 12px;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+}
+
+.koema-painel .segmented > button:hover {
+  background: alpha(@koema_text, 0.08);
 }
 
 .koema-painel .segmented > button:checked,
@@ -164,35 +572,167 @@
   color: @koema_on_accent;
 }
 
+.koema-painel switch {
+  min-height: 24px;
+  min-width: 44px;
+  border-radius: 999px;
+  border: 1px solid @koema_border;
+  background: alpha(@koema_text, 0.12);
+}
+
+.koema-painel switch slider {
+  border-radius: 999px;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 2px;
+  background: @koema_text;
+}
+
+.koema-painel switch:checked slider {
+  background: @koema_on_accent;
+}
+
+.koema-painel scale trough {
+  min-height: 4px;
+  border-radius: 999px;
+  border: 1px solid @koema_border;
+  background: alpha(@koema_text, 0.16);
+}
+
+/* the temperature of the night light: the trough is the range, warm at the left, none at the right,
+ * and there is no filled part over it */
+.koema-painel scale.warmth trough {
+  background: linear-gradient(to right, rgb(255, 147, 44), rgb(255, 205, 150) 50%, rgb(228, 235, 246));
+}
+
+.koema-painel scale.warmth highlight {
+  background: none;
+}
+
+.koema-painel scale slider {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 999px;
+  border: 2px solid @koema_accent;
+  background: @koema_card;
+  box-shadow: none;
+}
+
 .koema-painel entry,
 .koema-painel searchentry {
-  border-radius: 8px;
+  min-height: 32px;
+  border-radius: 4px;
 }
 
 .koema-painel popover > contents {
   border-radius: 8px;
 }
 
+/* the tooltips, as the Shell's (`tooltip` in the Temas' own sheets) in the Painel's palette: the
+ * background opaque, a line of 1 px, corners of 8, the card's shadow, text of 12 px. A tooltip is
+ * a surface of its own, outside the window's class, so this rule does not start at it; the margin
+ * is the shadow's room, which would be cut off in a rectangle without it */
+tooltip {
+  margin: 6px;
+  border: 1px solid @koema_border;
+  border-radius: 8px;
+  background: @koema_background;
+  color: @koema_text;
+  box-shadow: 0 2px 4px rgba(11, 30, 54, 0.10);
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+}
+
+tooltip label {
+  color: inherit;
+}
+
+/* the cards of the monitors reach the edges of the drawing above them: a flow box child has
+ * 4 px of its own all round */
+.koema-painel .monitor-cards flowboxchild {
+  padding: 0;
+}
+
+/* the mark of the item chosen in a list that opens (a dropdown's popover) is a space from its text:
+ * it was set against it */
+.koema-painel dropdown popover listview row box > image {
+  margin-left: 16px;
+}
+
+/* a list of apps inside a card is the card's own colour */
+.koema-painel .app-switches {
+  background: none;
+}
+
+/* how far something is: the accent, as GTK's own blue is hard to see over a dark card */
+.koema-painel progressbar > trough > progress {
+  background: @koema_accent;
+}
+
 .koema-painel *:focus-visible {
-  outline-color: alpha(@koema_accent, 0.7);
+  outline-color: alpha(@koema_accent, 0.9);
 }
 
 /* The Barra de Tarefas drawn in the Painel: the bar takes the Tema, scoped to it; behind it, the
  * papel de parede's default colour (the default image, the Plumagem, is not drawn here), as the
- * bar is translucent over the desktop. */
+ * bar is translucent over the desktop. A preview is a card of its own, under the page's line. */
 .koema-painel .bar-stage {
   background: #24364d;
   border-radius: 8px;
 }
 
+/* the Barra de Tarefas' stage has its colour on the square child inside it, and the stage itself
+ * only rounds it, once: two rounded layers each had a softened edge, and the dark colour showed at
+ * the corners under the translucent bar */
+.koema-painel .bar-stage.taskbar-stage {
+  background: none;
+}
+
+.koema-painel .taskbar-stage-fill {
+  background: #24364d;
+  /* a group: drawn whole before the rounding cuts it, and not a piece at a time, each with its
+     own softened edge at the corners */
+  opacity: 0.999;
+}
+
+/* a light Tema's bar is meant to be seen over a light desktop: the light papel de parede's colour,
+ * as @koema_wallpaper has it (which follows the Painel's scheme, and this one the Tema drawn). The
+ * bar comes out as the real one over that papel de parede, where the dark stage made it grey */
+.koema-painel .bar-stage.stage-light .taskbar-stage-fill {
+  background: rgb(232, 239, 248);
+}
+
 .koema-painel .bar-preview {
-  border-radius: 12px;
+  border-radius: 8px;
+  border: 1px solid @koema_border;
+  /* the stage's own colour stops at the border: under it, it shows at the rounded corners, between
+     the border and what the corner cuts off (a dotted dark edge on a light bar) */
+  background-clip: padding-box;
+  box-shadow: 0 2px 4px rgba(11, 30, 54, 0.10);
 }
 
 /* the Ilha's translucent background over what is behind it for real: the default papel de
  * parede at the top edge, light or dark with the scheme (@koema_wallpaper) */
 .koema-painel .bar-stage.island-stage {
   background: @koema_wallpaper;
+  background-clip: padding-box;
+}
+
+/* an Ilha wider than its frame scrolls, and says so at rest: it fades into the stage where it is
+ * cut, as the lists of the Shell's Painéis do. GTK draws the undershoot only on the side that has
+ * more beyond it, and it goes at the end of the scroll */
+.koema-painel .island-stage scrolledwindow undershoot.left {
+  background-image: linear-gradient(to right, alpha(@koema_wallpaper, 0.6), transparent);
+  background-size: 24px 100%;
+  background-repeat: no-repeat;
+  background-position: left;
+}
+
+.koema-painel .island-stage scrolledwindow undershoot.right {
+  background-image: linear-gradient(to left, alpha(@koema_wallpaper, 0.6), transparent);
+  background-size: 24px 100%;
+  background-repeat: no-repeat;
+  background-position: right;
 }
 
 /* a window of the Tiling page's preview; its border comes from `[tiling]` */
@@ -210,6 +750,10 @@
 
 .koema-painel .theme-choice {
   padding: 6px 8px;
+}
+
+.koema-painel .theme-name {
+  font-weight: 500;
 }
 
 .koema-painel .theme-choice:checked {
@@ -251,4 +795,203 @@
 
 .koema-painel .network-item.connected {
   background: alpha(@koema_accent, 0.18);
+}
+
+/* The Ilha page: the preview, whose Widgets are stops of the keyboard and things to drag, the
+ * Galeria de Widgets, and its gear. Spaces of 4, corners of 8, the movement of 83 and 167 ms. */
+
+/* the hint under the preview */
+.koema-painel .island-stage .island-caption {
+  padding: 0 4px;
+  color: alpha(@koema_text, 0.72);
+  font-size: 12px;
+}
+
+.koema-painel .island-stage .island-caption.selected {
+  color: @koema_accent;
+  font-weight: 600;
+}
+
+/* the Ilha of the preview keeps its shape against the stage, and its Zonas are named under it: its
+ * fill is the Tema's, translucent over the stage and close to it in colour, so the edge is what
+ * tells it from the stage, as the light at the edge of the real Ilha does: 3 to 1 or more, in
+ * both Temas */
+.koema-painel .island-stage .island {
+  box-shadow: 0 0 0 1px alpha(@koema_text, 0.6);
+}
+
+.koema-painel .island-stage .island-zone-name {
+  padding: 0 4px;
+  color: alpha(@koema_text, 0.72);
+  font-size: 12px;
+}
+
+/* a Widget of the preview: its real view, whole, with the ring of the keyboard inside its edge */
+.koema-painel .island-chip {
+  border-radius: 8px;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-painel .island-chip:hover {
+  background: alpha(@koema_text, 0.12);
+}
+
+.koema-painel .island-chip:focus-visible {
+  outline: 2px solid @koema_accent;
+  outline-offset: -2px;
+}
+
+.koema-painel .island-chip.dragging {
+  background: alpha(@koema_accent, 0.3);
+}
+
+/* where a drop would go: a bar of the accent, 4 px wide and as tall as the Widget, on the side of the
+ * Widget it goes before or after (a bar from the background, not a shadow, which the Widget's
+ * rounded corners cut short) */
+.koema-painel .island-chip.drop-before,
+.koema-painel .island-chip.drop-after {
+  background-image: linear-gradient(@koema_accent, @koema_accent);
+  background-repeat: no-repeat;
+  background-size: 4px 100%;
+}
+
+.koema-painel .island-chip.drop-before {
+  background-position: left center;
+}
+
+.koema-painel .island-chip.drop-after {
+  background-position: right center;
+}
+
+/* an empty Zona: a frame with its name, to be dropped on */
+.koema-painel .island-well {
+  min-width: 64px;
+  min-height: 24px;
+  margin: 0 4px;
+  padding: 2px 12px;
+  border: 1px dashed alpha(@koema_text, 0.5);
+  border-radius: 8px;
+  color: alpha(@koema_text, 0.8);
+  font-size: 12px;
+}
+
+.koema-painel .island-stage .island-zone:drop(active) {
+  outline: 2px dashed @koema_accent;
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+/* a note beside a name in the Galeria: what comes and goes, and how many times a Widget is in
+ * the bar */
+.koema-painel .card-badge {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: alpha(@koema_text, 0.06);
+  /* read at 4.5 to 1 or more on the line, also while it is under the pointer or highlighted */
+  color: alpha(@koema_text, 0.78);
+  font-size: 12px;
+}
+
+.koema-painel .card-badge.accent {
+  background: alpha(@koema_accent, 0.18);
+  color: @koema_text;
+}
+
+/* the gear of a Widget with options, and its options under the line, in line with its text */
+.koema-painel .gear {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  color: @koema_dimmed;
+}
+
+.koema-painel .gear:checked {
+  background: alpha(@koema_accent, 0.18);
+  color: @koema_text;
+}
+
+/* an option in the gear: a little room of its own around it for the highlight of the search to
+ * be in, taken off again by the margin, so that the text does not move */
+.koema-painel .island-option {
+  padding: 4px 8px;
+  margin: -4px -8px;
+  border-radius: 6px;
+}
+
+.koema-painel .island-options {
+  margin: 0 24px 0 36px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 8px;
+  background: alpha(@koema_text, 0.05);
+}
+
+.koema-painel .island-head flowboxchild {
+  padding: 0;
+}
+
+/* the Tiling page: the layouts as small cards (the same picker as the Ilha's Painel do Widget):
+ * the chosen one outlined in the accent, the one the keyboard is on ringed outside it, the
+ * windows of each thumbnail in a veil of the text, the first one (the Janela principal) in the
+ * accent */
+.koema-painel .layout-picker {
+  background: transparent;
+}
+.koema-painel .layout-picker .layout-card {
+  padding: 8px;
+  border-radius: 8px;
+  outline: none;
+  background: transparent;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1), box-shadow 83ms cubic-bezier(0, 0, 0, 1);
+}
+.koema-painel .layout-picker .layout-card:hover {
+  background: alpha(@koema_text, 0.06);
+}
+.koema-painel .layout-picker .layout-card.chosen {
+  background: alpha(@koema_accent, 0.14);
+  box-shadow: inset 0 0 0 2px @koema_accent;
+}
+.koema-painel .layout-picker .layout-card:focus-visible {
+  box-shadow: 0 0 0 2px @koema_accent;
+}
+.koema-painel .layout-picker .layout-card.chosen:focus-visible {
+  box-shadow: inset 0 0 0 2px @koema_accent, 0 0 0 2px @koema_accent;
+}
+.koema-painel .layout-picker .layout-card:disabled {
+  opacity: 0.5;
+}
+.koema-painel .layout-picker .layout-name {
+  font-size: 12px;
+}
+.koema-painel .layout-picker .layout-card.chosen .layout-name {
+  font-weight: 600;
+}
+.koema-painel .layout-thumb {
+  border-radius: 4px;
+  border: 1px solid @koema_border;
+  background: alpha(@koema_text, 0.05);
+}
+.koema-painel .layout-thumb .layout-tile {
+  border-radius: 3px;
+  background: alpha(@koema_text, 0.3);
+}
+.koema-painel .layout-thumb .layout-tile.main {
+  background: @koema_accent;
+}
+
+/* The pages of a service (Rede, Bluetooth, Impressoras, ...): what opens under a line, in the card
+ * of it, is set in under the line's name (16 of the card's side and 36 of the icon), and the
+ * networks in range are rows of the card with the line's own space. */
+.koema-painel .form-row {
+  padding: 12px 16px 12px 52px;
+}
+
+.koema-painel .network-list .network-item {
+  padding: 12px 16px;
+  min-height: 32px;
+  border-radius: 0;
+}
+
+/* an account of the Usuários page: a row of the card with the line's own space */
+.koema-painel .account-row {
+  padding: 12px 16px;
 }

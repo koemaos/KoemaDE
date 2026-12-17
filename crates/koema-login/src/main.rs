@@ -4,7 +4,7 @@ use gettextrs::{LocaleCategory, gettext};
 use koema_login::{theme, ui};
 
 const TEXT_DOMAIN: &str = "koema-login";
-// shortcut: fixed system locale dir, as koemaWM's and the shell's
+// shortcut: fixed system locale dir, as Koema Comp's and the shell's
 const LOCALE_DIR: &str = "/usr/share/locale";
 
 struct Options {
@@ -17,7 +17,7 @@ struct Options {
 fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Options, String> {
     let mut options = Options {
         config_dir: theme::SYSTEM_DIR.into(),
-        session: vec!["koemawm".into(), "--real-session".into()],
+        session: vec!["koema-comp".into(), "--real-session".into()],
     };
     while let Some(arg) = args.next() {
         match arg.to_str() {
@@ -79,7 +79,7 @@ fn main() -> gtk4::glib::ExitCode {
         &options.config_dir,
         std::path::Path::new(koema_config::appearance::LOGIN_STATE_DIR),
     );
-    let (css, wrong) = theme::css_with(&options.config_dir, accessibility);
+    let (tema, wrong) = theme::tema_with(&options.config_dir, accessibility);
     if let Some(wrong) = wrong {
         eprintln!(
             "koema-login: {} {wrong}",
@@ -89,7 +89,8 @@ fn main() -> gtk4::glib::ExitCode {
     ui::run(ui::Config {
         socket: socket.into(),
         session: options.session,
-        css,
+        css: tema.css,
+        scheme: tema.scheme,
         accessibility,
     })
 }

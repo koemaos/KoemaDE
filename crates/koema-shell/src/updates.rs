@@ -314,6 +314,17 @@ pub fn header_text(count: usize, total: Option<u64>) -> String {
     }
 }
 
+/// The header line after a search that failed with no update known: not that all is up to date.
+pub fn unknown_text() -> String {
+    gettext("Não foi possível saber se há atualizações")
+}
+
+/// Why a search failed when PackageKit gives no reason of its own: it says only "unexpected error"
+/// for a repository it cannot read or whose key the system does not know, and pacman names it.
+pub fn unread_text() -> String {
+    gettext("Um dos repositórios não pôde ser lido. Para ver o motivo, rode no terminal: sudo pacman -Syu")
+}
+
 /// "1 atualização", "3 atualizações".
 pub fn count_text(count: usize) -> String {
     let number = u32::try_from(count).unwrap_or(u32::MAX);

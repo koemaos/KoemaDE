@@ -18,7 +18,7 @@ fn error(file: &str, line: Option<usize>, reason: &str) -> FileError {
 
 fn repeat() -> FileError {
     error(
-        "koemawm.toml",
+        "koema-comp.toml",
         Some(3),
         "repeat_rate: precisa ser um número inteiro de 1 a 100",
     )
@@ -49,15 +49,15 @@ fn shown(strip: &ErrorStrip) -> Vec<String> {
 fn each_error_of_every_source_is_a_line_with_its_file_line_and_reason() {
     let mut strip = ErrorStrip::default();
     assert_eq!(shown(&strip), Vec::<String>::new(), "no error, no strip");
-    strip.report(Source::Koemawm, vec![repeat()]);
+    strip.report(Source::KoemaComp, vec![repeat()]);
     strip.report(Source::Themes, vec![tema()]);
     strip.report(Source::Wallpaper, vec![image()]);
     assert_eq!(
         strip.lines(Path::new(DIR)),
         [
             Line {
-                file: Some(PathBuf::from(DIR).join("koemawm.toml")),
-                text: "koemawm.toml, linha 3: repeat_rate: precisa ser um número inteiro de 1 a 100"
+                file: Some(PathBuf::from(DIR).join("koema-comp.toml")),
+                text: "koema-comp.toml, linha 3: repeat_rate: precisa ser um número inteiro de 1 a 100"
                     .to_owned(),
             },
             Line {
@@ -133,15 +133,15 @@ fn a_sources_report_replaces_only_its_own_errors() {
 }
 
 #[test]
-fn the_same_error_from_koemawm_and_the_shell_is_one_line() {
+fn the_same_error_from_koema_comp_and_the_shell_is_one_line() {
     // both read appearance.toml
     let both = error(
         "appearance.toml",
         Some(1),
-        "color_scheme: precisa ser \"light\" ou \"dark\"",
+        "text_scale: precisa ser 1.0, 1.25 ou 1.5",
     );
     let mut strip = ErrorStrip::default();
-    strip.report(Source::Koemawm, vec![both.clone()]);
+    strip.report(Source::KoemaComp, vec![both.clone()]);
     strip.report(Source::Themes, vec![both]);
     assert_eq!(shown(&strip).len(), 1);
 }
@@ -149,13 +149,13 @@ fn the_same_error_from_koemawm_and_the_shell_is_one_line() {
 #[test]
 fn dismissed_it_stays_away_until_an_error_changes() {
     let mut strip = ErrorStrip::default();
-    strip.report(Source::Koemawm, vec![repeat()]);
+    strip.report(Source::KoemaComp, vec![repeat()]);
     strip.report(Source::Wallpaper, vec![image()]);
     strip.dismiss();
     assert!(shown(&strip).is_empty());
 
     strip.report(Source::Wallpaper, vec![image()]);
-    strip.report(Source::Koemawm, vec![repeat()]);
+    strip.report(Source::KoemaComp, vec![repeat()]);
     assert!(shown(&strip).is_empty(), "the same errors told again");
     strip.report(Source::Wallpaper, vec![]);
     assert!(shown(&strip).is_empty(), "one fixed, nothing new");
@@ -169,11 +169,11 @@ fn dismissed_it_stays_away_until_an_error_changes() {
 
     strip.dismiss();
     let other = error(
-        "koemawm.toml",
+        "koema-comp.toml",
         Some(3),
         "repeat_rate: precisa ser um número inteiro de 1 a 100, e 0 não é",
     );
-    strip.report(Source::Koemawm, vec![other]);
+    strip.report(Source::KoemaComp, vec![other]);
     assert_eq!(shown(&strip).len(), 2, "an error that changed brings it back");
 }
 
@@ -198,7 +198,7 @@ fn an_error_fixed_and_made_again_brings_it_back() {
 #[test]
 fn a_line_with_no_file_is_shown_dismissed_and_comes_back_when_it_changes() {
     let mut strip = ErrorStrip::default();
-    strip.report(Source::Koemawm, vec![repeat()]);
+    strip.report(Source::KoemaComp, vec![repeat()]);
     strip.tell(Source::Notifications, Some("outro programa (a)".to_owned()));
     let lines = strip.lines(Path::new(DIR));
     assert_eq!(lines.len(), 2);
@@ -216,6 +216,6 @@ fn a_line_with_no_file_is_shown_dismissed_and_comes_back_when_it_changes() {
     assert_eq!(strip.lines(Path::new(DIR)).len(), 2, "another owner is news");
 
     strip.tell(Source::Notifications, None);
-    strip.report(Source::Koemawm, Vec::new());
+    strip.report(Source::KoemaComp, Vec::new());
     assert_eq!(strip.lines(Path::new(DIR)), []);
 }

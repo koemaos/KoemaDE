@@ -1,5 +1,5 @@
 //! The Koema configuration files, in `~/.config/koema/`: their model, reading, defaults and
-//! writing, the same for koemaWM, the Koema Shell and the Painel de Configurações, so that the
+//! writing, the same for Koema Comp, the Koema Shell and the Painel de Configurações, so that the
 //! three agree on what a file means. No GTK and no Smithay.
 //!
 //! A settings file is a [`Model`]: a plain struct whose `Default` is every key's default, and the
@@ -10,10 +10,15 @@
 
 pub mod appearance;
 pub mod island;
-pub mod koemawm;
+pub mod koema_comp;
 pub mod language;
+pub mod layout_shapes;
+pub mod movement;
 pub mod shell;
 pub mod shortcuts;
+pub mod store;
+pub mod timer;
+pub mod weather;
 
 use std::{
     fmt,
@@ -133,6 +138,9 @@ pub trait Model: Default + Clone + PartialEq + 'static {
     /// The file's name in the configuration directory.
     const FILE: &'static str;
     const KEYS: &'static [Key<Self>];
+    /// Keys of older versions that a file may still have: read without a word, with any value,
+    /// and deciding nothing. Not an unknown key, which is a warning.
+    const IGNORED: &'static [&'static [&'static str]] = &[];
 
     /// What one key alone cannot check, run by [`load`] after every key is read: the entries of
     /// a list of tables, each an error on its own line (the arrangement of monitors), or two
@@ -175,11 +183,27 @@ pub struct Loaded<C> {
     pub rejected: Vec<(&'static [&'static str], String)>,
 }
 
+/// Where Koema Comp answers the programs it starts (the canal de consultas), or `None` outside it.
+/// A session open since before the compositor changed its name tells it in the variable of then.
+pub fn compositor_socket() -> Option<std::ffi::OsString> {
+    std::env::var_os("KOEMA_COMP_SOCKET").or_else(|| std::env::var_os("KOEMAWM_SOCKET"))
+}
+
+/// The settings file `name` of `dir`. Koema Comp's is the one saved under its name of before
+/// ([`koema_comp::OLD_FILE`]) while only that one exists: in a session open since before the update,
+/// that is the file the compositor reads. Whoever writes the file writes the one this gives.
+pub fn file_in(dir: &Path, name: &str) -> PathBuf {
+    let (file, old) = (dir.join(name), dir.join(koema_comp::OLD_FILE));
+    // a link to nowhere is a file all the same: writing makes what it points to
+    let there = |file: &Path| file.symlink_metadata().is_ok();
+    if name == koema_comp::KoemaComp::FILE && !there(&file) && there(&old) { old } else { file }
+}
+
 /// Reads `dir`'s file of the model `C`, with `in_force` the model in force until now: a key the
 /// file leaves out is its default, a key with an invalid value keeps its value in force, and a
 /// file that cannot be read or is not TOML changes nothing.
 pub fn load<C: Model>(dir: &Path, in_force: &C) -> Loaded<C> {
-    let file = dir.join(C::FILE);
+    let file = file_in(dir, C::FILE);
     let unchanged = |error| Loaded {
         config: in_force.clone(),
         errors: vec![error],
@@ -298,6 +322,8 @@ fn load_table<'a, C: Model>(
             .filter(|_| C::KEYS.iter().any(|key| key.path.starts_with(path)))
         {
             load_table(file, text, inner, path, in_force, loaded);
+        } else if C::IGNORED.contains(&path.as_slice()) {
+            // a key of an older version, which no longer decides anything
         } else {
             let reason = format!("{} {name}", gettext("chave desconhecida, ignorada:"));
             loaded.warnings.push(FileError::at(file, text, at, reason));

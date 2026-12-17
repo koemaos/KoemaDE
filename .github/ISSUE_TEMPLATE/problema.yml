@@ -1,5 +1,5 @@
 name: Problema no ambiente gráfico
-description: Algo no koemaWM, no Koema Shell, no Painel de Configurações, no login ou no bloqueio de tela não funciona como deveria.
+description: Algo no Koema Comp, no Koema Shell, no Painel de Configurações, no login ou no bloqueio de tela não funciona como deveria.
 body:
   - type: markdown
     attributes:
@@ -13,7 +13,7 @@ body:
     id: versao
     attributes:
       label: Versão
-      description: A versão do KoemaDE (a etiqueta, como `v0.1.0`, ou o commit, se você compilou). No KoemaOS, rode `pacman -Q koemawm koema-shell`.
+      description: A versão do KoemaDE (a etiqueta, como `v0.1.0`, ou o commit, se você compilou). No KoemaOS, rode `pacman -Q koema-comp koema-shell`.
     validations:
       required: true
   - type: dropdown
@@ -22,7 +22,7 @@ body:
       label: Como você usa
       options:
         - Sessão real (entrei pelo login do KoemaOS, sem outro ambiente por baixo)
-        - Modo janela (o koemaWM aberto dentro de outra sessão)
+        - Modo janela (o Koema Comp aberto dentro de outra sessão)
     validations:
       required: true
   - type: textarea
@@ -60,11 +60,11 @@ body:
   - type: textarea
     id: registro
     attributes:
-      label: Registro do koemaWM
+      label: Registro do Koema Comp
       description: |
-        Na sessão real, o koemaWM e os programas que ele abre escrevem no registro do sistema (o diário do systemd). Num terminal, depois de reproduzir o problema, rode `journalctl -b -t koemawm --no-pager | tail -n 150` (use `-b -1` no lugar de `-b` se o problema foi antes do último reinício).
+        Na sessão real, o Koema Comp e os programas que ele abre escrevem no registro do sistema (o diário do systemd). Num terminal, depois de reproduzir o problema, rode `journalctl -b -t koema-comp --no-pager | tail -n 150` (use `-b -1` no lugar de `-b` se o problema foi antes do último reinício).
 
-        No modo janela, o registro sai no terminal de onde você abriu o koemaWM: copie o final dele.
+        No modo janela, o registro sai no terminal de onde você abriu o Koema Comp: copie o final dele.
 
         Apague senhas e dados pessoais antes de colar.
       render: text

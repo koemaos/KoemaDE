@@ -1,4 +1,4 @@
-//! What `koemactl` makes of koemaWM's replies, with a socket that answers what the test wants.
+//! What `koemactl` makes of Koema Comp's replies, with a socket that answers what the test wants.
 
 use std::{
     io::{BufRead, BufReader, Write},
@@ -60,15 +60,15 @@ fn an_ok_is_printed_unless_it_is_null_and_anything_else_is_an_error() {
     let (code, _, err) = told("garbage", "not json\n");
     assert_eq!(code, 1);
     assert!(err.contains("not JSON"), "{err}");
-    // koemaWM closed the connection without a word
+    // Koema Comp closed the connection without a word
     let (code, _, err) = told("silence", "");
     assert_eq!(code, 1);
     assert!(err.contains("without a reply"), "{err}");
 }
 
-/// `subscribe` prints the reply and each line after it, and ends when koemaWM closes.
+/// `subscribe` prints the reply and each line after it, and ends when Koema Comp closes.
 #[test]
-fn subscribe_prints_every_line_until_koemawm_closes_and_a_refusal_is_an_error() {
+fn subscribe_prints_every_line_until_koema_comp_closes_and_a_refusal_is_an_error() {
     let events = "{\"query\":\"events\"}\n";
     let lines = "{\"version\":1,\"ok\":{\"windows\":[]}}\n{\"version\":1,\"event\":\"focus\"}\n";
     assert_eq!(

@@ -44,6 +44,7 @@ impl Row {
         let row = gtk::Box::new(gtk::Orientation::Vertical, 6);
         row.add_css_class(class);
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        head.add_css_class("quick-settings-head");
         let icon = gtk::Image::new();
         let status = gtk::Label::builder()
             .hexpand(true)
@@ -93,6 +94,35 @@ impl Row {
             showing,
         };
         (row, parts)
+    }
+
+    /// For a Painel of its own: the state in a line goes under the title instead of beside it, and
+    /// wraps instead of being cut. The words that say why there is nothing to switch must be read
+    /// whole, and a long one must not widen the Painel.
+    pub fn stack_status(&self) {
+        self.status.set_ellipsize(pango::EllipsizeMode::None);
+        self.status.set_wrap(true);
+        self.status.set_wrap_mode(pango::WrapMode::WordChar);
+        // what it asks for, not what it gets: it fills what the head leaves, and wraps there
+        self.status.set_max_width_chars(12);
+        self.status.set_hexpand(false);
+        let (Some(head), Some(title)) = (
+            self.status.parent().and_downcast::<gtk::Box>(),
+            self.status.prev_sibling(),
+        ) else {
+            return;
+        };
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        text.set_hexpand(true);
+        text.set_valign(gtk::Align::Center);
+        head.remove(&title);
+        head.remove(&self.status);
+        if let Some(title) = title.downcast_ref::<gtk::Label>() {
+            title.set_xalign(0.0);
+        }
+        text.append(&title);
+        text.append(&self.status);
+        head.insert_child_after(&text, Some(&self.icon));
     }
 
     /// Shows `head`; `false` once the row is gone.

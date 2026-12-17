@@ -4,7 +4,7 @@
 //! Then the Ilha's Widget of the Áreas de Trabalho, from the Área list alone.
 
 use koema_shell::apps::{App, Click, Icon, Window, click, icons};
-use koema_shell::workspaces::{Listed, on_monitor, on_visible_areas};
+use koema_shell::workspaces::{Listed, areas_asking, on_monitor, on_visible_areas};
 
 fn window(handle: u32, app_id: &str, monitor: &'static str) -> Window<u32, &'static str> {
     Window {
@@ -14,6 +14,7 @@ fn window(handle: u32, app_id: &str, monitor: &'static str) -> Window<u32, &'sta
         monitors: vec![monitor],
         active: false,
         minimized: false,
+        attention: false,
     }
 }
 
@@ -54,9 +55,41 @@ fn switching_the_area_on_a_monitor_switches_its_bars_icons_and_not_the_other_mon
 }
 
 #[test]
+fn an_area_that_is_not_shown_asks_while_a_window_of_it_does_and_the_one_shown_never_does() {
+    // windows 1 and 2 are on A2, 3 on A1, 4 on B2; the Área of a window not told yet is not known
+    let of_windows = [(1, "A2"), (2, "A2"), (3, "A1"), (4, "B2")];
+    // monitor A's Áreas in their order, the first one shown
+    let on_a = [("A1", true), ("A2", false)];
+    assert_eq!(areas_asking(&on_a, &of_windows, &[]), [false, false]);
+    assert_eq!(areas_asking(&on_a, &of_windows, &[1]), [false, true]);
+    // two windows of the Área ask, and one stops: the Área still asks
+    assert_eq!(areas_asking(&on_a, &of_windows, &[1, 2]), [false, true]);
+    assert_eq!(areas_asking(&on_a, &of_windows, &[2]), [false, true]);
+    // a window of the Área shown asks: it shows on the bar's icons, and its number stays
+    assert_eq!(areas_asking(&on_a, &of_windows, &[3]), [false, false]);
+    // the Área that asks is shown: it stops asking at its number; shown again behind, it asks again
+    let shown = [("A1", false), ("A2", true)];
+    assert_eq!(areas_asking(&shown, &of_windows, &[1]), [false, false]);
+    assert_eq!(areas_asking(&on_a, &of_windows, &[1]), [false, true]);
+    // another monitor's Área is not on this list, so another monitor's window does not light it
+    assert_eq!(areas_asking(&on_a, &of_windows, &[4]), [false, false]);
+    assert_eq!(
+        areas_asking(&[("B1", true), ("B2", false)], &of_windows, &[4]),
+        [false, true]
+    );
+    // a window with no Área told yet lights nothing
+    assert_eq!(areas_asking(&on_a, &of_windows, &[9]), [false, false]);
+    assert_eq!(
+        areas_asking::<u32, &str>(&[], &of_windows, &[1]),
+        Vec::<bool>::new()
+    );
+}
+
+#[test]
 fn minimised_windows_of_the_visible_area_stay_on_the_bar() {
     let minimized = Window {
         minimized: true,
+        attention: false,
         ..window(1, "org.gnome.Nautilus", "A")
     };
     let windows = [minimized, window(2, "org.gnome.TextEditor", "A")];
@@ -106,6 +139,7 @@ fn nautilus(windows: &[u32], pinned: bool) -> Icon<u32> {
         name: "org.gnome.Nautilus".into(),
         windows: windows.to_vec(),
         active: false,
+        attention: false,
         pinned,
     }
 }
@@ -137,7 +171,7 @@ fn the_area_of_a_monitor_that_goes_away_joins_the_other_hidden_with_its_windows(
     assert_eq!(bar(&windows, &areas, &["A1", "B1"], "A"), [vec![1]]);
     assert_eq!(bar(&windows, &areas, &["A1", "B1"], "B"), [vec![2]]);
 
-    // monitor B goes, as koemaWM tells it: the window list moves its window to A, and the Área
+    // monitor B goes, as Koema Comp tells it: the window list moves its window to A, and the Área
     // list keeps B1, in A's group behind A1, no longer active; each window keeps its Área
     windows[1].monitors = vec!["A"];
     assert_eq!(bar(&windows, &areas, &["A1"], "A"), [vec![1]]);
@@ -154,7 +188,7 @@ fn a_window_not_yet_told_its_area_is_left_out() {
     assert_eq!(bar(&windows, &[(2, "A1")], &["A1"], "A"), [vec![2]]);
 }
 
-/// An Área as koemaWM's Área list tells it: named by a number, in the group of `monitor` (none:
+/// An Área as Koema Comp's Área list tells it: named by a number, in the group of `monitor` (none:
 /// kept with no monitor), at `place` among that monitor's Áreas.
 fn told(area: u32, monitor: Option<&'static str>, place: u32, visible: bool) -> Listed<u32, &'static str> {
     Listed {
@@ -184,7 +218,7 @@ fn the_ilha_shows_its_monitors_areas_in_their_places_with_the_visible_one_marked
 fn creating_removing_and_switching_areas_change_the_entries_and_the_mark() {
     let one = [told(1, Some("A"), 0, true), told(9, Some("B"), 0, true)];
     assert_eq!(on_monitor(&one, &"A"), [(1, true)]);
-    // koemaWM makes the new one after the visible one and shows it
+    // Koema Comp makes the new one after the visible one and shows it
     let created = [
         told(1, Some("A"), 0, false),
         told(9, Some("B"), 0, true),

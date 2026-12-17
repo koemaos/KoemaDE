@@ -1,5 +1,5 @@
 name: Ideia ou pedido
-description: Uma ideia ou uma melhoria para o koemaWM, o Koema Shell, o Painel de Configurações, o login ou o bloqueio de tela.
+description: Uma ideia ou uma melhoria para o Koema Comp, o Koema Shell, o Painel de Configurações, o login ou o bloqueio de tela.
 body:
   - type: markdown
     attributes:

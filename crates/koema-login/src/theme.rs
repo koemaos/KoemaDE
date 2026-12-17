@@ -16,7 +16,7 @@ use koema_config::{
     appearance::{Accessibility, TEXT_SCALES},
     toml_edit::DocumentMut,
 };
-use koema_shell::theme::{self, BUILTIN};
+use koema_shell::theme::{self, BUILTIN, Tema};
 
 /// Where the administrator's files are.
 pub const SYSTEM_DIR: &str = "/etc/koema";
@@ -31,6 +31,12 @@ pub fn css(dir: &Path) -> (String, Option<String>) {
 
 /// [`css`] with the Acessibilidade `access` (see [`accessibility_with_state`]).
 pub fn css_with(dir: &Path, access: Accessibility) -> (String, Option<String>) {
+    let (tema, wrong) = tema_with(dir, access);
+    (tema.css, wrong)
+}
+
+/// The Tema in force, Koema Escuro when the file's does not hold, and why it does not.
+pub fn tema_with(dir: &Path, access: Accessibility) -> (Tema, Option<String>) {
     let file = dir.join(FILE);
     let chosen = match koema_config::read_text(&file) {
         Ok(None) => return (builtin_with(&access), None),
@@ -53,7 +59,7 @@ pub fn css_with(dir: &Path, access: Accessibility) -> (String, Option<String>) {
         return (builtin_with(&access), Some(reason));
     };
     match theme::read_with(dir, &chosen, &access) {
-        Ok(tema) => (tema.css, None),
+        Ok(tema) => (tema, None),
         Err(errors) => {
             let reasons: Vec<_> = errors.iter().map(ToString::to_string).collect();
             (builtin_with(&access), Some(reasons.join("; ")))
@@ -90,13 +96,11 @@ pub fn accessibility(dir: &Path) -> Accessibility {
 /// Koema Escuro's CSS, built in.
 #[cfg(test)]
 fn builtin() -> String {
-    builtin_with(&Accessibility::default())
+    builtin_with(&Accessibility::default()).css
 }
 
-fn builtin_with(accessibility: &Accessibility) -> String {
-    theme::read_with(Path::new(""), BUILTIN[0].0, accessibility)
-        .expect("the built-in Tema is valid")
-        .css
+fn builtin_with(accessibility: &Accessibility) -> Tema {
+    theme::read_with(Path::new(""), BUILTIN[0].0, accessibility).expect("the built-in Tema is valid")
 }
 
 #[cfg(test)]
@@ -183,7 +187,7 @@ mod tests {
         // no `theme` key: the file is wrong for the Tema, and Koema Escuro is shown, in alto
         // contraste and at the scale
         assert!(wrong.is_some());
-        assert_eq!(css, builtin_with(&access));
+        assert_eq!(css, builtin_with(&access).css);
         assert_ne!(css, builtin());
         assert!(css.contains("font-size: 18px;"), "12px at 1.5");
 

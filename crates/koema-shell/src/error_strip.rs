@@ -13,8 +13,8 @@ use koema_config::FileError;
 /// reload, apart from the Tema's errors.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Source {
-    /// koemaWM's files, as the Protocolo Koema tells them.
-    Koemawm,
+    /// Koema Comp's files, as the Protocolo Koema tells them.
+    KoemaComp,
     /// `shell.toml`, `appearance.toml` and the Tema they choose.
     Themes,
     /// The papel de parede's image.
@@ -23,6 +23,10 @@ pub enum Source {
     Pinned,
     /// `island.toml`.
     Island,
+    /// `timer.toml`.
+    Timer,
+    /// `weather.toml`.
+    Weather,
     /// Who answers for the Notificações, when it is not the Koema Shell: no file's error, a
     /// line of its own ([`ErrorStrip::tell`]).
     Notifications,
@@ -132,7 +136,7 @@ impl ErrorStrip {
         lines
     }
 
-    /// Every error in force once: koemaWM and the shell both read `appearance.toml`.
+    /// Every error in force once: Koema Comp and the shell both read `appearance.toml`.
     fn errors(&self) -> Vec<&FileError> {
         let mut errors: Vec<&FileError> = Vec::new();
         for error in self.reported.iter().flat_map(|(_, errors)| errors) {

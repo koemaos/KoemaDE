@@ -1,28 +1,25 @@
 //! The Luz noturna page, in the Dispositivos do compositor group after Monitores: `[night_light]`
-//! of `koemawm.toml`, which koemaWM follows as it is saved.
+//! of `koema-comp.toml`, which Koema Comp follows as it is saved.
 
 use std::path::Path;
 
 use gettextrs::gettext;
-use koema_config::koemawm::{Koemawm, NightLightMode};
+use koema_config::koema_comp::{KoemaComp, NightLightMode};
 
 use crate::{Control, Dimmed, File, Lead, Page};
 
-pub const ID: &str = "luz-noturna";
+pub const ID: &str = koema_shell::brightness::night::PAGE;
 const MODE: &[&str] = &["night_light", "mode"];
 
 pub fn page(dir: &Path) -> Page {
-    let file = File::<Koemawm>::read(dir);
+    let file = File::<KoemaComp>::read(dir);
     let light = file.loaded.config.night_light;
     let mut settings = vec![
         file.setting(
             MODE,
             "night-light-symbolic",
             gettext("Luz noturna"),
-            gettext(
-                "Deixa a tela mais quente, para descansar a vista à noite. Agendada: entra e sai aos \
-                 poucos nas horas escolhidas. Os prints e a tela compartilhada saem sem o tom quente.",
-            ),
+            gettext("Esquenta o tom da tela. Agendada: o tom entra e sai aos poucos, nas horas escolhidas."),
             Control::Segmented(vec![
                 ("off", gettext("Desligada")),
                 ("on", gettext("Ligada")),
@@ -33,21 +30,21 @@ pub fn page(dir: &Path) -> Page {
             &["night_light", "from"],
             "weather-clear-night-symbolic",
             gettext("Ligar às"),
-            gettext("A hora, no relógio do computador, em que a luz noturna começa a entrar."),
+            gettext("A hora em que o tom quente começa a entrar."),
             Control::Names(times(&time_text(light.from))),
         ),
         file.setting(
             &["night_light", "to"],
             "weather-clear-symbolic",
             gettext("Desligar às"),
-            gettext("A hora em que a luz noturna começa a sair. Pode ser a da manhã seguinte."),
+            gettext("A hora em que o tom começa a sair; pode ser a da manhã seguinte."),
             Control::Names(times(&time_text(light.to))),
         ),
         file.setting(
             &["night_light", "temperature"],
             "preferences-color-symbolic",
             gettext("Intensidade"),
-            gettext("A temperatura da luz, em kelvin: quanto menor, mais quente. 6500 não muda a tela."),
+            gettext("Em kelvin: quanto menor, mais quente. 6500 não muda a tela."),
             Control::Slider {
                 min: 2500.0,
                 max: 6500.0,
@@ -73,13 +70,19 @@ pub fn page(dir: &Path) -> Page {
     }
     Page {
         id: ID,
-        group: gettext("Dispositivos do compositor"),
+        group: gettext("Dispositivos"),
         icon: "night-light-symbolic",
         name: gettext("Luz noturna"),
+        about: gettext("Deixa a tela mais quente à noite, para cansar menos a vista. Prints saem sem o tom."),
         settings,
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![
+        (0, gettext("Modo")),
+        (1, gettext("Horário")),
+        (3, gettext("Cor")),
+    ])
 }
 
 /// "HH:MM" of `minutes` since midnight.

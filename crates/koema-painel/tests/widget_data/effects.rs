@@ -1,7 +1,7 @@
-//! The Efeitos de Fundo page: `shell.toml`, `koemawm.toml` and the level koemaWM draws at go in,
+//! The Efeitos de Fundo page: `shell.toml`, `koema-comp.toml` and the level Koema Comp draws at go in,
 //! its cards come out; and the slider's stops are the strengths the Desfoque shows apart.
 
-use koema_config::koemawm::{Level, Quality};
+use koema_config::koema_comp::{Level, Quality};
 use koema_painel::{Control, effects, query::Running, slider_stop};
 use koema_shell::theme::Themes;
 
@@ -12,7 +12,7 @@ fn the_desfoque_strength_is_a_slider_of_shell_toml() {
     let dir = config_dir("effects-defaults");
     let page = effects::page(&dir, None);
     assert_eq!(page.id, "effects");
-    assert_eq!(page.group, "Aparência do compositor");
+    assert_eq!(page.group, "Personalização");
     let [blur, ..] = &page.settings[..] else {
         panic!("{:?}", page.settings)
     };
@@ -61,8 +61,8 @@ fn each_stop_of_the_slider_is_a_desfoque_of_its_own_with_the_built_in_tema() {
 }
 
 #[test]
-fn the_quality_and_the_light_are_cards_of_koemawm_toml_at_their_defaults() {
-    let page = effects::page(&config_dir("effects-koemawm"), None);
+fn the_quality_and_the_light_are_cards_of_koema_comp_toml_at_their_defaults() {
+    let page = effects::page(&config_dir("effects-koema-comp"), None);
     let shown: Vec<_> = page.settings[1..]
         .iter()
         .map(|s| (s.path.join("."), s.name.as_str(), s.value.to_string()))
@@ -111,19 +111,19 @@ fn the_quality_and_the_light_are_cards_of_koemawm_toml_at_their_defaults() {
         ]
     );
     for setting in &page.settings[1..] {
-        assert_eq!(setting.file, "koemawm.toml");
+        assert_eq!(setting.file, "koema-comp.toml");
         assert!(!setting.written && setting.dimmed.is_none() && setting.error.is_none());
         assert!(!setting.description.contains('\n'), "{}", setting.name);
     }
     // what médio and baixo give up, in words
     let description = &page.settings[1].description;
-    for words in ["Médio: o Desfoque mais leve", "Baixo: o Vidro Líquido sem"] {
+    for words in ["Alto desenha todo o Vidro Líquido", "baixo poupa o computador"] {
         assert!(description.contains(words), "{description}");
     }
 }
 
-/// Under Automático the card says the level koemaWM draws at, and why when it knows
-/// the renderer; outside koemaWM, or before koemaWM read the change, it says it does not know.
+/// Under Automático the card says the level Koema Comp draws at, and why when it knows
+/// the renderer; outside Koema Comp, or before Koema Comp read the change, it says it does not know.
 #[test]
 fn with_automatico_the_card_says_the_level_in_force_or_that_it_is_not_known() {
     let dir = config_dir("effects-in-force");
@@ -137,11 +137,11 @@ fn with_automatico_the_card_says_the_level_in_force_or_that_it_is_not_known() {
     let cases = [
         (
             None,
-            "Fora do koemaWM não dá para saber qual nível o automático escolheu.",
+            "Fora do Koema Comp não dá para saber qual nível o automático escolheu.",
         ),
         (
             Some(Running::default()),
-            "O koemaWM não disse qual nível o automático escolheu.",
+            "O Koema Comp não disse qual nível o automático escolheu.",
         ),
         (
             Some(answered(Quality::Auto, Level::Low, Some("llvmpipe (LLVM 21)"))),
@@ -155,10 +155,10 @@ fn with_automatico_the_card_says_the_level_in_force_or_that_it_is_not_known() {
             Some(answered(Quality::Auto, Level::High, None)),
             "Agora o automático está no nível alto.",
         ),
-        // koemaWM reads the file a moment after the Painel writes it
+        // Koema Comp reads the file a moment after the Painel writes it
         (
             Some(answered(Quality::Fixed(Level::Low), Level::Low, None)),
-            "O koemaWM ainda está no nível da escolha anterior: baixo.",
+            "O Koema Comp ainda está no nível da escolha anterior: baixo.",
         ),
     ];
     for (running, line) in cases {
@@ -166,12 +166,12 @@ fn with_automatico_the_card_says_the_level_in_force_or_that_it_is_not_known() {
         assert!(description.ends_with(line), "{running:?}: {description}");
     }
     // a level of its own chosen: nothing to say of the automático
-    std::fs::write(dir.join("koemawm.toml"), "[effects]\nquality = \"medium\"\n").unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), "[effects]\nquality = \"medium\"\n").unwrap();
     let alone = says(None);
     let auto = answered(Quality::Auto, Level::High, None);
     assert_eq!(says(Some(&auto)), alone);
     assert!(
-        !alone.contains("koemaWM não") && !alone.contains("Agora"),
+        !alone.contains("Koema Comp não") && !alone.contains("Agora"),
         "{alone}"
     );
 }
@@ -180,7 +180,7 @@ fn with_automatico_the_card_says_the_level_in_force_or_that_it_is_not_known() {
 fn a_value_written_by_hand_that_is_not_valid_shows_the_default_with_why() {
     let dir = config_dir("effects-invalid");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[effects]\nquality = \"ultra\"\nlight = \"up\"\n",
     )
     .unwrap();

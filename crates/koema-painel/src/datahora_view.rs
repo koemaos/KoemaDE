@@ -1,13 +1,16 @@
-//! The Data e hora page's cards over `timedated`, as [`koema_shell::timedate::dbus::Source`] follows
-//! it: Hora automática (a switch), Fuso horário (the zone now, and a search over the zones the
-//! service lists) and Acertar a data e a hora (two entries and a button, free only while the
-//! automatic time is off), with a way to the Barra de Tarefas page for the clock's format. Without
-//! the service the cards are dimmed and say so. The calls allow the interactive authorization: on
-//! KoemaOS `wheel` is freed by a polkit rule, anyone else (and everyone on another distribution) is
-//! asked the password by the session's polkit agent (the Koema's own prompt).
+//! The Data e hora page over `timedated`, as [`koema_shell::timedate::dbus::Source`] follows it:
+//! Hora automática (a switch), Fuso horário (the zone now, the time there, and a search over the
+//! zones the service lists) and the way to the Barra de Tarefas page for the clock's format, in one
+//! section; and Acertar a data e a hora (two entries and a button, free only while the automatic
+//! time is off) in another. Without the service the lines are dimmed and say so. The calls allow the
+//! interactive authorization: on KoemaOS `wheel` is freed by a polkit rule, anyone else (and
+//! everyone on another distribution) is asked the password by the session's polkit agent (the
+//! Koema's own prompt).
 //!
-//! What the service says is shown as plain text, already cut by the model. `timedated` is started
-//! by the bus when it is first asked, so the page asks when it is shown, not before.
+//! What the service says is shown as plain text, already cut by the model. The lines are there
+//! from the start, so that the search finds them before any page is looked at: until the service
+//! answered they wait, neither dimmed nor said absent. `timedated` is asked when the Painel opens
+//! (two property reads, which the bus starts it for) and again each time the page is shown.
 
 use std::{
     cell::{Cell, RefCell},
@@ -21,24 +24,27 @@ use koema_shell::timedate::{
     zone_text,
 };
 
-use crate::network_view::{card, escape, head, labelled, note, set_dimmed, status_label, wrapped};
+use crate::{
+    layout,
+    network_view::{escape, labelled, note, status_label, wrapped},
+    service::ServiceLine,
+};
 
 struct View {
     source: Source,
-    auto: gtk::Box,
-    auto_status: gtk::Label,
+    /// The two sections and their cards.
+    hours: (gtk::Box, layout::Group),
+    by_hand: (gtk::Box, layout::Group),
+    auto: ServiceLine,
     switch: gtk::Switch,
     /// Set while the switch is given what the service says, which its handler must not send.
     updating: Cell<bool>,
-    auto_note: gtk::Label,
-    zone: gtk::Box,
-    zone_status: gtk::Label,
+    zone: ServiceLine,
     now: gtk::Label,
     search: gtk::SearchEntry,
     found: gtk::Box,
     found_scroll: gtk::ScrolledWindow,
-    manual: gtk::Box,
-    manual_status: gtk::Label,
+    manual: ServiceLine,
     date: gtk::Entry,
     time: gtk::Entry,
     set: gtk::Button,
@@ -50,7 +56,7 @@ struct View {
     zone_id: RefCell<Option<String>>,
 }
 
-/// Puts the cards on `column`, following `timedated` on `system_bus`; without one, it is absent.
+/// Puts the sections on `column`, following `timedated` on `system_bus`; without one, it is absent.
 pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
     let view = Rc::new_cyclic(|weak: &std::rc::Weak<View>| {
         let weak = weak.clone();
@@ -61,19 +67,25 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
         });
         View {
             source,
-            auto: card(),
-            auto_status: status_label(),
+            hours: layout::section(&gettext("Hora e fuso horário")),
+            by_hand: layout::section(&gettext("Acertar à mão")),
+            auto: ServiceLine::new(
+                "preferences-system-time-symbolic",
+                &gettext("Hora automática"),
+                &gettext("O relógio se acerta sozinho, pela internet."),
+            ),
             switch: gtk::Switch::builder().valign(gtk::Align::Center).build(),
             updating: Cell::new(false),
-            auto_note: wrapped(),
-            zone: card(),
-            zone_status: status_label(),
+            zone: ServiceLine::new("mark-location-symbolic", &gettext("Fuso horário"), ""),
             now: status_label(),
             search: gtk::SearchEntry::new(),
             found: gtk::Box::new(gtk::Orientation::Vertical, 2),
             found_scroll: gtk::ScrolledWindow::new(),
-            manual: card(),
-            manual_status: status_label(),
+            manual: ServiceLine::new(
+                "x-office-calendar-symbolic",
+                &gettext("Acertar a data e a hora"),
+                &gettext("Escreva a data e a hora e toque em Acertar."),
+            ),
             date: gtk::Entry::builder()
                 .placeholder_text("2026-12-31")
                 .hexpand(true)
@@ -90,8 +102,9 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
     });
     view.build(column);
     view.show();
-    // `timedated` is started by the first call: only a page that is looked at asks, and again
-    // each time it is looked at
+    // asked now, so that the lines are what the service says by the time the search leads to one,
+    // and again each time the page is looked at
+    view.source.refresh();
     let weak = Rc::downgrade(&view);
     column.connect_map(move |_| {
         if let Some(view) = weak.upgrade() {
@@ -115,6 +128,8 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
 
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
+        let group = &self.hours.1;
+
         // Hora automática
         let name = gettext("Hora automática");
         self.switch
@@ -129,23 +144,13 @@ impl View {
                 }
             }
         ));
-        self.auto.append(&head(
-            "preferences-system-time-symbolic",
-            &name,
-            &self.auto_status,
-            Some(&self.switch),
-        ));
-        self.auto.append(&self.auto_note);
-        column.append(&self.auto);
+        self.auto.switch(&self.switch);
+        group.append(self.auto.root());
 
-        // Fuso horário
-        self.zone.append(&head(
-            "mark-location-symbolic",
-            &gettext("Fuso horário"),
-            &self.zone_status,
-            None,
-        ));
-        self.zone.append(&self.now);
+        // Fuso horário: the time there at the end of the line, and under it the search
+        self.now.set_xalign(1.0);
+        self.now.set_valign(gtk::Align::Center);
+        self.zone.line.end.append(&self.now);
         self.search
             .update_property(&[gtk::accessible::Property::Label(&gettext(
                 "Buscar um fuso horário",
@@ -157,32 +162,56 @@ impl View {
             self,
             move |_| view.show_found()
         ));
-        self.zone.append(&self.search);
+        // under the name, not under the icon
+        let under = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        under.set_margin_start(36);
+        under.append(&self.search);
         self.found.set_margin_top(2);
         self.found_scroll.set_child(Some(&self.found));
         self.found_scroll.set_propagate_natural_height(true);
         self.found_scroll.set_max_content_height(240);
         self.found_scroll.set_visible(false);
-        self.zone.append(&self.found_scroll);
-        column.append(&self.zone);
+        under.append(&self.found_scroll);
+        self.zone.line.strip.append(&under);
+        self.zone.line.strip.set_visible(true);
+        group.append(self.zone.root());
+        // Esc in the search empties it
+        escape(
+            &self.zone.line.root,
+            glib::clone!(
+                #[weak(rename_to = view)]
+                self,
+                move || view.search.set_text("")
+            ),
+        );
 
-        // Acertar a data e a hora
-        self.manual.append(&head(
-            "x-office-calendar-symbolic",
-            &gettext("Acertar a data e a hora"),
-            &self.manual_status,
-            None,
-        ));
+        // the clock's 12 or 24 hours is the Barra de Tarefas page's
+        let format = ServiceLine::new(
+            "preferences-desktop-appearance-symbolic",
+            &gettext("Formato do relógio"),
+            &gettext("12 ou 24 horas e o que o relógio mostra: ficam na página da Barra de Tarefas."),
+        );
+        let go = gtk::Button::with_label(&gettext("Ir à Barra de Tarefas"));
+        go.set_valign(gtk::Align::Center);
+        go.connect_clicked(|button| {
+            let _ = button.activate_action("app.show-page", Some(&koema_painel::taskbar::ID.to_variant()));
+        });
+        format.line.end.append(&go);
+        group.append(format.root());
+        column.append(&self.hours.0);
+
+        // Acertar a data e a hora: the entries and the button under the name
+        let group = &self.by_hand.1;
         self.date
             .update_property(&[gtk::accessible::Property::Label(&gettext("Data"))]);
         self.time
             .update_property(&[gtk::accessible::Property::Label(&gettext("Hora"))]);
         let fields = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        fields.set_margin_start(36);
         fields.append(&labelled(&gettext("Data"), &self.date));
         fields.append(&labelled(&gettext("Hora"), &self.time));
-        self.manual.append(&fields);
         self.set.add_css_class("suggested-action");
-        self.set.set_halign(gtk::Align::Start);
+        self.set.set_valign(gtk::Align::End);
         self.set.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
@@ -195,26 +224,12 @@ impl View {
                 move |_| view.set_by_hand()
             ));
         }
-        self.manual.append(&self.set);
-        self.manual.append(&self.error);
-        // the clock's 12 or 24 hours is the Barra de Tarefas page's
-        let format = gtk::Button::with_label(&gettext("Formato do relógio: Barra de Tarefas"));
-        format.set_halign(gtk::Align::Start);
-        format.add_css_class("flat");
-        format.connect_clicked(|button| {
-            let _ = button.activate_action("app.show-page", Some(&koema_painel::taskbar::ID.to_variant()));
-        });
-        self.manual.append(&format);
-        column.append(&self.manual);
-        // Esc in the search empties it
-        escape(
-            &self.zone,
-            glib::clone!(
-                #[weak(rename_to = view)]
-                self,
-                move || view.search.set_text("")
-            ),
-        );
+        fields.append(&self.set);
+        self.manual.line.strip.append(&fields);
+        self.manual.line.strip.set_visible(true);
+        self.manual.line.text.append(&self.error);
+        group.append(self.manual.root());
+        column.append(&self.by_hand.0);
     }
 
     fn set_by_hand(&self) {
@@ -263,39 +278,34 @@ impl View {
     }
 
     fn show(self: &Rc<Self>) {
-        // nothing is said before the service was asked: "absent" is not known yet
+        // nothing is said before the service was asked: "absent" is not known yet, and the lines
+        // wait as they are
         let ready = self.source.ready();
         let clock = self.source.clock();
         let present = clock.is_some();
-        for card in [&self.auto, &self.zone, &self.manual] {
-            card.set_visible(ready);
-            set_dimmed(card, !present);
-        }
+        let absent = absent_text();
+        self.zone
+            .unavailable((ready && !present).then_some(absent.as_str()));
         self.search.set_sensitive(present);
         let (ntp, can_ntp) = clock
             .as_ref()
             .map_or((false, false), |clock| (clock.ntp, clock.can_ntp));
         self.updating.set(true);
+        // without the service, or without a service for the automatic time, the switch waits and
+        // says why where its description is
+        let no_ntp = no_ntp_text();
+        self.auto.unavailable(match (&clock, can_ntp) {
+            (None, _) => ready.then_some(absent.as_str()),
+            (Some(_), false) => Some(no_ntp.as_str()),
+            _ => None,
+        });
         self.switch.set_sensitive(present && can_ntp);
         if self.switch.is_active() != ntp {
             self.switch.set_active(ntp);
         }
         self.updating.set(false);
-        self.auto_status.set_label(&match &clock {
-            None => absent_text(),
-            Some(_) if ntp => gettext("Ligada"),
-            Some(_) => gettext("Desligada"),
-        });
-        note(
-            &self.auto_note,
-            clock
-                .as_ref()
-                .filter(|clock| !clock.can_ntp)
-                .map(|_| no_ntp_text())
-                .as_deref(),
-        );
         *self.zone_id.borrow_mut() = clock.as_ref().map(|clock| clock.timezone.clone());
-        self.zone_status.set_label(&match &clock {
+        self.zone.describe(&match &clock {
             None => String::new(),
             Some(clock) if clock.local_rtc => gettext("{zone} · o relógio da placa guarda a hora local")
                 .replace("{zone}", &zone_text(&clock.timezone)),
@@ -304,15 +314,16 @@ impl View {
         self.show_now();
         // by hand only with the automatic time off; the entries take the time of the moment each
         // time it goes off, and the first time
+        let off = gettext("Desligue a hora automática para acertar à mão.");
+        self.manual.unavailable(match &clock {
+            None => ready.then_some(absent.as_str()),
+            Some(_) if ntp => Some(off.as_str()),
+            Some(_) => None,
+        });
         let manual = present && !ntp;
         self.date.set_sensitive(manual);
         self.time.set_sensitive(manual);
         self.set.set_sensitive(manual);
-        self.manual_status.set_label(&match &clock {
-            None => String::new(),
-            Some(_) if ntp => gettext("Desligue a hora automática para acertar à mão."),
-            Some(_) => String::new(),
-        });
         if let Some(clock) = &clock {
             let was = self.was_auto.replace(Some(ntp));
             if ((was != Some(ntp) && !ntp) || self.date.text().is_empty())

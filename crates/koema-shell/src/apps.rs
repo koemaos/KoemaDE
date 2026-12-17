@@ -1,5 +1,5 @@
 //! The pinned and open apps on the Barra de Tarefas. Its sources are the window list
-//! (koemaWM's `wlr-foreign-toplevel-management`), the system's app files and the pinned file
+//! (Koema Comp's `wlr-foreign-toplevel-management`), the system's app files and the pinned file
 //! ([`crate::pinned`]); tests pass plain lists.
 
 /// One window as the window list reports it. `H` tells windows apart (the list's handle), `M`
@@ -13,6 +13,8 @@ pub struct Window<H, M> {
     pub monitors: Vec<M>,
     pub active: bool,
     pub minimized: bool,
+    /// Its app asks for the user's attention and the window has not got the focus.
+    pub attention: bool,
 }
 
 /// An installed app, as its app file describes it.
@@ -36,8 +38,28 @@ pub struct Icon<H> {
     pub windows: Vec<H>,
     /// One of its windows is the active one.
     pub active: bool,
+    /// One of its windows asks for the user's attention.
+    pub attention: bool,
     /// Its app is pinned: the icon stays with no window.
     pub pinned: bool,
+}
+
+/// What the Marcador de aplicativo aberto of an icon shows: a mark under the icon while the app has
+/// a window on the bar's monitor, short while it is behind and long, in the accent, while it is in
+/// front, and longer still with several windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Marker {
+    /// One of the app's windows is the active one.
+    pub focused: bool,
+    pub several: bool,
+}
+
+/// The marker of `icon`; none for a pinned app with no window.
+pub fn marker<H>(icon: &Icon<H>) -> Option<Marker> {
+    (!icon.windows.is_empty()).then_some(Marker {
+        focused: icon.active,
+        several: icon.windows.len() > 1,
+    })
 }
 
 /// What a click on an icon does.
@@ -107,6 +129,7 @@ pub fn icons<H: Clone, M: PartialEq>(
                 name: app.name.clone(),
                 windows: Vec::new(),
                 active: false,
+                attention: false,
                 pinned: false,
             },
         };
@@ -130,6 +153,7 @@ fn open_icons<H: Clone, M: PartialEq>(windows: &[Window<H, M>], apps: &[App], mo
             Some((_, icon)) => {
                 icon.windows.push(window.handle.clone());
                 icon.active |= window.active;
+                icon.attention |= window.attention;
             }
             None => icons.push((
                 key,
@@ -138,6 +162,7 @@ fn open_icons<H: Clone, M: PartialEq>(windows: &[Window<H, M>], apps: &[App], mo
                     name: app.map_or_else(|| window.title.clone(), |app| app.name.clone()),
                     windows: vec![window.handle.clone()],
                     active: window.active,
+                    attention: window.attention,
                     pinned: false,
                 },
             )),

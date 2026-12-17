@@ -30,6 +30,20 @@ pub struct Sound {
     pub address: String,
 }
 
+/// A device given as "name", as "name|Description with spaces" or as "name|Description|Card": the
+/// description the server lists for it, the name when it has none, and the name of the sound card
+/// it says it belongs to, when it has one.
+fn described(entry: &str) -> (&str, &str, Option<&str>) {
+    let mut parts = entry.splitn(3, '|');
+    let name = parts.next().unwrap_or(entry);
+    (name, parts.next().unwrap_or(name), parts.next())
+}
+
+/// The node's `alsa.card_name` property, in the configuration's words.
+fn card_property(card: Option<&str>) -> String {
+    card.map_or_else(String::new, |card| format!(" alsa.card_name = \"{card}\""))
+}
+
 /// The libpulse address of the private server named `name`, started or not. Its folder is
 /// short, in the system's temporary one: a socket's path has at most 107 bytes, and libpulse
 /// splits an address at its spaces.
@@ -48,7 +62,8 @@ fn dir(name: &str) -> PathBuf {
 
 impl Sound {
     /// Starts the server named `name` with a null sink for each of `sinks`, the first the
-    /// default; `None`, saying why, when it cannot.
+    /// default; `None`, saying why, when it cannot. A sink or a source is its name, or its name
+    /// and the description it lists, or those and the card it says it is of, apart by "|".
     pub fn start(name: &str, sinks: &[&str]) -> Option<Self> {
         Self::start_with_microphones(name, sinks, &[])
     }
@@ -70,17 +85,21 @@ impl Sound {
         }
         let nodes: String = (sinks.iter().enumerate())
             .map(|(place, sink)| {
+                let (sink, description, card) = described(sink);
+                let card = card_property(card);
                 format!(
                     "  {{ factory = adapter args = {{ factory.name = support.null-audio-sink \
-                     node.name = {sink} node.description = {sink} media.class = Audio/Sink \
+                     node.name = {sink} node.description = \"{description}\"{card} media.class = Audio/Sink \
                      audio.position = [ FL FR ] priority.session = {} }} }}\n",
                     1000 - place
                 )
             })
             .chain(sources.iter().map(|source| {
+                let (source, description, card) = described(source);
+                let card = card_property(card);
                 format!(
                     "  {{ factory = adapter args = {{ factory.name = support.null-audio-sink \
-                     node.name = {source} node.description = {source} media.class = Audio/Source/Virtual \
+                     node.name = {source} node.description = \"{description}\"{card} media.class = Audio/Source/Virtual \
                      audio.position = [ FL FR ] }} }}\n"
                 )
             }))
@@ -137,13 +156,16 @@ impl Sound {
         let listed: Vec<_> = (listed.lines())
             .filter_map(|line| line.split('\t').nth(1))
             .collect();
-        assert_eq!(listed, sinks, "the private server's sinks");
+        fn names<'a>(list: &[&'a str]) -> Vec<&'a str> {
+            list.iter().map(|entry| described(entry).0).collect()
+        }
+        assert_eq!(listed, names(sinks), "the private server's sinks");
         let listed = sound.pactl(&["list", "short", "sources"]);
         let listed: Vec<_> = (listed.lines())
             .filter_map(|line| line.split('\t').nth(1))
             .filter(|source| !source.ends_with(".monitor"))
             .collect();
-        assert_eq!(listed, sources, "the private server's sources");
+        assert_eq!(listed, names(sources), "the private server's sources");
         Some(sound)
     }
 
@@ -193,6 +215,25 @@ impl Sound {
         }
         let silence = std::fs::File::open("/dev/zero").unwrap();
         self.players.push(pacat.stdin(silence).spawn().unwrap());
+        self.players.len() - 1
+    }
+
+    /// Starts a program that records from `device` ("name", or "name.monitor" for what an output
+    /// plays) as the app `app`, with `properties` ("key=value") on its stream, and throws what it
+    /// hears away, until [`Sound::stop_player`] or the drop; its number. Nothing here reaches a
+    /// real microphone: `device` is one of the fake ones of this server.
+    pub fn record(&mut self, app: &str, device: &str, properties: &[&str]) -> usize {
+        let mut pacat = command(&self.dir, &self.name, "pacat");
+        pacat
+            .args(["--record", "--rate=8000", "--channels=1", "--format=u8"])
+            .arg(format!("--device={device}"))
+            .arg(format!("--client-name={app}"))
+            .arg(format!("--stream-name={app} stream"));
+        for property in properties {
+            pacat.arg(format!("--property={property}"));
+        }
+        let heard = std::fs::File::create("/dev/null").unwrap();
+        self.players.push(pacat.stdout(heard).spawn().unwrap());
         self.players.len() - 1
     }
 

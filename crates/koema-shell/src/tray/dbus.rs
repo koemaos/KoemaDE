@@ -1,6 +1,6 @@
 //! The tray's real source: the tray icon protocol over D-Bus (StatusNotifierItem), spoken with
 //! gio on the GLib main loop. The shell is a host, showing the items a watcher registers; when no
-//! watcher runs on the bus (koemaWM's own session), the shell is the watcher too, and when one
+//! watcher runs on the bus (Koema Comp's own session), the shell is the watcher too, and when one
 //! does (Plasma's, in window mode), it uses that one and never queues for its name.
 //!
 //! The bus is the caller's: the shell passes its session bus, tests a private one. Every call
@@ -601,6 +601,7 @@ fn item(properties: &Variant) -> Item {
         .flatten()
         .unwrap_or_default();
     Item {
+        id: string("Id"),
         title: string("Title"),
         icon_name: string("IconName"),
         icon_theme_path: string("IconThemePath"),

@@ -22,11 +22,10 @@ fn without_the_file_every_option_shows_its_default_with_nothing_to_reset() {
     let page = appearance::page(&config_dir("appearance-defaults"));
     assert_eq!(page.id, "appearance");
     assert_eq!(page.name, "Aparência");
-    assert_eq!(page.group, "Aparência do compositor");
+    assert_eq!(page.group, "Personalização");
     assert_eq!(
         shown(&page),
         [
-            ("Claro ou escuro", "dark"),
             ("Imagem do papel de parede", "-"),
             ("Como a imagem ocupa a tela", "fill"),
             ("Cor do fundo", "#24364d"),
@@ -58,14 +57,6 @@ fn each_option_has_its_control() {
         other => panic!("{other:?}"),
     };
     assert!(matches!(
-        option(&page, &["color_scheme"]).control,
-        Control::Segmented(_)
-    ));
-    assert_eq!(
-        choices(&["color_scheme"]),
-        [("light", "Claro"), ("dark", "Escuro")]
-    );
-    assert!(matches!(
         option(&page, &["wallpaper", "mode"]).control,
         Control::Choice(_)
     ));
@@ -92,14 +83,13 @@ fn the_file_values_show_and_each_key_it_writes_can_be_reset_even_at_its_default(
     let dir = config_dir("appearance-file");
     std::fs::write(
         dir.join("appearance.toml"),
-        "color_scheme = \"light\"\n[wallpaper]\nimage = \"/fotos/praia.jpg\"\nmode = \"fill\"\n",
+        "[wallpaper]\nimage = \"/fotos/praia.jpg\"\nmode = \"fill\"\n",
     )
     .unwrap();
     let page = appearance::page(&dir);
     assert_eq!(
         shown(&page),
         [
-            ("Claro ou escuro", "light"),
             ("Imagem do papel de parede", "/fotos/praia.jpg"),
             ("Como a imagem ocupa a tela", "fill"),
             ("Cor do fundo", "#24364d"),
@@ -113,11 +103,7 @@ fn the_file_values_show_and_each_key_it_writes_can_be_reset_even_at_its_default(
         .collect();
     assert_eq!(
         written,
-        [
-            "Claro ou escuro",
-            "Imagem do papel de parede",
-            "Como a imagem ocupa a tela"
-        ]
+        ["Imagem do papel de parede", "Como a imagem ocupa a tela"]
     );
     assert!(page.settings.iter().all(|s| s.dimmed.is_none()));
 }
@@ -200,6 +186,45 @@ fn a_file_that_is_not_toml_dims_every_option_with_the_reason_and_leads_to_the_fi
             Some(Lead::File(file.clone())),
             "{}",
             setting.name
+        );
+    }
+}
+
+/// Claro ou escuro left this page for the Temas: no card for it, and a file of before, with the
+/// old key and any value, shows the same page, undimmed, and keeps the line when another option
+/// is written.
+#[test]
+fn the_old_color_scheme_key_has_no_card_and_a_file_with_it_is_no_error() {
+    let dir = config_dir("appearance-old-key");
+    let page = appearance::page(&dir);
+    assert!(page.settings.iter().all(|s| s.path[0] != "color_scheme"));
+    assert!(!page.about.is_empty() && page.about.len() < 100, "{}", page.about);
+    assert_eq!(
+        page.settings[0].section.as_deref(),
+        Some("Papel de parede"),
+        "the first card starts the only group"
+    );
+    assert!(
+        page.settings
+            .iter()
+            .all(|s| s.section.is_none() || s.path == ["wallpaper", "image"])
+    );
+    assert!(koema_painel::search(&[page], "claro ou escuro").is_empty());
+
+    for old in ["\"light\"", "\"escuro\"", "3"] {
+        let file = dir.join("appearance.toml");
+        std::fs::write(&file, format!("# mine\ncolor_scheme = {old}\n")).unwrap();
+        let page = appearance::page(&dir);
+        for setting in &page.settings {
+            assert!(setting.dimmed.is_none(), "{old}: {}", setting.name);
+            assert!(setting.error.is_none(), "{old}: {}", setting.name);
+            assert!(!setting.written, "{old}: {}", setting.name);
+        }
+        change(&dir, option(&page, &["wallpaper", "mode"]), Some(value("fit"))).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(
+            text.starts_with(&format!("# mine\ncolor_scheme = {old}\n")) && text.contains("mode = \"fit\""),
+            "{text}"
         );
     }
 }

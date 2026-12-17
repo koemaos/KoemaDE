@@ -11,7 +11,7 @@ fn without_the_file_the_four_cards_show_the_defaults_and_none_is_dimmed() {
     let page = acessibilidade::page(&config_dir("acessibilidade-defaults"));
     assert_eq!(
         (page.id, page.group.as_str(), page.name.as_str()),
-        ("acessibilidade", "Aparência do compositor", "Acessibilidade")
+        ("acessibilidade", "Sistema", "Acessibilidade")
     );
     let shown: Vec<_> = page
         .settings
@@ -79,7 +79,7 @@ fn the_cards_write_their_keys_in_place_and_the_configuration_reads_them() {
 fn with_less_movement_on_the_animations_page_is_dimmed_and_leads_here_without_losing_its_values() {
     let dir = config_dir("acessibilidade-animations");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[animations]\nenabled = true\nduration_factor = 2\n",
     )
     .unwrap();

@@ -122,10 +122,16 @@ fn the_high_contrast_palettes_reach_7_to_1_and_their_borders_show() {
 fn the_appearance_picks_the_variant_with_the_switch() {
     use koema_config::appearance::ColorScheme;
     let mut appearance = Appearance::default();
-    assert_eq!(appearance.frame(), ColorScheme::Dark.frame());
+    assert_eq!(appearance.frame(ColorScheme::Dark), ColorScheme::Dark.frame());
     appearance.accessibility.high_contrast = true;
-    assert_eq!(appearance.frame(), ColorScheme::Dark.high_contrast_frame());
-    assert_eq!(appearance.palette(), ColorScheme::Dark.high_contrast_palette());
+    assert_eq!(
+        appearance.frame(ColorScheme::Dark),
+        ColorScheme::Dark.high_contrast_frame()
+    );
+    assert_eq!(
+        appearance.palette(ColorScheme::Dark),
+        ColorScheme::Dark.high_contrast_palette()
+    );
 }
 
 #[test]
@@ -279,8 +285,8 @@ fn two_writers_of_the_login_file_leave_it_whole_and_one_of_the_two_and_a_long_on
             while !stop.load(std::sync::atomic::Ordering::Relaxed) {
                 let read = Accessibility::told_to_login(&dir);
                 // a read that catches a write half way may mix the two contents (a limit: readers
-                // take no lock, which a user could hold to hang the login screen), but never
-                // gives an invalid file
+                // take no lock, which a user could hold to hang the login screen), but a mix that
+                // is not valid is read again, and never taken for a file that says nothing
                 assert!(read.is_some(), "{read:?}");
                 let bytes = std::fs::read(&file).unwrap();
                 cut |= bytes.len() == LOGIN_FILE_SIZE;

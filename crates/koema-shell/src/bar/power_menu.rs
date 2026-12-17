@@ -14,31 +14,39 @@ use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, prelude::*};
 use koema_shell::power_menu::{self, Action, Session, Shown, dbus::Source};
 
-use crate::koemawm::Koemawm;
+use crate::koema_comp::KoemaComp;
 
 /// What shows the power menu on a row of the Ajustes rápidos; `false` once the row is gone.
 type Rows = Rc<RefCell<Vec<Box<dyn Fn(&Shown) -> bool>>>>;
 
+/// How a row of the power menu looks.
+enum Look {
+    /// The Ajustes rápidos': each button an icon over its name.
+    Labelled,
+    /// The Menu Iniciar's foot: icons alone, with the widget at their left.
+    Footer(gtk::Widget),
+}
+
 #[derive(Clone)]
 pub struct PowerMenus {
     source: Source,
-    /// Locking and quitting are koemaWM's; `None` when its protocols are not there.
-    koemawm: Option<Rc<Koemawm>>,
+    /// Locking and quitting are Koema Comp's; `None` when its protocols are not there.
+    koema_comp: Option<Rc<KoemaComp>>,
     rows: Rows,
 }
 
 impl PowerMenus {
     /// Follows logind on `system_bus`; without one, the service is absent.
-    pub fn start(system_bus: Option<&gio::DBusConnection>, koemawm: Option<Rc<Koemawm>>) -> Self {
+    pub fn start(system_bus: Option<&gio::DBusConnection>, koema_comp: Option<Rc<KoemaComp>>) -> Self {
         let rows = Rows::default();
-        let (on_rows, of_koemawm) = (rows.clone(), koemawm.clone());
+        let (on_rows, of_koema_comp) = (rows.clone(), koema_comp.clone());
         let source = Source::start(system_bus, move |source| {
-            let shown = source.shown(session(of_koemawm.as_ref()));
+            let shown = source.shown(session(of_koema_comp.as_ref()));
             on_rows.borrow_mut().retain(|show| show(&shown));
         });
         Self {
             source,
-            koemawm,
+            koema_comp,
             rows,
         }
     }
@@ -46,12 +54,29 @@ impl PowerMenus {
     /// The row: the buttons, the question of the one that asks first, and the last error.
     /// Made when the Painel opens, which asks logind anew what is free.
     pub fn row(&self) -> gtk::Box {
-        // as koemaWM says when the Painel opens
-        let session = session(self.koemawm.as_ref());
+        self.made(Look::Labelled)
+    }
+
+    /// The foot of the Menu Iniciar: the buttons for locking, suspending, restarting, powering off
+    /// and quitting, icons alone, with `user` at their left; the question takes the place of both,
+    /// so that the foot keeps its height. The same actions, in the same order, and the same
+    /// question as [`Self::row`].
+    pub fn footer(&self, user: &impl IsA<gtk::Widget>) -> gtk::Box {
+        self.made(Look::Footer(user.clone().upcast()))
+    }
+
+    fn made(&self, look: Look) -> gtk::Box {
+        // as Koema Comp says when the Painel opens
+        let session = session(self.koema_comp.as_ref());
+        let footer = matches!(look, Look::Footer(_));
         let row = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        row.add_css_class("quick-settings-power");
+        row.add_css_class(if footer {
+            "start-menu-power"
+        } else {
+            "quick-settings-power"
+        });
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        buttons.set_homogeneous(true);
+        buttons.set_homogeneous(!footer);
         let question = gtk::Label::builder().hexpand(true).xalign(0.0).build();
         let cancel = gtk::Button::with_label(&gettext("Cancelar"));
         let confirm = gtk::Button::with_label(&gettext("Confirmar"));
@@ -69,21 +94,34 @@ impl PowerMenus {
             .visible(false)
             .build();
         message.add_css_class("quick-settings-error");
-        row.append(&buttons);
+        match &look {
+            Look::Labelled => row.append(&buttons),
+            Look::Footer(user) => {
+                let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+                user.set_hexpand(true);
+                top.append(user);
+                top.append(&buttons);
+                row.append(&top);
+                asking.connect_visible_notify(move |asking| top.set_visible(!asking.is_visible()));
+            }
+        }
         row.append(&asking);
         row.append(&message);
 
+        // each button of the row, by its action
+        let made: Rc<RefCell<Vec<(Action, gtk::Button)>>> = Rc::default();
         // what is being asked about, if anything
         let asked: Rc<Cell<Option<Action>>> = Rc::default();
         // when the question came up: Confirmar is deaf to the rest of a double click
         let asked_at = Rc::new(Cell::new(std::time::Instant::now()));
         // closes the question; the buttons take clicks again as the model says
         let close = {
-            let (asked, asking, buttons, source) = (
+            let (asked, asking, buttons, source, made) = (
                 asked.clone(),
                 asking.downgrade(),
                 buttons.downgrade(),
                 self.source.clone(),
+                made.clone(),
             );
             move || {
                 let (Some(asking), Some(buttons)) = (asking.upgrade(), buttons.upgrade()) else {
@@ -92,11 +130,10 @@ impl PowerMenus {
                 let action = asked.take()?;
                 asking.set_visible(false);
                 let shown = source.shown(session);
-                let mut button = buttons.first_child();
-                for of in &shown.buttons {
-                    let Some(this) = button else { break };
-                    this.set_sensitive(of.sensitive);
-                    button = this.next_sibling();
+                for (action, button) in made.borrow().iter() {
+                    if let Some(of) = shown.buttons.iter().find(|of| of.action == *action) {
+                        button.set_sensitive(of.sensitive);
+                    }
                 }
                 super::panel::fit(&buttons);
                 Some(action)
@@ -104,15 +141,15 @@ impl PowerMenus {
         };
         // does what was asked, if it is still allowed
         let act = {
-            let (source, koemawm) = (self.source.clone(), self.koemawm.clone());
+            let (source, koema_comp) = (self.source.clone(), self.koema_comp.clone());
             move |action: Action| {
                 if !power_menu::allowed(source.service(), session, action) {
                     return;
                 }
-                match (action, &koemawm) {
-                    (Action::Lock, Some(koemawm)) => koemawm.lock(),
+                match (action, &koema_comp) {
+                    (Action::Lock, Some(koema_comp)) => koema_comp.lock(),
                     (Action::Lock, None) => {}
-                    (Action::Quit, Some(koemawm)) => koemawm.quit(),
+                    (Action::Quit, Some(koema_comp)) => koema_comp.quit(),
                     (Action::Quit, None) => {}
                     _ => source.act(action),
                 }
@@ -132,17 +169,12 @@ impl PowerMenus {
         });
         // Cancelar, and Esc: the question goes, the Painel stays, the keyboard back on the button
         let give_up = {
-            let (close, buttons) = (close.clone(), buttons.downgrade());
+            let (close, made) = (close.clone(), made.clone());
             move || {
                 let Some(action) = close() else { return };
-                let shown = power_menu::shown(None, session, None);
-                let position = (shown.buttons.iter())
-                    .position(|of| of.action == action)
-                    .unwrap_or(0);
-                let mut button = buttons.upgrade().and_then(|buttons| buttons.first_child());
-                for _ in 0..position {
-                    button = button.and_then(|button| button.next_sibling());
-                }
+                let button = (made.borrow().iter())
+                    .find(|(of, _)| *of == action)
+                    .map(|(_, button)| button.clone());
                 if let Some(button) = button {
                     button.grab_focus();
                 }
@@ -162,21 +194,35 @@ impl PowerMenus {
         });
         asking.add_controller(keys);
 
-        let made: RefCell<Vec<(Action, gtk::Button)>> = RefCell::default();
         let weak = row.downgrade();
         let show = move |shown: &Shown| {
             let Some(row) = weak.upgrade() else { return false };
-            let mut made = made.borrow_mut();
-            // the same buttons for as long as the row lives: koemaWM does not change its mind
-            if made.is_empty() {
-                *made = (shown.buttons.iter())
+            // the same buttons for as long as the row lives: Koema Comp does not change its mind
+            if made.borrow().is_empty() {
+                let new: Vec<_> = shown
+                    .buttons
+                    .iter()
                     .map(|of| {
-                        let content = gtk::Box::new(gtk::Orientation::Vertical, 2);
-                        content.append(&gtk::Image::from_gicon(&gio::ThemedIcon::from_names(of.icons)));
-                        content.append(&gtk::Label::new(Some(&of.label)));
-                        let button = gtk::Button::builder().child(&content).build();
+                        let icon = gio::ThemedIcon::from_names(of.icons);
+                        let button = match footer {
+                            // the name is the tooltip's and the screen reader's
+                            true => {
+                                let image = gtk::Image::from_gicon(&icon);
+                                image.set_pixel_size(20);
+                                let button = gtk::Button::builder().child(&image).build();
+                                button.add_css_class("start-menu-power-button");
+                                button
+                            }
+                            false => {
+                                let content = gtk::Box::new(gtk::Orientation::Vertical, 2);
+                                content.append(&gtk::Image::from_gicon(&icon));
+                                content.append(&gtk::Label::new(Some(&of.label)));
+                                let button = gtk::Button::builder().child(&content).build();
+                                button.add_css_class("quick-settings-power-button");
+                                button
+                            }
+                        };
                         button.add_css_class("flat");
-                        button.add_css_class("quick-settings-power-button");
                         button.update_property(&[gtk::accessible::Property::Label(&of.label)]);
                         let action = of.action;
                         let (asked, asking, question, cancel) =
@@ -207,6 +253,7 @@ impl PowerMenus {
                         (action, button)
                     })
                     .collect();
+                *made.borrow_mut() = new;
             }
             // the question closes when its action stops being free
             if let Some(action) = asked.get() {
@@ -215,13 +262,28 @@ impl PowerMenus {
                     close();
                 }
             }
-            for ((_, button), of) in made.iter().zip(&shown.buttons) {
+            for (action, button) in made.borrow().iter() {
+                let Some(of) = shown.buttons.iter().find(|of| of.action == *action) else {
+                    continue;
+                };
                 button.set_sensitive(of.sensitive && asked.get().is_none());
                 button.update_property(&[gtk::accessible::Property::Description(&of.why)]);
-                button.set_tooltip_text((!of.why.is_empty()).then_some(of.why.as_str()));
+                let tooltip = match (footer, of.why.is_empty()) {
+                    (false, true) => None,
+                    (false, false) => Some(of.why.clone()),
+                    // an icon alone: the tooltip names it, and says why it does nothing
+                    (true, true) => Some(of.label.clone()),
+                    (true, false) => Some(format!("{}: {}", of.label, of.why)),
+                };
+                button.set_tooltip_text(tooltip.as_deref());
             }
-            // without logind the row says so where an error would be
-            let says = shown.error.as_deref().unwrap_or(&shown.why);
+            // without logind the row says so where an error would be; the foot, whose buttons
+            // say it in their tooltips, only tells of an error
+            let says = match (shown.error.as_deref(), footer) {
+                (Some(error), _) => error,
+                (None, false) => &shown.why,
+                (None, true) => "",
+            };
             message.set_label(says);
             message.set_visible(!says.is_empty());
             if shown.available {
@@ -246,9 +308,9 @@ impl PowerMenus {
     }
 }
 
-fn session(koemawm: Option<&Rc<Koemawm>>) -> Session {
+fn session(koema_comp: Option<&Rc<KoemaComp>>) -> Session {
     Session {
-        can_quit: koemawm.is_some_and(|koemawm| koemawm.can_quit()),
-        can_lock: koemawm.is_some_and(|koemawm| koemawm.can_lock()),
+        can_quit: koema_comp.is_some_and(|koema_comp| koema_comp.can_quit()),
+        can_lock: koema_comp.is_some_and(|koema_comp| koema_comp.can_lock()),
     }
 }

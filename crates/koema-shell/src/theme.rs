@@ -1,8 +1,9 @@
 //! Which Tema is in force: the one the configuration file `shell.toml` chooses, by the name of a
 //! built-in Tema or the path of a CSS file, once GTK's parser finds no error in it; with none
-//! chosen, the built-in that goes with claro ou escuro in `appearance.toml`. A Tema also
-//! declares the Desfoque or Vidro Líquido of named elements and the Menu Iniciar button's
-//! symbol, in `-koema-` properties GTK never sees.
+//! chosen, Koema Escuro. A Tema also declares whether it is claro ou escuro (the only control of
+//! it: Koema Comp's Moldura, the Painel de Configurações and the apps follow), the Desfoque or
+//! Vidro Líquido of named elements and the Menu Iniciar button's symbol, in `-koema-`
+//! properties GTK never sees.
 
 use std::{
     cell::RefCell,
@@ -19,8 +20,8 @@ use gtk4::{
 };
 use koema_config::{
     Model,
-    appearance::{Accessibility, Appearance, ColorScheme, Wallpaper},
-    shell::Shell,
+    appearance::{Accessibility, Appearance, ColorScheme, Motion, Wallpaper},
+    shell::{COLOR_SCHEME_PROPERTY, Shell, declared_scheme},
 };
 
 use koema_config::{FileError, noop};
@@ -28,9 +29,10 @@ use koema_config::{FileError, noop};
 /// The Koema Shell's configuration file, in the configuration directory.
 pub const CONFIG_FILE: &str = Shell::FILE;
 /// Where a Tema chosen by a relative path is, in the configuration directory.
-pub const THEMES_DIR: &str = "themes";
+pub const THEMES_DIR: &str = koema_config::shell::THEMES_DIR;
 /// The built-in Temas, by the name the configuration chooses them with, each with its CSS and
-/// its Koema symbol for the Menu Iniciar button, an SVG. The first is the default.
+/// its Koema symbol for the Menu Iniciar button, an SVG. The first is the default. Their names
+/// and their claro ou escuro are [`koema_config::shell::BUILTIN_THEMES`], which Koema Comp goes by.
 pub const BUILTIN: [(&str, &str, &[u8]); 2] = [
     (
         "Koema Escuro",
@@ -45,15 +47,29 @@ pub const BUILTIN: [(&str, &str, &[u8]); 2] = [
 ];
 
 /// The Ilha's style under every Tema, the shell's and the Painel de Configurações' preview's: Koema
-/// Escuro's `.island` rules, opaque, as there is no Desfoque behind them. A Tema written before
-/// the Ilha existed, or one that styles only part of it, still gives it Koema Escuro's look.
+/// Escuro's `.island` rules, opaque, as there is no Desfoque behind them, and the rules of the
+/// icon of a layout (`.layout-glyph`), which the Widget of the Tiling draws in the Ilha without
+/// being under an `.island` class. A Tema written before the Ilha existed, or one that styles only
+/// part of it, still gives it Koema Escuro's look.
 pub fn island_fallback() -> String {
+    koema_escuro_rules(|rule| rule.starts_with(".island") || rule.starts_with(".layout-glyph"))
+        + "\n.island { background: rgb(26, 31, 39); }\n"
+}
+
+/// Koema Escuro's rules of the icon of a layout (`.layout-glyph`) alone, for where the same icon is
+/// drawn outside the Shell, as the Painel de Configurações' Galeria de Widgets does: one place that
+/// says how it looks, the Tema's.
+pub fn layout_glyph_rules() -> String {
+    koema_escuro_rules(|rule| rule.starts_with(".layout-glyph"))
+}
+
+/// The rules of Koema Escuro, in its order, that `keep` says yes to (each starting at its selector).
+fn koema_escuro_rules(keep: impl Fn(&str) -> bool) -> String {
     let (name, css, _) = BUILTIN[0];
     let (css, ..) = extract(Path::new(name), css);
-    let rules: String = (without_comments(&css).split_inclusive('}'))
-        .filter(|rule| rule.trim_start().starts_with(".island"))
-        .collect();
-    rules + "\n.island { background: rgb(26, 31, 39); }\n"
+    (without_comments(&css).split_inclusive('}'))
+        .filter(|rule| keep(rule.trim_start()))
+        .collect()
 }
 
 /// The property that sets the Menu Iniciar button's symbol, on `.taskbar-start-button`.
@@ -90,39 +106,83 @@ pub fn load_symbol(svg: &[u8]) -> Result<gtk::Svg, String> {
 
 /// The named elements, by CSS class, that a `-koema-` property may sit on. Each Painel and menu
 /// with a Desfoque adds its class here, as the faixa de erros does.
-pub const ELEMENTS: [&str; 7] = [
+pub const ELEMENTS: [&str; 8] = [
     "taskbar",
     "island",
     "calendar-panel",
     "quick-settings",
+    "widget-panel",
     "start-menu",
     "config-errors",
     "notification",
 ];
 
-/// koemaWM's strongest Desfoque, in its steps (`koemawm::blur::MAX_STRENGTH`).
+/// Koema Comp's strongest Desfoque, in its steps (`koema_comp::blur::MAX_STRENGTH`).
 pub const MAX_BLUR_STEPS: u32 = 8;
 
 /// The Desfoque a Tema declares for an element: `-koema-blur-strength`, from 0 to 1, and
-/// `-koema-blur-corner-radius`, in px; with `-koema-glass: on`, the Vidro Líquido over it.
+/// `-koema-blur-corner-radius`, in px; with `-koema-glass: on`, the Vidro Líquido over it; and
+/// the [`Tone`] of what it shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Blur {
     pub strength: f64,
     pub corner_radius: u32,
     pub glass: Option<Glass>,
+    pub tone: Tone,
+}
+
+/// The luminosity and the saturation a Tema gives the blurred background before the element's own
+/// tint is drawn over it, by `-koema-blur-luminance` (the target, from 0 to 1),
+/// `-koema-blur-luminance-strength` (from 0 to 1) and `-koema-blur-saturation` (from 0 to
+/// [`Tone::MAX_SATURATION`]). A Tema that declares none of them is [`Tone::default`]: nothing
+/// changes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    /// The luminance the background is pulled toward, 0 black to 1 white.
+    pub luminance: f64,
+    /// How far it goes there: 0 not at all, 1 all the way.
+    pub strength: f64,
+    /// A factor: 1 keeps the colours, 0 makes them grey, above 1 makes them more vivid.
+    pub saturation: f64,
+}
+
+impl Default for Tone {
+    fn default() -> Self {
+        Self {
+            luminance: 0.5,
+            strength: 0.0,
+            saturation: 1.0,
+        }
+    }
+}
+
+impl Tone {
+    /// The most `-koema-blur-saturation` takes, Koema Comp's own limit (`koema_comp::blur::Tone`).
+    pub const MAX_SATURATION: f64 = 2.0;
+
+    /// The luminance, the strength and the saturation in thousandths, as the Protocolo Koema
+    /// takes them.
+    pub fn thousandths(&self) -> (u32, u32, u32) {
+        let thousandths = |fraction: f64| (fraction * 1000.0).round() as u32;
+        (
+            thousandths(self.luminance),
+            thousandths(self.strength),
+            thousandths(self.saturation),
+        )
+    }
 }
 
 /// The Desfoque under the glass when the Tema declares no `-koema-blur-strength`: the built-in
-/// Temas' 3 of koemaWM's steps.
+/// Temas' 3 of Koema Comp's steps.
 pub const GLASS_BLUR_STRENGTH: f64 = 0.375;
 
 impl Blur {
-    /// The strength in koemaWM's steps: the Tema's 0 to 1 in eighths, rounded.
+    /// The strength in Koema Comp's steps: the Tema's 0 to 1 in eighths, rounded.
     pub fn steps(&self) -> u32 {
         (self.strength * MAX_BLUR_STEPS as f64).round() as u32
     }
 
-    /// What to ask of a koemaWM that offers the Vidro Líquido or, when `glass_offered` is false,
+    /// What to ask of a Koema Comp that offers the Vidro Líquido or, when `glass_offered` is false,
     /// only the Desfoque: then the glass is the Desfoque under it. `None` when nothing is left to
     /// draw.
     pub fn as_offered(self, glass_offered: bool) -> Option<Blur> {
@@ -180,6 +240,8 @@ pub struct Themes {
     /// The Tema file the configuration chose, also when it could not be put in force.
     file: Option<PathBuf>,
     start_symbol: StartSymbol,
+    /// Claro ou escuro, the one of the Tema in force.
+    scheme: ColorScheme,
 }
 
 impl Themes {
@@ -194,6 +256,7 @@ impl Themes {
             blurs,
             file: None,
             start_symbol: StartSymbol::Builtin(BUILTIN[0].2),
+            scheme: declared_scheme(BUILTIN[0].1).unwrap_or_default(),
         }
     }
 
@@ -204,7 +267,7 @@ impl Themes {
 
     /// The Desfoque the Tema in force declares for `element`, a class of [`ELEMENTS`], times the
     /// general strength of `shell.toml`; `None` also when it comes to less than one of
-    /// koemaWM's steps and has no glass over it.
+    /// Koema Comp's steps and has no glass over it.
     pub fn blur(&self, element: &str) -> Option<Blur> {
         let declared = self.blurs.get(element)?;
         Blur {
@@ -219,14 +282,20 @@ impl Themes {
         &self.css
     }
 
-    /// Claro ou escuro, as `appearance.toml` chooses it.
+    /// Claro ou escuro, as the Tema in force declares it.
     pub fn color_scheme(&self) -> ColorScheme {
-        self.appearance.color_scheme
+        self.scheme
     }
 
     /// Acessibilidade, as `appearance.toml` chooses it.
     pub fn accessibility(&self) -> Accessibility {
         self.appearance.accessibility
+    }
+
+    /// The level and the speed of the animations, as `appearance.toml` chooses them (not yet
+    /// counted with "Menos movimento": see [`Motion::in_force`]).
+    pub fn motion(&self) -> Motion {
+        self.appearance.motion
     }
 
     /// The clock's format, as `shell.toml` chooses it.
@@ -262,7 +331,8 @@ impl Themes {
 
     /// Reads the configuration and the Tema it chooses again. `Ok(true)` when the CSS in force
     /// changed. A configuration key with an error keeps its value in force while the rest
-    /// applies; a Tema with an error leaves the one in force as it was.
+    /// applies; a Tema with an error leaves the one in force as it was, but for claro ou escuro, which
+    /// is the chosen file's.
     pub fn reload(&mut self) -> Result<bool, Vec<FileError>> {
         let shell = koema_config::load(&self.dir, &self.shell);
         let appearance = koema_config::load(&self.dir, &self.appearance);
@@ -282,14 +352,25 @@ impl Themes {
 
     /// Reads the Tema the configuration in force chooses.
     fn put_tema_in_force(&mut self) -> Result<bool, Vec<FileError>> {
-        let chosen = chosen(&self.shell.theme, self.appearance.color_scheme);
+        let chosen = chosen(&self.shell.theme);
         self.file = file(&self.dir, chosen);
+        // claro ou escuro is the chosen file's to say, also when its CSS has an error and the
+        // Tema in force stays: Koema Comp, which cannot read CSS, goes by the file too, through the
+        // same function, so a `shell.toml` with an error in `theme` is read the same by all
+        let scheme = koema_config::shell::chosen_color_scheme(&self.dir);
+        let scheme_changed = std::mem::replace(&mut self.scheme, scheme) != scheme;
         let Tema {
             css,
             blurs,
             start_symbol,
-        } = read_with(&self.dir, chosen, &self.appearance.accessibility)?;
-        if css == self.css && blurs == self.blurs && start_symbol == self.start_symbol {
+            ..
+        } = read_in(
+            &self.dir,
+            chosen,
+            &self.appearance.accessibility,
+            &self.appearance.motion,
+        )?;
+        if css == self.css && blurs == self.blurs && start_symbol == self.start_symbol && !scheme_changed {
             return Ok(false);
         }
         self.css = css;
@@ -299,13 +380,11 @@ impl Themes {
     }
 }
 
-/// The Tema `shell.toml`'s `theme` chooses in `scheme`: no Tema chosen is the built-in that goes
-/// with claro ou escuro.
-pub fn chosen(theme: &str, scheme: ColorScheme) -> &str {
-    match (theme, scheme) {
-        ("", ColorScheme::Dark) => BUILTIN[0].0,
-        ("", ColorScheme::Light) => BUILTIN[1].0,
-        (chosen, _) => chosen,
+/// The Tema `shell.toml`'s `theme` chooses: none chosen is the first built-in, Koema Escuro.
+pub fn chosen(theme: &str) -> &str {
+    match theme {
+        "" => BUILTIN[0].0,
+        chosen => chosen,
     }
 }
 
@@ -317,6 +396,8 @@ pub struct Tema {
     /// What the `-koema-` declarations say, by element.
     pub blurs: HashMap<String, Blur>,
     pub start_symbol: StartSymbol,
+    /// Claro ou escuro, by `-koema-color-scheme`: dark for a Tema that says nothing.
+    pub scheme: ColorScheme,
 }
 
 /// The Tema `chosen`, a built-in's name or a CSS file's path in `dir`'s `themes/`, read and
@@ -338,6 +419,7 @@ pub fn read(dir: &Path, chosen: &str) -> Result<Tema, Vec<FileError>> {
             (file, css)
         }
     };
+    let scheme = declared_scheme(&css).unwrap_or_default();
     // out before GTK's check, which takes them for errors
     let (css, blurs, symbol, mut errors) = extract(&file, &css);
     errors.extend(css_errors(&file, &css));
@@ -355,6 +437,7 @@ pub fn read(dir: &Path, chosen: &str) -> Result<Tema, Vec<FileError>> {
         css,
         blurs,
         start_symbol,
+        scheme,
     })
 }
 
@@ -362,27 +445,31 @@ pub fn read(dir: &Path, chosen: &str) -> Result<Tema, Vec<FileError>> {
 /// and no Desfoque or Vidro Líquido; the text of any Tema grows with the text scale. A Tema that
 /// is a file of the user's is theirs to make legible, and only its text grows.
 pub fn read_with(dir: &Path, chosen: &str, accessibility: &Accessibility) -> Result<Tema, Vec<FileError>> {
+    read_in(dir, chosen, accessibility, &Motion::default())
+}
+
+/// [`read_with`] at the speed of the animations: the times of the transitions and animations of
+/// any Tema, built-in or the user's, are divided by it.
+pub fn read_in(
+    dir: &Path,
+    chosen: &str,
+    accessibility: &Accessibility,
+    motion: &Motion,
+) -> Result<Tema, Vec<FileError>> {
     let mut tema = read(dir, chosen)?;
-    let scheme = BUILTIN
-        .iter()
-        .position(|(name, _, _)| *name == chosen)
-        .map(|i| match i {
-            0 => ColorScheme::Dark,
-            _ => ColorScheme::Light,
-        });
-    if let (true, Some(scheme)) = (accessibility.high_contrast, scheme) {
-        tema.css = crate::accessibility::high_contrast(&tema.css, scheme);
+    let builtin = BUILTIN.iter().any(|(name, _, _)| *name == chosen);
+    if accessibility.high_contrast && builtin {
+        tema.css = crate::accessibility::high_contrast(&tema.css, tema.scheme);
         tema.blurs.clear();
     }
     tema.css = crate::accessibility::scale_text(&tema.css, accessibility.text_scale);
+    tema.css = crate::accessibility::scale_motion(&tema.css, motion.speed);
     Ok(tema)
 }
 
 /// The file of the Tema `chosen`, `None` for a built-in.
 fn file(dir: &Path, chosen: &str) -> Option<PathBuf> {
-    // an absolute path replaces the directory
-    let builtin = BUILTIN.iter().any(|(name, _, _)| *name == chosen);
-    (!builtin).then(|| dir.join(THEMES_DIR).join(chosen))
+    koema_config::shell::theme_file(dir, chosen)
 }
 
 /// The Temas there are to choose: the built-ins, then the CSS files right in `dir`'s `themes/`,
@@ -517,6 +604,15 @@ fn extract(file: &Path, css: &str) -> (String, HashMap<String, Blur>, Option<Str
                     let (property, value) = declaration.split_once(':').unwrap_or((&declaration, ""));
                     let (property, value) = (property.trim(), value.trim());
                     let declared = match (depth, elements(&selector)) {
+                        // what it says is read by `declared_scheme`, which Koema Comp uses too
+                        (1, _) if property == COLOR_SCHEME_PROPERTY => {
+                            ColorScheme::parse(value).map(|_| ()).ok_or_else(|| {
+                                format!(
+                                    "{} {value}",
+                                    gettext("o claro ou escuro de um Tema é light ou dark:")
+                                )
+                            })
+                        }
                         (1, _) if property == START_SYMBOL && selector == ".taskbar-start-button" => {
                             url(value)
                                 .map(|path| symbol = Some(path.to_owned()))
@@ -606,6 +702,7 @@ struct Declared {
     corner_radius: u32,
     glass: bool,
     parts: Glass,
+    tone: Tone,
 }
 
 impl Declared {
@@ -615,6 +712,7 @@ impl Declared {
             strength: self.strength.unwrap_or(unset),
             corner_radius: self.corner_radius,
             glass: self.glass.then_some(self.parts),
+            tone: self.tone,
         }
     }
 }
@@ -662,6 +760,20 @@ fn declare(
         "-koema-blur-corner-radius" => {
             let radius = px(noop("o raio dos cantos é um número inteiro de px, como 12px:"))?;
             Box::new(move |d| d.corner_radius = radius)
+        }
+        "-koema-blur-luminance" => {
+            let luminance = fraction(noop("o alvo de luminosidade do Desfoque é um número de 0 a 1:"))?;
+            Box::new(move |d| d.tone.luminance = luminance)
+        }
+        "-koema-blur-luminance-strength" => {
+            let strength = fraction(noop("a força da luminosidade do Desfoque é um número de 0 a 1:"))?;
+            Box::new(move |d| d.tone.strength = strength)
+        }
+        "-koema-blur-saturation" => {
+            let saturation = (value.parse::<f64>().ok())
+                .filter(|saturation| (0.0..=Tone::MAX_SATURATION).contains(saturation))
+                .ok_or_else(|| invalid(noop("a saturação do Desfoque é um número de 0 a 2:")))?;
+            Box::new(move |d| d.tone.saturation = saturation)
         }
         "-koema-glass" => {
             let on = match value {

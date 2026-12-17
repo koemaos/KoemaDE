@@ -16,9 +16,10 @@ pub const ID: &str = "impressoras";
 pub fn page() -> Page {
     Page {
         id: ID,
-        group: gettext("Sistema"),
+        group: gettext("Dispositivos"),
         icon: "printer-symbolic",
         name: gettext("Impressoras"),
+        about: gettext("As impressoras do computador e da sua rede."),
         settings: Vec::new(),
         preview: None,
         tiling: None,

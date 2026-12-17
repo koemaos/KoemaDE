@@ -17,6 +17,7 @@ pub fn page() -> Page {
         group: gettext("Sistema"),
         icon: "preferences-system-time-symbolic",
         name: gettext("Data e hora"),
+        about: gettext("A data, a hora e o fuso horário."),
         settings: Vec::new(),
         preview: None,
         tiling: None,

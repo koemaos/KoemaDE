@@ -5,7 +5,10 @@
 //! None of this was seen on a real notebook: the machine it was written on has no such screen.
 
 pub mod ddc;
+pub mod night;
 pub mod system;
+pub mod view;
+pub mod widget;
 
 use gettextrs::gettext;
 

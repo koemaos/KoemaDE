@@ -1,0 +1,24 @@
+[package]
+name = "koema-flatpak"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+gettext-rs = { version = "0.8.0", features = ["gettext-system"] }
+# Files, SHA-1 of the keys (glib::Checksum), key files and child processes; the versions koema-appimage
+# already uses. No GTK here, and no libflatpak: only `koema-flatpak-ajudante` links that.
+gio = "0.22.11"
+glib = { version = "0.22.11", features = ["v2_68"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+[[bin]]
+name = "koema-flatpak-ajudante"
+path = "src/bin/koema-flatpak-ajudante/main.rs"
+
+[dev-dependencies]
+proptest.workspace = true
+# What `koema_loja::catalog` makes of what Flathub gives (tests/catalogo.rs).
+koema-loja = { path = "../koema-loja" }

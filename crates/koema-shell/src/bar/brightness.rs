@@ -13,7 +13,16 @@ use std::{
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, prelude::*};
-use koema_shell::brightness::{self, MIN_PERCENT, ddc, system::Source};
+use koema_shell::brightness::{
+    self, MIN_PERCENT, ddc,
+    system::Source,
+    view::{island_brightness, show_brightness},
+    widget,
+};
+
+use super::panel::{self, Panels};
+
+mod content;
 
 /// How often the kernel's folder is read while a row is on screen: the notebook's own keys
 /// change the brightness without a word to anyone.
@@ -85,6 +94,66 @@ impl Brightnesses {
             shown = shown.max(to.clamp(MIN_PERCENT, 100));
         }
         Some(koema_shell::osd::brightness(shown))
+    }
+
+    /// Reads the folder of backlights once a second while `widget` lives: the notebook's own keys
+    /// change the brightness without a word to anyone.
+    fn follows(&self, widget: &impl IsA<gtk::Widget>) {
+        let (weak, source) = (
+            widget.upcast_ref::<gtk::Widget>().downgrade(),
+            self.source.clone(),
+        );
+        glib::timeout_add_local(READ_EVERY, move || {
+            if weak.upgrade().is_none() {
+                return glib::ControlFlow::Break;
+            }
+            source.read();
+            glib::ControlFlow::Continue
+        });
+    }
+
+    /// A new view of the Ilha's brightness, showing the screen the system dims now and at each
+    /// change until it goes. A click opens the Painel below it; the wheel changes the brightness
+    /// by the rule of the brightness keys, 5% a step, and shows no Indicador: the Widget's own
+    /// figure is what it did.
+    pub fn view(&self, panels: &Panels) -> gtk::Button {
+        // the rows of the Painéis and views closed since go now
+        let source = self.source.clone();
+        self.rows.borrow_mut().retain(|show| show(&source));
+        self.source.refresh();
+        let button = island_brightness(&widget::shown(self.source.shown().as_ref()));
+        let show = {
+            let button = button.downgrade();
+            move |source: &Source| match button.upgrade() {
+                Some(button) => {
+                    show_brightness(&button, &widget::shown(source.shown().as_ref()));
+                    true
+                }
+                None => false,
+            }
+        };
+        self.rows.borrow_mut().push(Box::new(show));
+        self.follows(&button);
+        let scroll = gtk::EventControllerScroll::new(
+            gtk::EventControllerScrollFlags::VERTICAL | gtk::EventControllerScrollFlags::DISCRETE,
+        );
+        let source = self.source.clone();
+        scroll.connect_scroll(move |_, _, steps| {
+            // up is the negative way, as GTK counts them
+            for _ in 0..steps.abs().round().min(20.0) as u32 {
+                source.key(steps < 0.0);
+            }
+            glib::Propagation::Stop
+        });
+        button.add_controller(scroll);
+        let (brightnesses, panels) = (self.clone(), panels.clone());
+        button.connect_clicked(move |button| {
+            let name = gettext("Brilho");
+            panels.toggle(button.upcast_ref(), panel::WIDGET_PANEL, &name, || {
+                brightnesses.panel(&panels)
+            });
+        });
+        button
     }
 
     /// The rows of the brightness, made when the Painel opens: the screen the system dims, if

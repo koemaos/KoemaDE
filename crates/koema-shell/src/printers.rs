@@ -411,6 +411,21 @@ impl Client {
         Ok(read_jobs(&answer, ""))
     }
 
+    /// The name of job `id` on `printer`, asked of the job itself: a list of jobs answers a job
+    /// that CUPS no longer has in memory from a lighter record, which can lack the name.
+    pub fn job_name(&self, printer: &str, id: i32) -> Result<String, Error> {
+        let mut request = self.request(ipp::OP_GET_JOB_ATTRIBUTES);
+        request.string(TAG_URI, "printer-uri", &printer_uri(printer));
+        request.int(ipp::TAG_INTEGER, "job-id", id);
+        request.keywords("requested-attributes", &["job-name"]);
+        let answer = self.call(request, &queue_path(printer), &[])?;
+        Ok(answer
+            .find(GROUP_JOB, "job-name")
+            .and_then(|name| name.str())
+            .map(|name| cut(name, MAX_TEXT))
+            .unwrap_or_default())
+    }
+
     /// Cancels job `id`: CUPS lets the owner do it without asking anyone.
     pub fn cancel(&self, printer: &str, id: i32) -> Result<(), Error> {
         let mut request = self.request(ipp::OP_CANCEL_JOB);
@@ -604,7 +619,7 @@ pub struct Snapshot {
     pub printers: Vec<Printer>,
     /// The jobs not done of each printer, by its name, only the ones that have any.
     pub jobs: Vec<(String, Vec<Job>)>,
-    /// The name the print dialog starts on ([`effective_default`]).
+    /// The name of the default printer ([`effective_default`]); none when there is none.
     pub default: Option<String>,
 }
 
@@ -686,8 +701,9 @@ pub fn set_user_default(file: &Path, name: &str) -> std::io::Result<()> {
     })
 }
 
-/// The printer the print dialog starts on: the user's own choice if the queue still exists, else
-/// the server's, else the first.
+/// The printer that is the default: the user's own choice if the queue still exists, else the
+/// server's, else none. CUPS with no default says so (`lpstat -d`: "no system default
+/// destination"), and a queue is not the default only for being the first.
 pub fn effective_default<'a>(
     printers: &'a [Printer],
     user: Option<&str>,
@@ -697,6 +713,5 @@ pub fn effective_default<'a>(
         .into_iter()
         .flatten()
         .find_map(|name| printers.iter().find(|p| p.name == name))
-        .or(printers.first())
         .map(|p| p.name.as_str())
 }

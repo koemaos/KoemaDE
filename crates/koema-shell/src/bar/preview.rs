@@ -3,8 +3,8 @@
 //! click on one brings its window; its X closes the window. It takes no keyboard and no click
 //! outside it: it goes when the pointer leaves it and the icon.
 //!
-//! The pictures are koemaWM's (`koema_shell_v1.capture_toplevel`); none is asked for while no
-//! preview is shown. A window koemaWM cannot picture shows the app's icon instead.
+//! The pictures are Koema Comp's (`koema_shell_v1.capture_toplevel`); none is asked for while no
+//! preview is shown. A window Koema Comp cannot picture shows the app's icon instead.
 
 use std::{cell::RefCell, rc::Rc, time::Duration};
 
@@ -12,7 +12,7 @@ use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, prelude::*};
 use wayland_client::Proxy;
 
-use crate::koemawm::{Handle, Koemawm, ListedWindow, PictureRoom};
+use crate::koema_comp::{Handle, KoemaComp, ListedWindow, PictureRoom};
 
 /// How long the pointer rests on an icon before its preview shows.
 const OPENS_AFTER: Duration = Duration::from_millis(400);
@@ -24,7 +24,7 @@ const TAKEN_EVERY: Duration = Duration::from_millis(200);
 const ROOM: (i32, i32) = (240, 150);
 
 pub struct Preview {
-    koemawm: Rc<Koemawm>,
+    koema_comp: Rc<KoemaComp>,
     state: RefCell<State>,
 }
 
@@ -60,9 +60,9 @@ struct Entry {
 }
 
 impl Preview {
-    pub fn new(koemawm: Rc<Koemawm>) -> Rc<Self> {
+    pub fn new(koema_comp: Rc<KoemaComp>) -> Rc<Self> {
         Rc::new(Self {
-            koemawm,
+            koema_comp,
             state: RefCell::default(),
         })
     }
@@ -70,8 +70,8 @@ impl Preview {
     /// Makes the pointer resting on `button`, the icon of `windows` on a bar, show their preview,
     /// with `icon` for a window not pictured. A click on the button takes the preview down.
     pub fn watch(self: &Rc<Self>, button: &gtk::Button, windows: &[Handle], icon: Option<&gio::Icon>) {
-        // with a koemaWM that takes no pictures, the icon keeps its tooltip and that is all
-        if windows.is_empty() || !self.koemawm.takes_pictures() {
+        // with a Koema Comp that takes no pictures, the icon keeps its tooltip and that is all
+        if windows.is_empty() || !self.koema_comp.takes_pictures() {
             return;
         }
         // the preview says the same, with the windows' titles
@@ -169,7 +169,7 @@ impl Preview {
         }
     }
 
-    /// Takes the preview down and lets its pictures go; nothing more is asked of koemaWM.
+    /// Takes the preview down and lets its pictures go; nothing more is asked of Koema Comp.
     pub fn close(&self) {
         // taken out before GTK reports it closed, to whoever then reads the state
         let open = {
@@ -265,7 +265,7 @@ impl Preview {
         });
         // the titles before it shows, for it to show at its size; read before the refresh, which
         // reads the pictures that came from the same place
-        let listed = self.koemawm.received.borrow().windows();
+        let listed = self.koema_comp.received.borrow().windows();
         self.refresh(&listed);
         if self.state.borrow().open.is_some() {
             popover.popup();
@@ -406,11 +406,11 @@ impl Preview {
         let (weak, to) = (Rc::downgrade(self), window.clone());
         button.connect_clicked(move |_| {
             if let Some(preview) = weak.upgrade() {
-                // closed first: opened from the keyboard, it holds it, and koemaWM would give it
+                // closed first: opened from the keyboard, it holds it, and Koema Comp would give it
                 // back to the bar, not to the window, once it closed
                 preview.close();
-                to.activate(&preview.koemawm.seat);
-                preview.koemawm.flush();
+                to.activate(&preview.koema_comp.seat);
+                preview.koema_comp.flush();
             }
         });
         let close = gtk::Button::builder()
@@ -423,14 +423,14 @@ impl Preview {
         close.connect_clicked(move |_| {
             if let Some(preview) = weak.upgrade() {
                 to.close();
-                preview.koemawm.flush();
+                preview.koema_comp.flush();
             }
         });
         let view = gtk::Overlay::builder().child(&button).build();
         view.add_overlay(&close);
         Entry {
             window: window.clone(),
-            room: self.koemawm.picture_room(ROOM.0, ROOM.1),
+            room: self.koema_comp.picture_room(ROOM.0, ROOM.1),
             view,
             button,
             close,
@@ -440,12 +440,12 @@ impl Preview {
         }
     }
 
-    /// Asks koemaWM for each window's picture again, unless the one before is still to come.
+    /// Asks Koema Comp for each window's picture again, unless the one before is still to come.
     fn take(&self) {
         if let Some(open) = &mut self.state.borrow_mut().open {
             for entry in &mut open.entries {
                 if let Some(room) = &mut entry.room {
-                    self.koemawm.picture(room, &entry.window);
+                    self.koema_comp.picture(room, &entry.window);
                 }
             }
         }
@@ -495,7 +495,11 @@ impl Preview {
                 true => entry.button.add_css_class("active"),
                 false => entry.button.remove_css_class("active"),
             }
-            match entry.room.as_mut().and_then(|room| self.koemawm.pictured(room)) {
+            match entry
+                .room
+                .as_mut()
+                .and_then(|room| self.koema_comp.pictured(room))
+            {
                 Some(Some(texture)) => {
                     entry.picture.set_paintable(Some(&texture));
                     entry.shown.set_visible_child_name("picture");

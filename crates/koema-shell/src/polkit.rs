@@ -60,7 +60,7 @@ impl Request {
         details.truncate(MAX_DETAILS);
         Some(Self {
             action_id: plain(&action_id, MAX_ACTION),
-            message: plain(&message, MAX_MESSAGE),
+            message: own_words(&action_id).unwrap_or_else(|| plain(&message, MAX_MESSAGE)),
             icon: Some(icon).filter(|icon| safe_icon(icon)),
             details,
             cookie,
@@ -70,6 +70,39 @@ impl Request {
                 .collect(),
         })
     }
+}
+
+/// The actions the Painel and the Koema Shell ask for themselves that polkitd words in English in a
+/// Portuguese session, worded in the session's language by their `action_id` (never by the message).
+/// polkitd words an action from the translations of the action's own policy file: `malcontent`'s says
+/// `pt-BR` and polkitd looks for `pt_BR`, so the Controle parental asked in English, and NetworkManager's
+/// has no Portuguese at all. Every other action keeps what polkitd sent.
+fn own_words(action_id: &str) -> Option<String> {
+    Some(match action_id {
+        "com.endlessm.ParentalControls.AppFilter.ChangeAny" => {
+            gettext("É preciso a senha de administrador para mudar os limites de outra conta.")
+        }
+        "com.endlessm.ParentalControls.AppFilter.ChangeOwn" => {
+            gettext("É preciso a senha de administrador para mudar os limites da sua conta.")
+        }
+        "com.endlessm.ParentalControls.AppFilter.ReadAny" => {
+            gettext("É preciso a senha de administrador para ver os limites de outra conta.")
+        }
+        "com.endlessm.ParentalControls.AppFilter.ReadOwn" => {
+            gettext("É preciso a senha de administrador para ver os limites da sua conta.")
+        }
+        "org.freedesktop.NetworkManager.network-control" => {
+            gettext("É preciso a senha de administrador para ligar ou desligar uma conexão de rede.")
+        }
+        "org.freedesktop.NetworkManager.settings.modify.own"
+        | "org.freedesktop.NetworkManager.settings.modify.system" => {
+            gettext("É preciso a senha de administrador para mudar uma conexão de rede.")
+        }
+        "org.freedesktop.NetworkManager.wifi.scan" => {
+            gettext("É preciso a senha de administrador para procurar redes Wi-Fi.")
+        }
+        _ => return None,
+    })
 }
 
 /// The user this session runs as.
@@ -85,7 +118,7 @@ pub fn first_uid(uids: &[u32], own: u32) -> Option<u32> {
         .or(uids.first().copied())
 }
 
-/// Whether `desktops` (`XDG_CURRENT_DESKTOP`) is the Koema's session: koemaWM sets it only there.
+/// Whether `desktops` (`XDG_CURRENT_DESKTOP`) is the Koema's session: Koema Comp sets it only there.
 pub fn in_koema(desktops: Option<&str>) -> bool {
     desktops.is_some_and(|desktops| desktops.split(':').any(|desktop| desktop == "Koema"))
 }

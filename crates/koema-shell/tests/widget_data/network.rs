@@ -258,10 +258,13 @@ fn the_wifi_off_blocked_missing_or_the_service_absent() {
     assert_eq!(absent.status, "O serviço de rede não está rodando");
     assert_eq!(absent.tooltip, "Rede: O serviço de rede não está rodando");
     assert_eq!(absent.icons[0], "network-offline-symbolic");
+    // no connection of any kind, which alto contraste draws in the colour of the text; not the Wi-Fi
+    // that is off or the cable that is in use
+    assert!(absent.offline());
 
     let off = present(Wifi::Off { blocked: false }, Primary::None);
     let shown_off = shown(&off, FREE, None);
-    assert!(shown_off.available && shown_off.switchable && !shown_off.on);
+    assert!(shown_off.available && shown_off.switchable && !shown_off.on && !shown_off.offline());
     assert_eq!(
         (shown_off.status.as_str(), shown_off.tooltip.as_str()),
         ("Desligado", "Wi-Fi desligado")

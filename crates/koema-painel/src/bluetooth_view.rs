@@ -1,5 +1,5 @@
-//! The Bluetooth page's view over BlueZ, as [`koema_shell::bluetooth::dbus`] follows it and
-//! [`koema_shell::bluetooth`] says what to show: the switch, the paired devices with their
+//! The Bluetooth page over BlueZ, as [`koema_shell::bluetooth::dbus`] follows it and
+//! [`koema_shell::bluetooth`] says what to show: the switch; the paired devices with their
 //! details (kind, address, battery), a button that connects or disconnects each, and Esquecer
 //! with a question first. A control is in one of three states: the service is absent (dimmed,
 //! saying so), the action is free, or it would ask an administrator's password; BlueZ has no
@@ -7,12 +7,11 @@
 //!
 //! While the page is shown the Painel is BlueZ's agent: it looks for devices, lists the ones not
 //! paired (the nameless left out), pairs the one clicked and asks what BlueZ asks of the user (a
-//! code to compare, a PIN, a passkey) in a question of its own above the lists. The source ends
+//! code to compare, a PIN, a passkey) in a question of its own under the switch. The source ends
 //! all of it when the page is not shown any more.
 //!
 //! Everything from outside (a device's name, an error) is shown as plain text, cut. What is typed
 //! for a PIN is nowhere but in its field, which is emptied whenever the question goes.
-
 use std::{
     cell::{Cell, RefCell},
     rc::{Rc, Weak},
@@ -22,27 +21,32 @@ use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, pango, prelude::*};
 use koema_shell::bluetooth::{Asking, DeviceShown, NearbyShown, Question, Shown, dbus::Source};
 
-use crate::network_view::{card, escape, head, note, secret_line, set_dimmed, status_label};
+use crate::{
+    layout::{self, Group, Line},
+    network_view::{escape, note, secret_line},
+    service::{self, ServiceLine},
+};
 
 struct View {
     source: Source,
-    card: gtk::Box,
-    status: gtk::Label,
+    /// The switch's line: its status where its description is, and what BlueZ says went wrong.
+    line: ServiceLine,
     switch: gtk::Switch,
     /// Set while the switch is given what BlueZ says, which its handler must not send.
     updating: Cell<bool>,
     error: gtk::Label,
-    nothing: gtk::Label,
-    list: gtk::Box,
+    /// The section of the paired devices, there while Bluetooth is on, and its card.
+    devices: (gtk::Box, Group),
+    /// "Nenhum aparelho pareado", shown while it is on and there is none.
+    nothing: Line,
     /// The devices listed, by path, made anew only when the devices change.
     rows: RefCell<Vec<Row>>,
     forget: Forget,
     /// What BlueZ asks of the user while pairing.
     ask: Ask,
-    /// "Aparelhos por perto": shown while the page looks for devices.
-    nearby: gtk::Box,
-    nearby_note: gtk::Label,
-    nearby_list: gtk::Box,
+    /// "Aparelhos por perto", shown while the page looks for devices, and its card.
+    nearby: (gtk::Box, Group),
+    nearby_note: Line,
     /// The found devices listed, in the order they were found: one that comes is added, one that
     /// goes is taken away, and the others stay as they are, so the keyboard stays where it is.
     nearby_rows: RefCell<Vec<NearbyRow>>,
@@ -73,6 +77,8 @@ struct Ask {
 /// A device in the list: its name and details, and the buttons.
 struct Row {
     path: String,
+    root: gtk::Box,
+    icon: Option<gtk::Image>,
     name: gtk::Label,
     details: gtk::Label,
     connect: gtk::Button,
@@ -89,7 +95,17 @@ struct Forget {
     asked: RefCell<Option<String>>,
 }
 
-/// Puts the page on `column`, following BlueZ on `system_bus`; without one, the service is
+/// The icon of a device: its own (BlueZ gives an Adwaita name without the suffix), else Bluetooth's.
+fn device_icon(image: &gtk::Image, icon: &str) {
+    let own = format!("{icon}-symbolic");
+    image.set_from_gicon(&gio::ThemedIcon::from_names(&[
+        own.as_str(),
+        "bluetooth-symbolic",
+        "network-bluetooth-symbolic",
+    ]));
+}
+
+/// Puts the sections on `column`, following BlueZ on `system_bus`; without one, the service is
 /// absent.
 pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
     let view = Rc::new_cyclic(|weak: &Weak<View>| {
@@ -101,26 +117,18 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
                     view.refresh();
                 }
             }),
-            card: card(),
-            status: status_label(),
+            // what it says is the status the source gives
+            line: ServiceLine::new("bluetooth-symbolic", &gettext("Bluetooth"), ""),
             switch: gtk::Switch::builder().valign(gtk::Align::Center).build(),
             updating: Cell::new(false),
             error: crate::network_view::wrapped(),
-            nothing: gtk::Label::builder()
-                .label(gettext("Nenhum aparelho pareado"))
-                .xalign(0.0)
-                .visible(false)
-                .build(),
-            list: gtk::Box::new(gtk::Orientation::Vertical, 8),
+            devices: layout::section(&gettext("Aparelhos pareados")),
+            nothing: service::item(None, &gettext("Nenhum aparelho pareado"), ""),
             rows: RefCell::default(),
             forget: Forget::new(),
             ask: Ask::new(),
-            nearby: gtk::Box::new(gtk::Orientation::Vertical, 8),
-            nearby_note: gtk::Label::builder()
-                .label(gettext("Procurando aparelhos…"))
-                .xalign(0.0)
-                .build(),
-            nearby_list: gtk::Box::new(gtk::Orientation::Vertical, 8),
+            nearby: layout::section(&gettext("Aparelhos por perto")),
+            nearby_note: service::item(None, &gettext("Procurando aparelhos…"), ""),
             nearby_rows: RefCell::default(),
         }
     });
@@ -144,6 +152,7 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
 
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
+        let (section, group) = layout::section(&gettext("Bluetooth"));
         let name = gettext("Bluetooth");
         self.switch
             .update_property(&[gtk::accessible::Property::Label(&name)]);
@@ -157,33 +166,27 @@ impl View {
                 }
             }
         ));
-        self.card.append(&head(
-            "bluetooth-symbolic",
-            &name,
-            &self.status,
-            Some(&self.switch),
-        ));
-        self.card.append(&self.error);
+        self.line.switch(&self.switch);
+        self.line.line.text.append(&self.error);
+        group.append(self.line.root());
+        // what BlueZ asks of the user, under the switch
         self.ask.build(self);
-        self.card.append(&self.ask.root);
-        self.nothing.add_css_class("card-description");
-        self.card.append(&self.nothing);
-        self.card.append(&self.list);
+        group.append(&self.ask.root);
+        column.append(&section);
+
+        let group = &self.devices.1;
+        self.nothing.root.set_visible(false);
+        group.append(&self.nothing.root);
+        // the question about forgetting is under the card
         self.forget.build(self);
-        self.card.append(&self.forget.root);
-        let title = gtk::Label::builder()
-            .label(gettext("Aparelhos por perto"))
-            .xalign(0.0)
-            .ellipsize(pango::EllipsizeMode::End)
-            .build();
-        title.add_css_class("card-name");
-        self.nearby_note.add_css_class("card-description");
-        self.nearby.set_visible(false);
-        self.nearby.append(&title);
-        self.nearby.append(&self.nearby_note);
-        self.nearby.append(&self.nearby_list);
-        self.card.append(&self.nearby);
-        column.append(&self.card);
+        self.forget.root.add_css_class("card");
+        self.devices.0.append(&self.forget.root);
+        self.devices.0.set_visible(false);
+        column.append(&self.devices.0);
+
+        self.nearby.1.append(&self.nearby_note.root);
+        self.nearby.0.set_visible(false);
+        column.append(&self.nearby.0);
     }
 
     /// Shows what the source has now.
@@ -196,7 +199,7 @@ impl View {
     /// The found devices: one that came is added at the end, one that went is taken away, and
     /// the others are not touched, so that the keyboard does not jump while BlueZ finds more.
     fn show_nearby(self: &Rc<Self>, nearby: &[NearbyShown]) {
-        self.nearby.set_visible(self.source.attending());
+        self.nearby.0.set_visible(self.source.attending());
         let mut rows = self.nearby_rows.borrow_mut();
         let gone: Vec<usize> = (0..rows.len())
             .filter(|&at| !nearby.iter().any(|device| device.path == rows[at].path))
@@ -204,7 +207,7 @@ impl View {
         for at in gone.into_iter().rev() {
             let row = rows.remove(at);
             let focused = row.pair.is_focus();
-            self.nearby_list.remove(&row.root);
+            self.nearby.1.remove(&row.root);
             if focused {
                 // the next device, or the one before it, or the switch
                 match rows.get(at).or_else(|| rows.last()) {
@@ -223,26 +226,19 @@ impl View {
                 row.show(device);
             }
         }
-        self.nearby_note.set_visible(rows.is_empty());
+        self.nearby_note.root.set_visible(rows.is_empty());
     }
 
     fn nearby_row(self: &Rc<Self>, path: &str) -> NearbyRow {
-        let name = gtk::Label::builder()
-            .hexpand(true)
-            .xalign(0.0)
-            .use_markup(false)
-            .ellipsize(pango::EllipsizeMode::End)
-            .build();
+        let line = service::item(Some("bluetooth-symbolic"), "", "");
+        line.name.set_use_markup(false);
+        line.name.set_ellipsize(pango::EllipsizeMode::End);
+        line.description.set_use_markup(false);
+        // a label as the child, so that the accessible name is the one given in `show`
         let pair = gtk::Button::builder().child(&gtk::Label::new(None)).build();
-        let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        line.append(&name);
-        line.append(&pair);
-        let details = status_label();
-        details.set_use_markup(false);
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        root.append(&line);
-        root.append(&details);
-        self.nearby_list.append(&root);
+        pair.set_valign(gtk::Align::Center);
+        line.end.append(&pair);
+        self.nearby.1.append(&line.root);
         pair.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
@@ -252,9 +248,9 @@ impl View {
         ));
         NearbyRow {
             path: path.to_owned(),
-            root,
-            name,
-            details,
+            root: line.root,
+            name: line.name,
+            details: line.description,
             pair,
         }
     }
@@ -311,16 +307,20 @@ impl View {
         self.updating.set(true);
         self.switch.set_active(shown.on);
         self.updating.set(false);
-        self.switch.set_sensitive(shown.switchable);
+        // without an adapter to switch, the line is dimmed and its status says why
+        self.line.describe(&shown.status);
+        self.line
+            .unavailable((!shown.available).then_some(shown.status.as_str()));
+        self.switch.set_sensitive(shown.available && shown.switchable);
         let why = (!shown.switchable).then_some(shown.status.as_str());
         self.switch.set_tooltip_text(why);
         self.switch
             .update_property(&[gtk::accessible::Property::Description(why.unwrap_or_default())]);
-        // without an adapter to switch, the card is dimmed and its status says why
-        set_dimmed(&self.card, !shown.available);
-        self.status.set_label(&shown.status);
         note(&self.error, shown.error.as_deref());
-        self.nothing.set_visible(shown.on && shown.devices.is_empty());
+        self.devices.0.set_visible(shown.on);
+        self.nothing
+            .root
+            .set_visible(shown.on && shown.devices.is_empty());
 
         // the question goes when its device does
         let asked = self.forget.asked.borrow().clone();
@@ -340,8 +340,8 @@ impl View {
                 .zip(devices)
                 .all(|(row, device)| row.path == device.path);
         if !same {
-            while let Some(child) = self.list.first_child() {
-                self.list.remove(&child);
+            for row in rows.drain(..) {
+                self.devices.1.remove(&row.root);
             }
             *rows = (devices.iter()).map(|device| self.row(&device.path)).collect();
         }
@@ -351,28 +351,20 @@ impl View {
     }
 
     fn row(self: &Rc<Self>, path: &str) -> Row {
-        let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let name = gtk::Label::builder()
-            .hexpand(true)
-            .xalign(0.0)
-            .use_markup(false)
-            .ellipsize(pango::EllipsizeMode::End)
-            .build();
-        // a label as the child, so that the accessible name is the one given below, not the label
+        let line = service::item(Some("bluetooth-symbolic"), "", "");
+        line.name.set_use_markup(false);
+        line.name.set_ellipsize(pango::EllipsizeMode::End);
+        line.description.set_use_markup(false);
+        // a label as the child, so that the accessible name is the one given in `show`
         let connect = gtk::Button::builder().child(&gtk::Label::new(None)).build();
         let forget = gtk::Button::builder()
             .child(&gtk::Label::new(Some(&gettext("Esquecer"))))
             .build();
-        forget.add_css_class("flat");
-        line.append(&name);
-        line.append(&connect);
-        line.append(&forget);
-        let details = status_label();
-        details.set_use_markup(false);
-        let row = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        row.append(&line);
-        row.append(&details);
-        self.list.append(&row);
+        connect.set_valign(gtk::Align::Center);
+        forget.set_valign(gtk::Align::Center);
+        line.end.append(&connect);
+        line.end.append(&forget);
+        self.devices.1.append(&line.root);
         connect.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
@@ -389,8 +381,10 @@ impl View {
         ));
         Row {
             path: path.to_owned(),
-            name,
-            details,
+            root: line.root,
+            icon: line.icon,
+            name: line.name,
+            details: line.description,
             connect,
             forget,
         }
@@ -428,6 +422,7 @@ impl NearbyRow {
         // plain text, whatever the name has in it
         self.name.set_label(&device.name);
         self.details.set_label(&device.kind);
+        self.details.set_visible(!device.kind.is_empty());
         let (label, accessible) = if device.pairing {
             (device.state.clone(), device.state.clone())
         } else {
@@ -448,6 +443,9 @@ impl NearbyRow {
 
 impl Row {
     fn show(&self, device: &DeviceShown) {
+        if let Some(icon) = &self.icon {
+            device_icon(icon, &device.icon);
+        }
         // plain text, whatever the name has in it
         self.name.set_label(&device.name);
         let summary = device.details.summary();
@@ -457,6 +455,7 @@ impl Row {
             format!("{} · {summary}", device.state)
         };
         self.details.set_label(&line);
+        self.details.set_visible(!line.is_empty());
         self.details.set_tooltip_text(Some(&line));
         // the button says what a click does; while it is tried, what is being done
         let (label, accessible) = match (device.trying, device.connected) {

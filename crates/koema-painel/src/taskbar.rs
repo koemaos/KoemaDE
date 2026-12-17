@@ -30,9 +30,10 @@ pub fn page_among(dir: &Path, installed: &[gio::AppInfo]) -> Page {
     ];
     Page {
         id: ID,
-        group: gettext("Koema Shell"),
+        group: gettext("Personalização"),
         icon: "user-desktop-symbolic",
         name: gettext("Barra de Tarefas"),
+        about: gettext("A barra no pé da tela: os aplicativos fixados, o relógio e o tamanho dela."),
         settings: vec![
             pinned_apps(dir, installed),
             shell.setting(
@@ -85,6 +86,7 @@ pub fn page_among(dir: &Path, installed: &[gio::AppInfo]) -> Page {
         preview: Some(preview(dir, installed)),
         tiling: None,
     }
+    .in_sections(vec![(0, gettext("Aplicativos")), (1, gettext("A barra"))])
 }
 
 /// `pinned.toml`'s `apps`, which is no `koema_config` model: its default is the apps installed.
@@ -110,5 +112,6 @@ fn pinned_apps(dir: &Path, installed: &[gio::AppInfo]) -> Setting {
         dimmed,
         error,
         section: None,
+        hidden: false,
     }
 }

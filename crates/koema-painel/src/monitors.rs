@@ -1,9 +1,9 @@
-//! The Monitores page: koemaWM's answers say which monitors are plugged in and what each
-//! offers, `koemawm.toml`'s `[[arrangement]]` says how they are laid out. The page writes the
+//! The Monitores page: Koema Comp's answers say which monitors are plugged in and what each
+//! offers, `koema-comp.toml`'s `[[arrangement]]` says how they are laid out. The page writes the
 //! set's entry whole. Unlike the other pages it has no option cards: its view
 //! (`src/monitors_view.rs`) draws [`Monitors`] and gives it each [`Change`].
 //!
-//! Positions and sizes are integer logical pixels, as koemaWM lays monitors out
+//! Positions and sizes are integer logical pixels, as Koema Comp lays monitors out
 //! ([`logical_size`]), so a monitor that touches another never overlaps it on screen.
 
 use std::{
@@ -14,7 +14,7 @@ use std::{
 use gettextrs::gettext;
 use koema_config::{
     FileError, Model,
-    koemawm::{Arrangement, Koemawm, Mode, Monitor, MonitorId, logical_size, turned},
+    koema_comp::{Arrangement, KoemaComp, Mode, Monitor, MonitorId, logical_size, turned},
     toml_edit::{ArrayOfTables, Item, Table},
 };
 use serde::{Deserialize, Deserializer};
@@ -37,37 +37,41 @@ fn confirmation() -> Duration {
 const ARRANGEMENT: &[&str] = &["arrangement"];
 /// The drawing's room around the monitors, in its pixels.
 const MARGIN: f64 = 16.0;
+/// How far down a monitor's drawing its own two lines of text (its name and its resolution, from
+/// 22 and 40 px down, in 13 px type) reach, with a little room under them.
+pub const LABEL_HEIGHT: f64 = 52.0;
 
 pub fn page() -> Page {
     Page {
         id: ID,
-        group: gettext("Dispositivos do compositor"),
+        group: gettext("Dispositivos"),
         icon: "video-display-symbolic",
         name: gettext("Monitores"),
+        about: gettext("Onde cada monitor fica, o tamanho e a escala da imagem."),
         settings: Vec::new(),
         preview: None,
         tiling: None,
     }
 }
 
-/// Where the Painel de Configurações runs, as koemaWM's `session` answer says.
+/// Where the Painel de Configurações runs, as Koema Comp's `session` answer says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {
-    /// No koemaWM to ask.
+    /// No Koema Comp to ask.
     Outside,
-    /// koemaWM is a window in another session: only the scale applies.
+    /// Koema Comp is a window in another session: only the scale applies.
     Window,
     RealSession,
 }
 
-/// A monitor of koemaWM's `outputs` answer.
+/// A monitor of Koema Comp's `outputs` answer.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Output {
     pub connector: String,
     pub make: String,
     pub model: String,
     pub serial: String,
-    /// As koemaWM tells it apart; written as it came.
+    /// As Koema Comp tells it apart; written as it came.
     #[serde(deserialize_with = "monitor_id")]
     pub id: MonitorId,
     pub enabled: bool,
@@ -85,7 +89,7 @@ pub struct OutputMode {
     pub preferred: bool,
 }
 
-/// Where koemaWM has a monitor that is on.
+/// Where Koema Comp has a monitor that is on.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct Logical {
     pub x: i32,
@@ -117,7 +121,7 @@ pub struct Screen {
     pub output: Output,
     /// Its `[[arrangement.monitor]]`.
     pub monitor: Monitor,
-    /// The automatic scale koemaWM has for a size, which only koemaWM computes.
+    /// The automatic scale Koema Comp has for a size, which only Koema Comp computes.
     automatic: Option<((i32, i32), f64)>,
 }
 
@@ -206,9 +210,9 @@ impl Screen {
     /// Its size in logical pixels, as the user sees it: width and height swap on a quarter turn.
     pub fn size(&self) -> (i32, i32) {
         let (width, height, _) = self.mode();
-        // shortcut: an automatic scale koemaWM has not computed yet (another mode, a monitor
+        // shortcut: an automatic scale Koema Comp has not computed yet (another mode, a monitor
         // off) is taken as 1, the largest a monitor can be: at worst a gap until the page is
-        // read again, never an overlap. Exact once koemaWM's answer gives the physical size.
+        // read again, never an overlap. Exact once Koema Comp's answer gives the physical size.
         let scale = self.monitor.scale.unwrap_or(match self.automatic {
             Some((size, scale)) if size == (width, height) => scale,
             _ => 1.0,
@@ -298,14 +302,14 @@ pub struct Drawn {
 pub struct Monitors {
     dir: PathBuf,
     pub place: Place,
-    /// Every monitor plugged in, on or off, in koemaWM's order.
+    /// Every monitor plugged in, on or off, in Koema Comp's order.
     pub layout: Vec<Screen>,
     /// Why nothing can be changed here now.
     pub dimmed: Option<Dimmed>,
     outputs: Vec<Output>,
-    /// Each output's automatic scale for a size, as far as koemaWM's answer tells.
+    /// Each output's automatic scale for a size, as far as Koema Comp's answer tells.
     automatic: Vec<Option<((i32, i32), f64)>>,
-    /// The monitors whose scale the file chose when koemaWM answered.
+    /// The monitors whose scale the file chose when Koema Comp answered.
     explicit: Vec<MonitorId>,
     pending: Option<Pending>,
 }
@@ -319,12 +323,12 @@ struct Pending {
 }
 
 impl Monitors {
-    /// The page for `dir`, with koemaWM's `session` and `outputs` answers (`None` without one).
+    /// The page for `dir`, with Koema Comp's `session` and `outputs` answers (`None` without one).
     pub fn read(dir: &Path, session: Option<Value>, outputs: Option<Value>) -> Self {
         Self::asked(dir, session, outputs, &[])
     }
 
-    /// Takes koemaWM's new answers, asked again: monitors plugged in or out, a change applied.
+    /// Takes Koema Comp's new answers, asked again: monitors plugged in or out, a change applied.
     /// The change waiting for confirmation still waits.
     pub fn answered(&mut self, session: Option<Value>, outputs: Option<Value>) {
         let mut new = Self::asked(&self.dir, session, outputs, &self.explicit);
@@ -333,7 +337,7 @@ impl Monitors {
     }
 
     /// The page with the answers, `explicit` the monitors whose scale the file chose at the
-    /// answers before: koemaWM may answer before it read the file that made it automatic, so
+    /// answers before: Koema Comp may answer before it read the file that made it automatic, so
     /// its scale for them is not yet the automatic one.
     fn asked(dir: &Path, session: Option<Value>, outputs: Option<Value>, explicit: &[MonitorId]) -> Self {
         let place = match session.as_ref().and_then(|s| s.get("mode")?.as_str()) {
@@ -357,7 +361,7 @@ impl Monitors {
             pending: None,
         };
         monitors.reload();
-        // the scale koemaWM has for a monitor the file leaves automatic is the automatic one
+        // the scale Koema Comp has for a monitor the file leaves automatic is the automatic one
         // for the mode it shows; it is kept when the page writes and reads the file again
         monitors.automatic = monitors
             .layout
@@ -387,15 +391,15 @@ impl Monitors {
         if self.place == Place::Outside {
             self.dimmed = Some(Dimmed {
                 why: gettext(
-                    "Fora do koemaWM o Painel de Configurações não sabe quais monitores há: \
+                    "Fora do Koema Comp o Painel de Configurações não sabe quais monitores há: \
                      esta página só vale dentro dele.",
                 ),
                 leads_to: None,
             });
             return;
         }
-        let file = self.dir.join(Koemawm::FILE);
-        let loaded = koema_config::load(&self.dir, &Koemawm::default());
+        let file = koema_config::file_in(&self.dir, KoemaComp::FILE);
+        let loaded = koema_config::load(&self.dir, &KoemaComp::default());
         let document = koema_config::document(&file);
         let (_, in_error) = crate::key_state(&document, &file, &[]);
         self.dimmed = match document {
@@ -540,7 +544,8 @@ impl Monitors {
                 }
             })
             .collect();
-        // each mirror inside its source, a tenth in from each edge
+        // each mirror inside its source, four fifths as wide, a tenth in from the sides and the
+        // bottom and under the source's own text at the top
         for index in 0..self.layout.len() {
             let Some(source) = self
                 .mirrored(index)
@@ -551,12 +556,16 @@ impl Monitors {
             let Some(over) = drawn.iter().find(|d| d.monitor == source && !d.mirror).cloned() else {
                 continue;
             };
+            // the top edge never crosses the two lines of the source's text; a source too short for
+            // that gives the text half of it at most
+            let top = (over.y + over.height / 10.0).max(over.y + LABEL_HEIGHT.min(over.height / 2.0));
+            let bottom = over.y + over.height * 0.9;
             drawn.push(Drawn {
                 monitor: index,
                 x: over.x + over.width / 10.0,
-                y: over.y + over.height / 10.0,
+                y: top,
                 width: over.width * 0.8,
-                height: over.height * 0.8,
+                height: (bottom - top).max(1.0),
                 name: self.layout[index].name(),
                 resolution: gettext("espelho de {name}").replace("{name}", &over.name),
                 mirror: true,
@@ -679,7 +688,7 @@ impl Monitors {
                 true
             }
             Change::Enabled { monitor, on: true } => {
-                // to the right of the rightmost, as koemaWM puts a monitor it does not know
+                // to the right of the rightmost, as Koema Comp puts a monitor it does not know
                 if let Some(rightmost) = self.rects().iter().map(|(_, r)| r).max_by_key(|r| r.x + r.w) {
                     let screen = &mut self.layout[monitor].monitor;
                     (screen.x, screen.y) = (rightmost.x + rightmost.w, rightmost.y);
@@ -694,7 +703,7 @@ impl Monitors {
         }
         // shortcut: the change is in the file before it is confirmed, and only this Painel puts
         // it back; one that crashes, is killed or is logged out of within the time leaves it.
-        // Upgrade when it bites: a marker in the user's state folder that koemaWM, at its start
+        // Upgrade when it bites: a marker in the user's state folder that Koema Comp, at its start
         // and when the Painel's client goes, and the next Painel honour.
         let previous = self.write()?;
         if confirm {
@@ -707,10 +716,19 @@ impl Monitors {
         Ok(())
     }
 
-    /// Why the resolution, refresh rate and scale lists of monitor `index` cannot be changed,
-    /// beyond the page's own notice: a monitor that is off has none, and a mirror has no scale
+    /// Why what the window mode fixes is out of reach, said on each line of it: the page's
+    /// notice says it once, for the whole page.
+    pub fn fixed_why(&self) -> Option<String> {
+        self.fixed().then(|| gettext("No modo janela só a escala vale."))
+    }
+
+    /// Why the resolution, refresh rate and scale lists of monitor `index` cannot be changed:
+    /// the window mode fixes them, a monitor that is off has none, and a mirror has no scale
     /// or place.
     pub fn lists_why(&self, index: usize) -> Option<String> {
+        if let Some(why) = self.fixed_why() {
+            return Some(why);
+        }
         if let Some(source) = self.mirrored(index) {
             return Some(
                 gettext("Espelho de {name}: não tem escala nem lugar próprios.")
@@ -725,11 +743,11 @@ impl Monitors {
     /// out.
     pub fn written(&self) -> bool {
         let ids: Vec<MonitorId> = self.layout.iter().map(|s| s.monitor.id.clone()).collect();
-        let loaded = koema_config::load(&self.dir, &Koemawm::default());
+        let loaded = koema_config::load(&self.dir, &KoemaComp::default());
         loaded.config.arrangement.iter().any(|set| set.is_of(&ids))
     }
 
-    /// Takes the set's entry out of the file, for koemaWM's automatic arrangement: kept only
+    /// Takes the set's entry out of the file, for Koema Comp's automatic arrangement: kept only
     /// once confirmed, as any change.
     pub fn reset(&mut self, now: Instant) -> Result<(), FileError> {
         if self.dimmed.is_some() || !self.written() {
@@ -784,13 +802,13 @@ impl Monitors {
                 })
                 .collect(),
         };
-        let key = Koemawm::KEYS
+        let key = KoemaComp::KEYS
             .iter()
             .find(|key| key.path == ARRANGEMENT)
             .expect("the arrangement is a key");
-        let one = Koemawm {
+        let one = KoemaComp {
             arrangement: vec![entry],
-            ..Koemawm::default()
+            ..KoemaComp::default()
         };
         let table = (key.get)(&one)
             .as_array_of_tables()
@@ -803,9 +821,9 @@ impl Monitors {
     // shortcut: the comments inside the set's own entry, below its [[arrangement]], are lost
     // when it is written again; keep them if users write any there
     fn put_entry(&self, entry: Option<Table>) -> Result<Option<Table>, FileError> {
-        let file = self.dir.join(Koemawm::FILE);
+        let file = koema_config::file_in(&self.dir, KoemaComp::FILE);
         let document = koema_config::document(&file)?;
-        let loaded = koema_config::load(&self.dir, &Koemawm::default());
+        let loaded = koema_config::load(&self.dir, &KoemaComp::default());
         let mut tables = document
             .get("arrangement")
             .and_then(Item::as_array_of_tables)

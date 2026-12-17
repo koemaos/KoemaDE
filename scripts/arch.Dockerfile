@@ -1,6 +1,6 @@
 # Arch Linux build and test image, used by scripts/check-arch.sh: the base of the KoemaOS.
 # Only Arch's own packages: Rust, the Smithay/Wayland stack, GTK4 and gtk4-layer-shell for the
-# shell, gettext for translations, Pango, Cairo and the Inter font for the frames koemaWM draws,
+# shell, gettext for translations, Pango, Cairo and the Inter font for the frames Koema Comp draws,
 # Mesa's software rasterizer (llvmpipe, surfaceless EGL) for offscreen render tests, and XWayland
 # for X11 apps; its sockets go in /tmp/.X11-unix, which nothing else creates here.
 # dbus: the private bus the shell's tests start (koema-shell/tests/private_bus).
@@ -10,6 +10,7 @@
 # the private sound server the volume's tests start (koema-shell/tests/private_sound), with null
 # sinks only.
 # polkit: libpolkit-agent-1, which the Koema Shell's authentication agent links.
+# libsoup3 (the weather's HTTP client) and glib-networking (the TLS and proxy GIO loads for it).
 # Not pinned to a date: the KoemaOS follows Arch, so the check takes Arch as it is when the image
 # is built; Docker keeps that build until this file changes.
 FROM archlinux:base-devel
@@ -23,6 +24,7 @@ RUN pacman -Syu --noconfirm --needed \
     dbus at-spi2-core \
     libpulse pipewire pipewire-pulse \
     polkit \
+    libsoup3 glib-networking \
  && pacman -Scc --noconfirm \
  && install -d -m 1777 /tmp/.X11-unix
 # en_US.UTF-8: the one locale besides C that the English tests need (glibc ignores LANGUAGE in C and

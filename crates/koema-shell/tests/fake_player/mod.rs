@@ -1,5 +1,5 @@
 //! A fake media player for tests: an MPRIS player on a private bus, on a thread of its own, so
-//! that it answers whatever the test thread is busy with (its own main context, or koemaWM).
+//! that it answers whatever the test thread is busy with (its own main context, or Koema Comp).
 
 use std::{
     collections::HashMap,

@@ -13,7 +13,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-use koema_shell::volume::{Mixer, Output, pulse::Source};
+use koema_shell::{
+    privacy::microphone,
+    volume::{Mixer, Output, pulse::Source},
+};
+use libpulse_binding::{
+    context::{Context, FlagSet as ContextFlags, State as ContextState},
+    sample::{Format, Spec},
+    stream::{FlagSet as StreamFlags, Stream as PaStream},
+};
+use libpulse_glib_binding::Mainloop;
 use private_sound::Sound;
 
 /// Runs `test` with its own GLib main context, so tests on parallel threads never share one.
@@ -349,6 +358,44 @@ fn the_page_lists_outputs_and_microphones_and_sets_the_default_the_volume_and_th
     });
 }
 
+/// What the page says of a program comes from its own stream, and only from it: the program's
+/// `application.name` (the name of its binary, when it gives none: libpulse's own default), else
+/// the stream's `media.name`, else "Aplicativo"; the icon is `application.icon_name` or the
+/// fallback. A stream that comes after another one ended, with that one's row still on the page,
+/// gets neither its name nor its icon.
+#[test]
+fn a_stream_that_takes_the_place_of_another_has_its_own_name_and_icon() {
+    let Some(mut sound) = Sound::start("mixer-replaced", &["a"]) else {
+        return;
+    };
+    in_own_context(|context| {
+        let source = watched(&sound);
+        until(context, "the outputs", || source.mixer().outputs.len() == 1);
+        let first = sound.play("Firefox", &["application.icon_name=firefox"]);
+        until(context, "its row", || source.mixer().apps.len() == 1);
+        let before = source.mixer().apps.remove(0);
+        assert_eq!(
+            (before.name.as_str(), before.icon.as_str()),
+            ("Firefox", "firefox")
+        );
+        // one ends and another, that names no icon, starts: one list can hold both changes
+        sound.stop_player(first);
+        sound.play("paplay", &[]);
+        until(
+            context,
+            "the other's row",
+            || matches!(source.mixer().apps.as_slice(), [app] if app.name == "paplay"),
+        );
+        let after = source.mixer().apps.remove(0);
+        assert_eq!(
+            after.icon,
+            koema_shell::volume::FALLBACK_ICON,
+            "no icon of its own, so the fallback and not the one of {}",
+            before.name
+        );
+    });
+}
+
 #[test]
 fn the_page_lists_a_row_for_each_stream_of_sound_until_it_ends() {
     let Some(mut sound) = Sound::start("mixer-apps", &["a"]) else {
@@ -428,5 +475,187 @@ fn the_page_lists_a_row_for_each_stream_of_sound_until_it_ends() {
             2,
             "a stream that has ended is not asked for"
         );
+    });
+}
+
+/// A program of the test that records through libpulse as a real one does, with what `pacat`
+/// cannot be made to do: the flag of a meter's peak detection, and a stream that starts paused. It
+/// connects only to the private server's address. The private server has no session manager to
+/// link a stream, so the stream never gets as far as "ready": the server lists it all the same, as
+/// it lists the streams of `pacat`.
+struct Recording {
+    stream: PaStream,
+    // the stream goes first, then the context it is in, then the loop they run on
+    _context: Context,
+    _mainloop: Mainloop,
+}
+
+impl Recording {
+    fn start(
+        context: &glib::MainContext,
+        sound: &Sound,
+        device: &str,
+        app: &str,
+        flags: StreamFlags,
+    ) -> Self {
+        let mainloop = Mainloop::new(Some(&mut context.clone())).expect("libpulse's GLib main loop");
+        let mut connection = Context::new(&mainloop, app).expect("a libpulse context");
+        (connection.connect(Some(&sound.address), ContextFlags::NOAUTOSPAWN, None)).expect("connecting");
+        until(context, "the program connected", || {
+            connection.get_state() == ContextState::Ready
+        });
+        let spec = Spec {
+            format: Format::U8,
+            rate: 8000,
+            channels: 1,
+        };
+        let mut stream =
+            PaStream::new(&mut connection, &format!("{app} stream"), &spec, None).expect("a stream");
+        stream
+            .connect_record(Some(device), None, flags)
+            .expect("recording");
+        Self {
+            stream,
+            _context: connection,
+            _mainloop: mainloop,
+        }
+    }
+}
+
+impl Drop for Recording {
+    fn drop(&mut self) {
+        let _ = self.stream.disconnect();
+    }
+}
+
+fn names_of(source: &Source) -> Vec<String> {
+    microphone(&source.mixer().recorders)
+        .into_iter()
+        .map(|who| who.name)
+        .collect()
+}
+
+/// A program that records is listed with the name and the icon its stream gives, by the rule of
+/// the programs that play, until its stream ends. The icon's key may be spelled as PipeWire's own
+/// programs spell it, with a hyphen, or as the PulseAudio protocol does.
+#[test]
+fn a_program_that_records_is_listed_with_its_name_and_icon_until_it_ends() {
+    let Some(mut sound) = Sound::start_with_microphones("recorders", &["a"], &["mic"]) else {
+        return;
+    };
+    in_own_context(|context| {
+        let source = watched(&sound);
+        until(context, "the server", || source.mixer().server == Some(true));
+        assert_eq!(source.mixer().recorders, vec![]);
+
+        let zoom = sound.record("Zoom", "mic", &["application.icon_name=zoom"]);
+        until(context, "its stream", || source.mixer().recorders.len() == 1);
+        let recorder = source.mixer().recorders.remove(0);
+        assert_eq!(
+            (
+                recorder.name.as_str(),
+                recorder.icon.as_str(),
+                recorder.corked,
+                recorder.monitor
+            ),
+            ("Zoom", "zoom", false, false)
+        );
+        // the hyphen, a program that names no icon, and one the Painel must not look up
+        sound.record("Obs", "mic", &["application.icon-name=obs-studio"]);
+        sound.record("Sem Icone", "mic", &[]);
+        sound.record("Caminho", "mic", &["application.icon_name=../../etc/passwd"]);
+        until(context, "the four", || source.mixer().recorders.len() == 4);
+        let icon = |name: &str| {
+            let recorders = source.mixer().recorders;
+            recorders.iter().find(|r| r.name == name).unwrap().icon.clone()
+        };
+        assert_eq!(icon("Obs"), "obs-studio");
+        assert_eq!(icon("Sem Icone"), koema_shell::volume::FALLBACK_ICON);
+        assert_eq!(icon("Caminho"), koema_shell::volume::FALLBACK_ICON);
+
+        // the stream that ends goes from the list, and only it
+        sound.stop_player(zoom);
+        until(context, "three", || source.mixer().recorders.len() == 3);
+        assert!(source.mixer().recorders.iter().all(|r| r.name != "Zoom"));
+    });
+}
+
+/// What records is not always a program using a microphone: a recorder of the sound an output
+/// plays (the monitor of the output), a meter of levels (the peak detection of libpulse, which
+/// the Painel's own meter, or any other, uses), a visualizer and a stream that is paused are the
+/// system's or a tool's, or hold nothing. Each is told from a program by what its own stream says.
+#[test]
+fn a_recorder_of_an_outputs_sound_a_meter_and_a_paused_stream_are_not_a_program_using_the_microphone() {
+    let Some(mut sound) = Sound::start_with_microphones("recorders-system", &["a"], &["mic"]) else {
+        return;
+    };
+    in_own_context(|context| {
+        let source = watched(&sound);
+        until(context, "the server", || source.mixer().server == Some(true));
+        sound.record("Gravador", "mic", &[]);
+        // a program that records what the output plays: PipeWire marks its stream itself
+        sound.record("Captura do som", "a.monitor", &[]);
+        // a visualizer of a native PipeWire program marks its own
+        sound.record("Visualizador", "mic", &["stream.monitor=true"]);
+        let meter = Recording::start(
+            context,
+            &sound,
+            "mic",
+            "Medidor",
+            StreamFlags::PEAK_DETECT | StreamFlags::ADJUST_LATENCY,
+        );
+        let held = Recording::start(context, &sound, "mic", "Parado", StreamFlags::START_CORKED);
+        let recorder = |name: &str| source.mixer().recorders.into_iter().find(|r| r.name == name);
+        until(context, "all five", || {
+            ["Gravador", "Captura do som", "Visualizador", "Medidor", "Parado"]
+                .iter()
+                .all(|name| recorder(name).is_some())
+        });
+        let marked = |name: &str| recorder(name).map(|r| (r.monitor, r.corked));
+        assert_eq!(marked("Gravador"), Some((false, false)));
+        assert_eq!(
+            marked("Captura do som"),
+            Some((true, false)),
+            "{:?}",
+            sound.pactl(&["list", "source-outputs"])
+        );
+        assert_eq!(marked("Visualizador"), Some((true, false)));
+        assert_eq!(
+            marked("Medidor"),
+            Some((true, false)),
+            "{:?}",
+            sound.pactl(&["list", "source-outputs"])
+        );
+        assert_eq!(
+            marked("Parado"),
+            Some((false, true)),
+            "paused, it records nothing"
+        );
+        assert_eq!(names_of(&source), ["Gravador"]);
+        drop(held);
+        drop(meter);
+    });
+}
+
+/// The server going away is not "nobody records": the list is emptied and the page says the server
+/// does not answer, which is `Mixer::server`.
+#[test]
+fn when_the_server_goes_the_recorders_go_and_the_server_is_said_not_to_answer() {
+    let Some(mut sound) = Sound::start_with_microphones("recorders-gone", &["a"], &["mic"]) else {
+        return;
+    };
+    in_own_context(|context| {
+        let source = watched(&sound);
+        sound.record("Zoom", "mic", &[]);
+        until(context, "its stream", || names_of(&source) == ["Zoom"]);
+        sound.stop_pulse();
+        until(context, "no server", || {
+            let mixer = source.mixer();
+            mixer.server == Some(false) && mixer.recorders.is_empty()
+        });
+        assert!(sound.start_pulse());
+        until(context, "the server again", || {
+            source.mixer().server == Some(true)
+        });
     });
 }

@@ -107,6 +107,8 @@ impl XkbView {
             row.add_css_class("app-row");
             let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
             text.set_hexpand(true);
+            // level with the buttons, which are taller than a line of text
+            text.set_valign(gtk::Align::Center);
             text.append(
                 &gtk::Label::builder()
                     .label(&choice.name)

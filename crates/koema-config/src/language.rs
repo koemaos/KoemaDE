@@ -51,7 +51,7 @@ pub fn fallback_to_english(
 /// [`fallback_to_english`]), then the program's gettext domain bound to `dir`.
 ///
 /// shortcut: the `LANGUAGE` it sets (e.g. `fr_FR.UTF-8:en`) is inherited by every program Koema
-/// starts, and one started with its own `LANG=fr_FR.UTF-8` is overridden by it; koemaWM has four
+/// starts, and one started with its own `LANG=fr_FR.UTF-8` is overridden by it; Koema Comp has four
 /// spawn points and the Shell, Painel and Menu Iniciar launch apps through gio at six or more
 /// scattered ones, so the original is not restored for the children; upgrade by a shared launcher.
 ///

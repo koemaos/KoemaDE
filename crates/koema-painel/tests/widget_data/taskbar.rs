@@ -34,7 +34,7 @@ fn without_the_files_the_page_shows_the_default_apps_and_the_24_hour_clock_with_
     let dir = config_dir("taskbar-defaults");
     let page = taskbar::page(&dir);
     assert_eq!((page.id, page.name.as_str()), ("taskbar", "Barra de Tarefas"));
-    assert_eq!(page.group, "Koema Shell");
+    assert_eq!(page.group, "Personalização");
 
     // what the bar pins without the file: the browser, the file manager and a terminal
     let default = pinned::default(&gio::AppInfo::all());
@@ -121,9 +121,9 @@ fn the_preview_shows_the_clock_and_the_tema_the_files_choose() {
     assert_eq!(preview.clock, Clock::Hours12);
     assert_eq!(preview.tema, Ok(theme::read(&dir, "Koema Claro").unwrap()));
 
-    // no Tema chosen: the built-in of claro ou escuro
+    // no Tema chosen: Koema Escuro, whatever the old key of appearance.toml says
     std::fs::write(dir.join("shell.toml"), "").unwrap();
     std::fs::write(dir.join("appearance.toml"), "color_scheme = \"light\"\n").unwrap();
     let preview = taskbar::page(&dir).preview.unwrap();
-    assert_eq!(preview.tema, Ok(theme::read(&dir, "Koema Claro").unwrap()));
+    assert_eq!(preview.tema, Ok(theme::read(&dir, "Koema Escuro").unwrap()));
 }

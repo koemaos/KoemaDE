@@ -1,0 +1,75 @@
+{
+  "nome": {
+    "message": "KoemaOS Store"
+  },
+  "descricao": {
+    "message": "Hands AppImage downloads over to the KoemaOS Store, to install and keep up to date. It does not read pages."
+  },
+  "acao_titulo": {
+    "message": "KoemaOS Store"
+  },
+  "popup_titulo": {
+    "message": "KoemaOS Store"
+  },
+  "interruptor": {
+    "message": "Hold AppImage downloads"
+  },
+  "ajuda_ligado": {
+    "message": "On: an AppImage download is stopped and its link goes to the Store."
+  },
+  "ajuda_desligado": {
+    "message": "Off: AppImage downloads go on as usual."
+  },
+  "lista_titulo": {
+    "message": "Last held links"
+  },
+  "vazio": {
+    "message": "No link held in this session."
+  },
+  "abrir": {
+    "message": "Open in the Store"
+  },
+  "baixar": {
+    "message": "Download normally"
+  },
+  "status_abrindo": {
+    "message": "Opening the Store…"
+  },
+  "status_baixando": {
+    "message": "The download has started."
+  },
+  "ocupado": {
+    "message": "A link is already being opened. Wait a moment."
+  },
+  "aviso_loja": {
+    "message": "Nothing opened? This extension is for KoemaOS, with the Store installed. On another system, turn the switch above off and use Download normally."
+  },
+  "menu": {
+    "message": "Install with the KoemaOS Store"
+  },
+  "abrindo_titulo": {
+    "message": "Opening the Store"
+  },
+  "abrindo_texto": {
+    "message": "The link was handed to the KoemaOS Store. If the browser asks, choose to open it and tick the box to remember."
+  },
+  "fechar": {
+    "message": "Close this tab"
+  },
+  "abrir_item": {
+    "message": "Open $nome$ in the Store",
+    "placeholders": {
+      "nome": {
+        "content": "$1"
+      }
+    }
+  },
+  "baixar_item": {
+    "message": "Download $nome$ normally",
+    "placeholders": {
+      "nome": {
+        "content": "$1"
+      }
+    }
+  }
+}

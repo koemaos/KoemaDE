@@ -274,3 +274,220 @@ fn a_stream_whose_volume_cannot_be_written_stays_without_a_slider() {
     assert!(!fixed(true, false));
     assert!(!fixed(false, true));
 }
+
+use koema_shell::volume::{Mixer, device_icon, level_icon, percent_text};
+
+fn listed(name: &str, description: &str, default: bool) -> koema_shell::volume::Device {
+    koema_shell::volume::Device {
+        default,
+        ..device(name, Some(description), &[NORMAL / 2], false, false).unwrap()
+    }
+}
+
+/// What the Painel do volume shows as in use is what the server uses by default; with none
+/// marked, or no server, nothing is in use and it says so instead of showing a control.
+#[test]
+fn the_painel_shows_the_servers_default_output_and_input_as_the_one_in_use() {
+    let mixer = Mixer {
+        server: Some(true),
+        outputs: vec![listed("a", "Alto-falantes", false), listed("b", "Fones", true)],
+        inputs: vec![listed("m", "Microfone interno", true)],
+        apps: vec![],
+        recorders: vec![],
+    };
+    assert_eq!(mixer.output().map(|d| d.description.as_str()), Some("Fones"));
+    assert_eq!(mixer.input().map(|d| d.name.as_str()), Some("m"));
+    // listed, none marked: the server's default is a device it does not have
+    let unmarked = Mixer {
+        outputs: vec![listed("a", "Alto-falantes", false)],
+        ..mixer.clone()
+    };
+    assert_eq!(unmarked.output(), None);
+    assert_eq!(Mixer::default().output(), None);
+    assert_eq!(Mixer::default().input(), None);
+}
+
+#[test]
+fn the_mute_button_shows_the_level_and_the_percent_is_what_the_server_says() {
+    assert_eq!(level_icon(40, false, false), "audio-volume-medium-symbolic");
+    assert_eq!(level_icon(100, false, false), "audio-volume-high-symbolic");
+    assert_eq!(level_icon(10, false, false), "audio-volume-low-symbolic");
+    assert_eq!(level_icon(40, true, false), "audio-volume-muted-symbolic");
+    assert_eq!(level_icon(0, false, false), "audio-volume-muted-symbolic");
+    assert_eq!(
+        level_icon(40, false, true),
+        "microphone-sensitivity-medium-symbolic"
+    );
+    assert_eq!(
+        level_icon(40, true, true),
+        "microphone-sensitivity-muted-symbolic"
+    );
+    assert_eq!(percent_text(40), "40%");
+    // above 100% as it is: the slider stops at the end, the number does not lie
+    assert_eq!(percent_text(150), "150%");
+}
+
+#[test]
+fn a_device_gets_the_icon_of_what_its_name_and_description_say_it_is() {
+    let icon = |name: &str, description: &str, input| device_icon(&listed(name, description, false), input);
+    assert_eq!(
+        icon(
+            "alsa_output.pci-0000_00_1f.3.analog-stereo",
+            "Alto-falantes",
+            false
+        ),
+        "audio-speakers-symbolic"
+    );
+    assert_eq!(
+        icon("alsa_output.pci.hdmi-stereo", "HDMI / DisplayPort", false),
+        "video-display-symbolic"
+    );
+    assert_eq!(
+        icon("alsa_output.pci.analog-stereo", "Fones de ouvido", false),
+        "audio-headphones-symbolic"
+    );
+    assert_eq!(
+        icon("alsa_output.usb.analog", "Headphones", false),
+        "audio-headphones-symbolic"
+    );
+    assert_eq!(
+        icon("bluez_output.AA_BB.1", "BT-100", false),
+        "audio-headphones-symbolic"
+    );
+    assert_eq!(
+        icon("alsa_input.pci.analog-stereo", "Microfone interno", true),
+        "audio-input-microphone-symbolic"
+    );
+    assert_eq!(
+        icon("alsa_input.usb.mono", "Webcam C920", true),
+        "camera-web-symbolic"
+    );
+    assert_eq!(
+        icon("bluez_input.AA_BB", "Headset", true),
+        "audio-headset-symbolic"
+    );
+}
+
+/// A device with its port in use and its card, as the server says them.
+fn found_at(
+    name: &str,
+    description: &str,
+    port: Option<&str>,
+    card: Option<&str>,
+) -> koema_shell::volume::Device {
+    listed(name, description, false).found_at(port, card)
+}
+
+/// Two devices with one description are two rows that read the same: each says what tells it from
+/// the others of its description, and a device whose description is its own says nothing more.
+#[test]
+fn devices_of_one_description_are_told_apart_and_the_others_are_left_alone() {
+    use koema_shell::volume::told_apart;
+    // no twins: nothing to add
+    assert_eq!(
+        told_apart(&[
+            found_at("a", "Alto-falantes", Some("Speakers"), Some("Card")),
+            found_at("b", "Fones", None, None),
+        ]),
+        [None, None]
+    );
+    assert_eq!(told_apart(&[]), Vec::<Option<String>>::new());
+    // twins: their ports, when those differ
+    assert_eq!(
+        told_apart(&[
+            found_at("a", "HDMI", Some("HDMI 1"), Some("HDA")),
+            found_at("b", "HDMI", Some("HDMI 2"), Some("HDA")),
+            found_at("c", "Fones", None, None),
+        ]),
+        [Some("HDMI 1".to_owned()), Some("HDMI 2".to_owned()), None]
+    );
+    // the same port: the cards
+    assert_eq!(
+        told_apart(&[
+            found_at("a", "Analógico", Some("Fones"), Some("Placa A")),
+            found_at("b", "Analógico", Some("Fones"), Some("Placa B")),
+        ]),
+        [Some("Placa A".to_owned()), Some("Placa B".to_owned())]
+    );
+    // a port that only one has, or two cards that read the same, tell nothing: the next thing does
+    assert_eq!(
+        told_apart(&[
+            found_at("alsa_output.usb-1", "Headset", Some("Fones"), Some("USB")),
+            found_at("alsa_output.usb-2", "Headset", None, Some("USB")),
+        ]),
+        [
+            Some("alsa_output.usb-1".to_owned()),
+            Some("alsa_output.usb-2".to_owned())
+        ]
+    );
+    // names that differ only at their end, past where a name is cut: still told apart
+    let long =
+        "alsa_output.usb-Fabricante_Com_Um_Nome_Bem_Comprido_De_Fone_De_Ouvido_Sem_Fio-00.analog-stereo";
+    let told = told_apart(&[
+        found_at(long, "Headset", None, None),
+        found_at(&long.replace("-00.", "-01."), "Headset", None, None),
+    ]);
+    assert_eq!(told[0].as_deref(), Some(long));
+    assert_eq!(told[1].as_deref(), Some(long.replace("-00.", "-01.").as_str()));
+    // three of a kind: what differs in all three, not in two of them
+    assert_eq!(
+        told_apart(&[
+            found_at("a", "Saída", Some("P"), Some("1")),
+            found_at("b", "Saída", Some("P"), Some("2")),
+            found_at("c", "Saída", Some("Q"), Some("3")),
+        ]),
+        [Some("1".to_owned()), Some("2".to_owned()), Some("3".to_owned())]
+    );
+}
+
+/// The port and the card are the server's text: one plain line, cut, and nothing when blank.
+#[test]
+fn the_port_and_the_card_are_plain_text_and_blank_ones_are_none() {
+    let device = found_at("a", "x", Some("  Fone\n<b>1</b> "), Some(" "));
+    assert_eq!(device.port.as_deref(), Some("Fone <b>1</b>"));
+    assert_eq!(device.card, None);
+}
+
+use koema_shell::volume::{Recorder, recorder, who};
+
+#[test]
+fn a_program_is_named_and_pictured_by_one_rule_for_what_it_plays_and_what_it_records() {
+    // the Painel do volume's row and the privacy Widget's say the same of one stream
+    let stream = Stream {
+        icon_name: Some("firefox"),
+        media_name: Some("Playback"),
+        ..stream(Some("Firefox"))
+    };
+    assert_eq!(who(stream), ("Firefox".to_owned(), "firefox".to_owned()));
+    let row = app(1, stream, &[NORMAL], false);
+    assert_eq!((row.name, row.icon), who(stream));
+    // a stream that names neither, nor an icon: never another program's
+    assert_eq!(
+        who(Stream::default()),
+        ("Aplicativo".to_owned(), FALLBACK_ICON.to_owned())
+    );
+}
+
+#[test]
+fn a_recording_stream_has_its_programs_name_and_icon_and_says_if_it_is_paused_or_a_monitor() {
+    let stream = Stream {
+        icon_name: Some("zoom"),
+        ..stream(Some("Zoom"))
+    };
+    assert_eq!(
+        recorder(9, stream, false, false),
+        Recorder {
+            index: 9,
+            name: "Zoom".into(),
+            icon: "zoom".into(),
+            corked: false,
+            monitor: false,
+        }
+    );
+    let paused = recorder(9, Stream::default(), true, true);
+    assert!(paused.corked && paused.monitor);
+    assert_eq!(
+        (paused.name.as_str(), paused.icon.as_str()),
+        ("Aplicativo", FALLBACK_ICON)
+    );
+}

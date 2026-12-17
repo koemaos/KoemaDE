@@ -1,27 +1,27 @@
-//! What koemaWM tells of the keyboard and of the monitors, through `koema_shell_v1` version 4:
+//! What Koema Comp tells of the keyboard and of the monitors, through `koema_shell_v1` version 4:
 //! the keyboard's layouts, the one in force, and each monitor's serial number, by which the
-//! shell tells a monitor apart as `koemawm.toml` does. Fed by the real source in
-//! `src/koemawm/`; generic over a monitor's handle (a `wl_output` there) so the tests feed it
+//! shell tells a monitor apart as `koema-comp.toml` does. Fed by the real source in
+//! `src/koema_comp/`; generic over a monitor's handle (a `wl_output` there) so the tests feed it
 //! plain values.
 
-use koema_config::koemawm::MonitorId;
+use koema_config::koema_comp::MonitorId;
 
 /// One layout of the keyboard's keymap.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyboardLayout {
     /// XKB's codes ("br", "abnt2"): `variant` is empty for a layout's own, and both are empty
-    /// when koemaWM does not know them.
+    /// when Koema Comp does not know them.
     pub layout: String,
     pub variant: String,
     /// The readable name the keymap gives it, in English ("Portuguese (Brazil)").
     pub name: String,
 }
 
-/// What koemaWM told, as of the events received.
+/// What Koema Comp told, as of the events received.
 #[derive(Debug)]
 pub struct Told<O> {
     layouts: Vec<KeyboardLayout>,
-    /// The list koemaWM is telling, until it is whole.
+    /// The list Koema Comp is telling, until it is whole.
     being_told: Vec<KeyboardLayout>,
     active: Option<usize>,
     serials: Vec<(O, String)>,
@@ -77,26 +77,26 @@ impl<O: PartialEq> Told<O> {
         }
     }
 
-    /// The keyboard's layouts, in order, as of koemaWM's last whole list: none before it, or
-    /// from a koemaWM that does not tell them.
+    /// The keyboard's layouts, in order, as of Koema Comp's last whole list: none before it, or
+    /// from a Koema Comp that does not tell them.
     pub fn layouts(&self) -> &[KeyboardLayout] {
         &self.layouts
     }
 
-    /// The index in [`layouts`](Self::layouts) of the one in force; `None` before koemaWM told it.
+    /// The index in [`layouts`](Self::layouts) of the one in force; `None` before Koema Comp told it.
     pub fn active_layout(&self) -> Option<usize> {
         self.active
     }
 
-    /// The serial number `output`'s monitor gives, empty for none; `None` until koemaWM told it.
+    /// The serial number `output`'s monitor gives, empty for none; `None` until Koema Comp told it.
     pub fn serial(&self, output: &O) -> Option<&str> {
         let told = self.serials.iter().find(|(o, _)| o == output);
         told.map(|(_, serial)| serial.as_str())
     }
 
-    /// The monitor on `output`, as `koemawm.toml` names it ([`MonitorId::new`]), from what its
+    /// The monitor on `output`, as `koema-comp.toml` names it ([`MonitorId::new`]), from what its
     /// `wl_output` tells (its name, the connector, its make and its model) and its serial;
-    /// `None` until koemaWM told the serial, as a monitor told apart by its connector in the
+    /// `None` until Koema Comp told the serial, as a monitor told apart by its connector in the
     /// meantime could be the wrong one.
     pub fn monitor_id(&self, output: &O, connector: &str, make: &str, model: &str) -> Option<MonitorId> {
         let serial = self.serial(output)?;

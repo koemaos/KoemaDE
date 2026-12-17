@@ -23,7 +23,7 @@ use libpulse_binding::{
 };
 use libpulse_glib_binding::Mainloop;
 
-use super::{App, Device, Mixer, Output, Stream};
+use super::{App, Device, Mixer, Output, Recorder, Stream};
 
 /// How long after a failed or ended connection the next one starts.
 const RETRY: Duration = Duration::from_secs(1);
@@ -56,6 +56,7 @@ struct Raw {
     outputs: Vec<(Device, ChannelVolumes)>,
     inputs: Vec<(Device, ChannelVolumes)>,
     apps: Vec<(App, ChannelVolumes)>,
+    recorders: Vec<Recorder>,
     default_output: Option<String>,
     default_input: Option<String>,
     server: Option<bool>,
@@ -132,6 +133,7 @@ impl Source {
             outputs: marked(&raw.outputs, &raw.default_output),
             inputs: marked(&raw.inputs, &raw.default_input),
             apps: raw.apps.iter().map(|(app, _)| app.clone()).collect(),
+            recorders: raw.recorders.clone(),
         }
     }
 
@@ -276,7 +278,14 @@ impl Source {
                         &channels(&sink.volume),
                         sink.mute,
                         false,
-                    );
+                    )
+                    .map(|device| {
+                        let port = sink
+                            .active_port
+                            .as_ref()
+                            .and_then(|port| port.description.as_deref());
+                        device.found_at(port, card(&sink.proplist).as_deref())
+                    });
                     items.extend(device.map(|device| (device, sink.volume)));
                 }
                 ListResult::End => {
@@ -299,7 +308,14 @@ impl Source {
                         &channels(&input.volume),
                         input.mute,
                         monitor,
-                    );
+                    )
+                    .map(|device| {
+                        let port = input
+                            .active_port
+                            .as_ref()
+                            .and_then(|port| port.description.as_deref());
+                        device.found_at(port, card(&input.proplist).as_deref())
+                    });
                     items.extend(device.map(|device| (device, input.volume)));
                 }
                 ListResult::End => {
@@ -338,6 +354,37 @@ impl Source {
                 ListResult::End => {
                     if let Some(source) = upgrade(&weak) {
                         source.edit_if_current(generation, |raw| raw.apps = std::mem::take(&mut items));
+                    }
+                }
+                ListResult::Error => {}
+            });
+        }
+        if all || facility == Some(Facility::SourceOutput) {
+            let (weak, mut items) = (Rc::downgrade(&self.0), Vec::new());
+            introspect.get_source_output_info_list(move |result| match result {
+                ListResult::Item(output) => {
+                    let get = |key| output.proplist.get_str(key);
+                    let (name, media, icon) = (
+                        get("application.name"),
+                        get("media.name"),
+                        // a program of PipeWire's own writes the icon's key with a hyphen
+                        get("application.icon_name").or_else(|| get("application.icon-name")),
+                    );
+                    let stream = Stream {
+                        name: name.as_deref(),
+                        media_name: media.as_deref(),
+                        icon_name: icon.as_deref(),
+                        ..Stream::default()
+                    };
+                    let monitor = super::listens_to_a_monitor(
+                        get("stream.capture.sink").as_deref(),
+                        get("stream.monitor").as_deref(),
+                    );
+                    items.push(super::recorder(output.index, stream, output.corked, monitor));
+                }
+                ListResult::End => {
+                    if let Some(source) = upgrade(&weak) {
+                        source.edit_if_current(generation, |raw| raw.recorders = std::mem::take(&mut items));
                     }
                 }
                 ListResult::Error => {}
@@ -419,6 +466,7 @@ impl Source {
                 let mask = InterestMaskSet::SINK
                     | InterestMaskSet::SOURCE
                     | InterestMaskSet::SINK_INPUT
+                    | InterestMaskSet::SOURCE_OUTPUT
                     | InterestMaskSet::SERVER;
                 context.subscribe(mask, |_| {});
                 drop(connection);
@@ -522,6 +570,13 @@ impl Drop for Inner {
 
 fn channels(volume: &ChannelVolumes) -> Vec<u32> {
     volume.get().iter().map(|volume| volume.0).collect()
+}
+
+/// The name of the sound card a device belongs to, when its properties say.
+fn card(properties: &libpulse_binding::proplist::Proplist) -> Option<String> {
+    ["alsa.card_name", "device.product.name"]
+        .iter()
+        .find_map(|key| properties.get_str(key))
 }
 
 /// The volume of the device the test finds, scaled so its loudest channel is `percent`, and its

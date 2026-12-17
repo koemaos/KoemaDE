@@ -1,8 +1,8 @@
-//! The Mouse e touchpad page: `[mouse]` and `[touchpad]` of `koemawm.toml`, dimmed where the
-//! koemaWM running cannot use them.
+//! The Mouse e touchpad page: `[mouse]` and `[touchpad]` of `koema-comp.toml`, dimmed where the
+//! Koema Comp running cannot use them.
 
 use gettextrs::gettext;
-use koema_config::koemawm::Koemawm;
+use koema_config::koema_comp::KoemaComp;
 use std::path::Path;
 
 use crate::{Control, Dimmed, File, Page, query::Running};
@@ -10,7 +10,7 @@ use crate::{Control, Dimmed, File, Page, query::Running};
 pub const ID: &str = "mouse";
 
 pub fn page(dir: &Path, running: Option<&Running>) -> Page {
-    let file = File::<Koemawm>::read(dir);
+    let file = File::<KoemaComp>::read(dir);
     let window_mode = gettext(
         "No modo janela o mouse e o touchpad são os da outra sessão: estas opções valem na sessão real.",
     );
@@ -31,13 +31,13 @@ pub fn page(dir: &Path, running: Option<&Running>) -> Page {
         Some(_) => (
             None,
             Some(gettext(
-                "O koemaWM não disse se há touchpad: estas opções valem quando houver um.",
+                "O Koema Comp não disse se há touchpad: estas opções valem quando houver um.",
             )),
         ),
         None => (
             None,
             Some(gettext(
-                "Fora do koemaWM não dá para saber se há touchpad: abra o Painel na sessão do KoemaOS.",
+                "Fora do Koema Comp não dá para saber se há touchpad: abra o Painel na sessão do KoemaOS.",
             )),
         ),
     };
@@ -131,7 +131,7 @@ pub fn page(dir: &Path, running: Option<&Running>) -> Page {
                 setting.description = format!(
                     "{} {}",
                     setting.description,
-                    gettext("Sem escolha no arquivo: vale o padrão do próprio aparelho, que o controle não mostra.")
+                    gettext("Sem escolha sua, vale o padrão do aparelho, que o controle não mostra.")
                 );
             }
             let why = if path[0] == "mouse" {
@@ -150,11 +150,13 @@ pub fn page(dir: &Path, running: Option<&Running>) -> Page {
         .collect();
     Page {
         id: ID,
-        group: gettext("Dispositivos do compositor"),
+        group: gettext("Dispositivos"),
         icon: "input-mouse-symbolic",
         name: gettext("Mouse e touchpad"),
+        about: gettext("A velocidade, a rolagem e os botões do mouse e do touchpad."),
         settings,
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![(0, gettext("Mouse")), (4, gettext("Touchpad"))])
 }

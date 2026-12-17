@@ -12,7 +12,11 @@ use koema_shell::{
     zones,
 };
 
-use super::quick_row::{self, Head, Item, Row};
+use super::{
+    panel::Panels,
+    quick_row::{self, Head, Item, Row},
+    widget_panel,
+};
 
 /// What shows the network on a row of the Ajustes rápidos; `false` once the row is gone.
 type Rows = Rc<RefCell<Vec<Box<dyn Fn(&Shown) -> bool>>>>;
@@ -168,6 +172,14 @@ impl Networks {
         Self { source, views, rows }
     }
 
+    /// What carries the traffic, as NetworkManager says; `None` without it.
+    pub fn primary(&self) -> Option<network::Primary> {
+        match self.source.service() {
+            network::Service::Present { primary, .. } => Some(primary),
+            network::Service::Absent => None,
+        }
+    }
+
     /// A new view for the Ilha, showing the network now and at each change until it goes.
     pub fn view(&self) -> gtk::Button {
         let view = zones::island_network(&self.source.shown());
@@ -175,15 +187,33 @@ impl Networks {
         view
     }
 
+    /// The Painel do Widget de rede: the Wi-Fi's row of the Ajustes rápidos, whole, and the way
+    /// to the network's page of the Painel de Configurações, which has what the row has not.
+    pub fn panel(&self, panels: &Panels) -> gtk::Widget {
+        let root = widget_panel::root("network-panel");
+        root.append(&self.make_row(true));
+        root.append(&widget_panel::rule());
+        root.append(&widget_panel::network_footer(panels));
+        root.upcast()
+    }
+
     /// The Wi-Fi's row of the Ajustes rápidos: the switch, the state in a line and, while on,
     /// the networks in range, each a button that connects to it or leaves it. Made when the
     /// Painel opens, which asks for one search of networks; the list then follows what
     /// NetworkManager finds.
     pub fn row(&self) -> gtk::Box {
+        self.make_row(false)
+    }
+
+    /// [`Self::row`], with the state in a line under the title, wrapped, when `stacked`.
+    fn make_row(&self, stacked: bool) -> gtk::Box {
         let source = self.source.clone();
         let (row, parts) = Row::new("quick-settings-network", &gettext("Wi-Fi"), move |on| {
             source.switch(on)
         });
+        if stacked {
+            parts.stack_status();
+        }
         let listed: Rc<RefCell<Listed>> = Rc::default();
         let field = Field::new();
         // below the list, above the error

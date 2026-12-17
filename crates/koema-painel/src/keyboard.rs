@@ -1,10 +1,10 @@
 //! The Teclado page: the layouts and the options of XKB, from the system's registry, and the key
-//! repetition, from `koemawm.toml`.
+//! repetition, from `koema-comp.toml`.
 
 use std::path::Path;
 
 use gettextrs::gettext;
-use koema_config::koemawm::Koemawm;
+use koema_config::koema_comp::KoemaComp;
 
 use crate::{
     Control, Dimmed, File, Page, Setting,
@@ -18,7 +18,7 @@ const MAX_LAYOUTS: usize = 4;
 
 /// The page, with the registry `registry` (the system's is [`crate::xkb::registry`]).
 pub fn page(dir: &Path, running: Option<&Running>, registry: &'static Result<Registry, String>) -> Page {
-    let file = File::<Koemawm>::read(dir);
+    let file = File::<KoemaComp>::read(dir);
     let keyboard = &file.loaded.config.keyboard;
     let (layouts, options): (&'static [XkbChoice], &'static [XkbChoice]) = match registry {
         Ok(registry) => (&registry.layouts, &registry.options),
@@ -37,7 +37,7 @@ pub fn page(dir: &Path, running: Option<&Running>, registry: &'static Result<Reg
             None => gettext("Nenhum escolhido: vale o do sistema."),
         },
         unknown: gettext(
-            "O XKB deste sistema não tem este layout: o koemaWM recusa a lista e fica com a anterior.",
+            "O XKB deste sistema não tem este layout: o Koema Comp recusa a lista e fica com a anterior.",
         ),
         test_field: true,
         ..XkbList::new(
@@ -47,7 +47,7 @@ pub fn page(dir: &Path, running: Option<&Running>, registry: &'static Result<Reg
     };
     let options = XkbList {
         none: gettext("Nenhuma escolhida: valem as do sistema."),
-        unknown: gettext("O XKB deste sistema não tem esta opção: o koemaWM a ignora."),
+        unknown: gettext("O XKB deste sistema não tem esta opção: o Koema Comp a ignora."),
         ..XkbList::new(
             keyboard.options.iter().cloned().map(XkbValue::Option).collect(),
             options,
@@ -88,7 +88,7 @@ pub fn page(dir: &Path, running: Option<&Running>, registry: &'static Result<Reg
             &["keyboard", "repeat_delay"],
             "preferences-desktop-keyboard-shortcuts-symbolic",
             gettext("Atraso da repetição"),
-            gettext("Quanto tempo uma tecla fica apertada antes de se repetir, em milissegundos."),
+            gettext("Quanto a tecla fica apertada antes de repetir, em milissegundos."),
             Control::Slider {
                 min: 100.0,
                 max: 2000.0,
@@ -109,11 +109,17 @@ pub fn page(dir: &Path, running: Option<&Running>, registry: &'static Result<Reg
     ];
     Page {
         id: ID,
-        group: gettext("Dispositivos do compositor"),
+        group: gettext("Dispositivos"),
         icon: "input-keyboard-symbolic",
         name: gettext("Teclado"),
+        about: gettext("Os layouts do teclado, as opções dele e a velocidade com que as teclas repetem."),
         settings,
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![
+        (0, gettext("Layouts")),
+        (1, gettext("Opções")),
+        (2, gettext("Repetição das teclas")),
+    ])
 }

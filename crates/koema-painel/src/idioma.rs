@@ -1,6 +1,6 @@
 //! The Idioma page, in the Sistema group: the language of the system, Português (Brasil), English
 //! or Español, which is `systemd-localed`'s `LANG` (`org.freedesktop.locale1`) and so what the login
-//! screen, the Koema Shell, koemaWM and the Painel start in. The model is here, the cards are
+//! screen, the Koema Shell, Koema Comp and the Painel start in. The model is here, the cards are
 //! `src/idioma_view.rs`. Nothing is written to `~/.config/koema/` (ADR 0008): the service keeps
 //! `/etc/locale.conf`. A change is read by programs when they start, so it takes effect at the
 //! next session.
@@ -46,6 +46,7 @@ pub fn page() -> Page {
         group: gettext("Sistema"),
         icon: "preferences-desktop-locale-symbolic",
         name: gettext("Idioma"),
+        about: gettext("O idioma do sistema e dos programas."),
         settings: Vec::new(),
         preview: None,
         tiling: None,
@@ -151,15 +152,15 @@ pub fn set(
     });
 }
 
-/// Whether this program runs in the Koema's own session (koemaWM sets `XDG_CURRENT_DESKTOP` only
+/// Whether this program runs in the Koema's own session (Koema Comp sets `XDG_CURRENT_DESKTOP` only
 /// there), the only place the page may end the session: in the window mode that is the
 /// developer's own.
 pub fn in_koema_session() -> bool {
     koema_shell::polkit::in_koema(std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref())
 }
 
-/// Ends the session this program runs in, which ends koemaWM and its programs: the one way the
-/// Painel has, with no connection to koemaWM of its own, to do what the Shell's power menu does.
+/// Ends the session this program runs in, which ends Koema Comp and its programs: the one way the
+/// Painel has, with no connection to Koema Comp of its own, to do what the Shell's power menu does.
 /// The caller has asked first. Calls `done` with nothing or the refusal as text for the page.
 pub fn end_session(connection: &gio::DBusConnection, done: impl FnOnce(Result<(), String>) + 'static) {
     connection.call(

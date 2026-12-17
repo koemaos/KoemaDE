@@ -6,18 +6,18 @@
   </copyright>
 
   <description summary="Koema protocol: what the compositor tells the desktop shell">
-    Part of the Koema protocol, koemaWM's own Wayland protocol. It carries
+    Part of the Koema protocol, Koema Comp's own Wayland protocol. It carries
     what a desktop shell (a Barra de Tarefas, a Menu Iniciar) needs from the
     compositor beyond the standard protocols it also uses:
     wlr-foreign-toplevel-management for the windows and ext-workspace for the
     Áreas de Trabalho (workspaces).
-    A compositor may offer the global only to some clients; koemaWM currently
+    A compositor may offer the global only to some clients; Koema Comp currently
     offers it only to the Koema Shell it started.
     New events and requests are added in later versions of this interface; a
     client bound at an older version is not affected.
   </description>
 
-  <interface name="koema_shell_v1" version="17">
+  <interface name="koema_shell_v1" version="20">
     <description summary="the desktop shell's link to the compositor">
       Windows and Áreas de Trabalho are referred to by the objects the client
       already has for them from the standard protocols: a
@@ -172,7 +172,10 @@
         width, height, relative to surface, a layer surface of this client
         mapped now: the button on the Barra de Tarefas that opened it, or,
         for the Menu Iniciar opened from the keyboard, the Menu Iniciar
-        button of the bar on the monitor it opens on.
+        button of the bar on the monitor it opens on. A Painel anchored to
+        the top edge opens from a Widget of the Ilha; so does an Aviso, a
+        layer surface of the namespace koema-notification, which hangs from
+        the Ilha, is born from the rectangle and goes back into it.
 
         Sent before panel is given its layer surface role, so the compositor
         has it when the Painel first shows. The compositor turns the
@@ -553,9 +556,77 @@
       </description>
       <arg name="locked" type="uint" summary="1 while the session is locked, else 0"/>
     </event>
+
+    <event name="toplevel_attention" since="18">
+      <description summary="a window asks for the user's attention, or stops">
+        The window toplevel asks for the user's attention: an app that does
+        not have the focus asked to be activated and the compositor did not
+        grant it (it never takes the user to another Área de Trabalho or takes
+        the keyboard for an app that was not asked for), or an X11 window set
+        its urgency hint. The client shows it on the window's icon.
+
+        attention is 1 while it asks, and 0 when the window got the focus or
+        its app withdrew the request. Told when it changes, once the client
+        has a handle for the window: a window that never asked is not told
+        about, and one that asked before the client bound is told as asking.
+        A client bound at an older version, or to a compositor that does not
+        have this event, never hears it and shows no window asking.
+      </description>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="attention" type="uint" summary="1 while it asks, else 0"/>
+    </event>
+
+    <event name="island_keyboard" since="19">
+      <description summary="the user asked for the keyboard on the Ilha">
+        The user made the compositor's keyboard gesture for the Ilha, the
+        bars of widgets at the top of the monitor, whose layer surfaces have
+        the namespace "koema-island". The client gives the keyboard to the
+        bars of its Ilha on output: it sets the keyboard interactivity of the
+        bar that is to have it to on_demand and commits. At that commit, and
+        only within a second of this event, the compositor gives that surface
+        the keyboard, though it is already shown; a click never does. A client
+        with nothing on that monitor's Ilha for the keyboard to reach asks for
+        nothing, and the window keeps the keyboard.
+
+        Two rules follow, which are why a client can walk the keyboard along
+        its Ilha. A surface of the namespace "koema-island" that starts asking
+        for the keyboard (from none to on_demand) at a commit gets it, with no
+        gesture, while another surface of that namespace of the same client
+        has it: the client asks for the next bar before it lets go of the one
+        it leaves. And when a surface of the namespace "koema-panel" takes the
+        keyboard from a surface of "koema-island", the compositor remembers
+        the bar; when the Painel goes away holding the keyboard, it gives it
+        back to that bar, if the bar is still shown and still asks for it, and
+        otherwise to the window.
+
+        When the client sets the interactivity of the surface that has the
+        keyboard back to none, or the surface loses it, the compositor gives
+        the keyboard back to the window that had it. If a bar of the Ilha, or
+        a Painel opened from one with the keyboard, already has the keyboard,
+        the compositor gives it back to the window instead and sends nothing.
+        output is the monitor of the active window or, without one, the
+        monitor under the pointer, as the client's own wl_output for it;
+        nothing is sent while the session is locked.
+
+        A client bound at an older version, or to a compositor that does not
+        have this event, never hears it: the gesture does nothing there.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+    </event>
+
+    <event name="caps_lock" since="20">
+      <description summary="Caps Lock is, or stops being, on">
+        The keyboard's Caps Lock, as the modifier state of the keymap in
+        force says it: a keymap that remaps the key (caps:escape) never turns
+        it on. Told on binding, with the state of then, and afterwards only
+        when it changes; the client must not take the first one for a
+        change.
+      </description>
+      <arg name="on" type="uint" summary="1 while Caps Lock is on, else 0"/>
+    </event>
   </interface>
 
-  <interface name="koema_toplevel_capture_v1" version="17">
+  <interface name="koema_toplevel_capture_v1" version="20">
     <description summary="one picture of a window">
       Made by koema_shell_v1.capture_toplevel, whose version it shares. It gets
       ready or failed, once, and is then to be destroyed.

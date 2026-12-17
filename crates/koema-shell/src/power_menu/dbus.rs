@@ -90,7 +90,7 @@ impl Source {
         self.0.service.get()
     }
 
-    /// What the row shows; `can_quit` is koemaWM's to say.
+    /// What the row shows; `can_quit` is Koema Comp's to say.
     pub fn shown(&self, session: super::Session) -> Shown {
         super::shown(self.service(), session, self.0.error.borrow().as_deref())
     }
@@ -140,7 +140,7 @@ impl Source {
         });
     }
 
-    /// Asks logind for `action`, if it said it is free. Locking and quitting are koemaWM's: nothing.
+    /// Asks logind for `action`, if it said it is free. Locking and quitting are Koema Comp's: nothing.
     pub fn act(&self, action: Action) {
         let Some(index) = super::OF_LOGIND.iter().position(|of_logind| *of_logind == action) else {
             return;

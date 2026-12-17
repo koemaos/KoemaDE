@@ -114,13 +114,84 @@ fn the_painel_never_leaves_the_monitor() {
     );
 }
 
+/// A Painel opened from the Ilha keeps 12 px from both edges of the monitor, with room for its
+/// shadow; one opened from the Barra de Tarefas keeps none (an edge of 0 is `left_margin`).
+#[test]
+fn a_painel_of_the_ilha_keeps_its_distance_from_both_edges_of_the_monitor() {
+    let edge = panel::EDGE;
+    assert_eq!(edge, 12);
+    // centred, far from both edges: the distance changes nothing
+    assert_eq!(panel::left_margin_apart(1920, (800, 100), 300, edge), 700);
+    // a Widget at the right end: the Painel stops 12 px short of the monitor's edge
+    assert_eq!(
+        panel::left_margin_apart(1920, (1840, 80), 300, edge),
+        1920 - 300 - 12
+    );
+    // one at the left end: 12 px from it
+    assert_eq!(panel::left_margin_apart(1920, (0, 48), 300, edge), 12);
+    // wider than the monitor allows: from the left distance, never beyond it
+    assert_eq!(panel::left_margin_apart(200, (150, 50), 300, edge), 12);
+    assert_eq!(
+        panel::left_margin_apart(1920, (1840, 80), 300, 0),
+        panel::left_margin(1920, (1840, 80), 300)
+    );
+}
+
+/// An Aviso hangs from the Ilha as a tab of it: centred on what it comes from, and not past the
+/// ends of the bar when the bar is wider than it; under a bar that is narrower it is centred on
+/// the bar. The monitor's edges still hold.
+#[test]
+fn an_aviso_hangs_inside_the_ilha_when_the_ilha_is_wider_and_centred_on_it_when_it_is_not() {
+    let edge = panel::EDGE;
+    // a bar of 886 from 197 on a monitor of 1280, and an Aviso of 360
+    let bar = (197, 886);
+    // the Widget at the right end: the Aviso ends where the bar does
+    assert_eq!(
+        panel::left_margin_under(1280, (1005, 30), 360, bar, edge),
+        197 + 886 - 360
+    );
+    // the Widget at the left end: it starts where the bar does
+    assert_eq!(panel::left_margin_under(1280, (200, 30), 360, bar, edge), 197);
+    // the Widget in the middle: centred on it, as a Painel is
+    assert_eq!(
+        panel::left_margin_under(1280, (620, 40), 360, bar, edge),
+        640 - 180
+    );
+    // a bar that is as wide as the monitor: the monitor's edge holds
+    assert_eq!(
+        panel::left_margin_under(1280, (1250, 30), 360, (0, 1280), edge),
+        1280 - 360 - 12
+    );
+    assert_eq!(panel::left_margin_under(1280, (0, 30), 360, (0, 1280), edge), 12);
+    // a bar narrower than the Aviso: the Aviso is centred on the bar, whatever the Widget
+    assert_eq!(
+        panel::left_margin_under(1280, (700, 30), 360, (590, 100), edge),
+        640 - 180
+    );
+    // and inside the monitor too
+    assert_eq!(panel::left_margin_under(400, (0, 30), 360, (0, 100), edge), 12);
+}
+
 /// A bar anchored to the left edge starts there; one as wide as its Widgets
 /// is in the middle of its monitor, where a Painel opened from it must look for its widget.
 #[test]
 fn a_bar_starts_at_the_edge_or_in_the_middle_of_its_monitor() {
     assert_eq!(panel::bar_left(1920, 1920, true), 0);
     assert_eq!(panel::bar_left(1920, 300, false), 810);
+    // as Koema Comp centres it: each half rounded down, so an odd width goes a pixel to the right
+    assert_eq!(panel::bar_left(1280, 481, false), 400);
+    assert_eq!(panel::bar_left(1280, 480, false), 400);
     // a widget 200 into such a bar, 40 wide, with a Painel of 336
     let widget = (panel::bar_left(1920, 300, false) + 200, 40);
     assert_eq!(panel::left_margin(1920, widget, 336), 1030 - 168);
+}
+
+/// An Aviso under the Ilha follows its width: never wider than its own, never narrower than the
+/// minimum, even where that leaves it wider than a narrow Ilha.
+#[test]
+fn an_aviso_is_as_wide_as_the_ilha_between_its_minimum_and_its_own_width() {
+    assert_eq!(panel::width_under(886, 280, 360), 360);
+    assert_eq!(panel::width_under(360, 280, 360), 360);
+    assert_eq!(panel::width_under(300, 280, 360), 300);
+    assert_eq!(panel::width_under(165, 280, 360), 280);
 }

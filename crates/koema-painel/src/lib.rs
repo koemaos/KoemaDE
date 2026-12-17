@@ -1,10 +1,10 @@
 //! The Painel de Configurações' models, without GTK on screen: what the interface in `main.rs`
 //! shows comes from here. They need no display, no graphical session and no D-Bus, so the tests
 //! in `tests/` reach them directly. Its ways to the rest of KoemaOS are three: the files in the
-//! configuration directory, through `koema_config`; koemaWM's query channel ([`query`]), whose
+//! configuration directory, through `koema_config`; Koema Comp's query channel ([`query`]), whose
 //! answers a model takes as arguments ([`monitors`], [`shortcuts`]; a page of options that
-//! depends on them takes [`query::Running`], `None` outside koemaWM, and dims what they rule out
-//! with its reason); and the shortcut recorder's request for the keys of koemaWM's shortcuts,
+//! depends on them takes [`query::Running`], `None` outside Koema Comp, and dims what they rule out
+//! with its reason); and the shortcut recorder's request for the keys of Koema Comp's shortcuts,
 //! made by the view.
 //!
 //! Each page is two pieces:
@@ -18,7 +18,9 @@
 //!
 //! A new page is a module here, a line in [`pages`], and its tests: in "Dados dos widgets",
 //! `tests/widget_data/<page>.rs`, what it shows for a file; in "Configuração e Temas",
-//! `tests/config_and_themes.rs`, what it writes. [`search`] covers every page by itself.
+//! `tests/config_and_themes.rs`, what it writes. The window's search covers every page by itself:
+//! it finds each line the page mounted, with the page and the section it is in ([`Query`] is its
+//! rule, [`search`] the same rule over the options of the models).
 //!
 //! Beyond a card of one control, three kinds of thing, each as data the one view draws (see
 //! [`themes`] and [`taskbar`]); a page needing something else adds a kind of its own the same way:
@@ -56,6 +58,7 @@ pub mod animations;
 pub mod aplicativos;
 pub mod appearance;
 pub mod atualizacoes;
+pub mod blink;
 pub mod bluetooth;
 pub mod datahora;
 pub mod effects;
@@ -65,6 +68,7 @@ pub mod idioma;
 pub mod impressoras;
 pub mod island;
 pub mod keyboard;
+pub mod layout;
 pub mod luz_noturna;
 pub mod monitors;
 pub mod mouse;
@@ -76,6 +80,7 @@ pub mod som;
 pub mod taskbar;
 pub mod themes;
 pub mod tiling;
+pub mod tiling_live;
 pub mod usuarios;
 pub mod windows;
 pub mod xkb;
@@ -86,9 +91,9 @@ use gettextrs::gettext;
 use gtk4::{gio, prelude::*};
 use koema_config::{
     FileError, Loaded, Model,
-    appearance::{Accessibility, Appearance, ColorScheme},
+    appearance::{Accessibility, ColorScheme, Motion},
     fold,
-    koemawm::Tiling,
+    koema_comp::Tiling,
     shell::{Clock, Shell},
     shortcuts::{Action, Modifier},
     toml_edit::{DocumentMut, Item},
@@ -107,17 +112,32 @@ pub const APP_ID: &str = "org.koema.PainelDeConfiguracoes";
 pub struct Page {
     /// Stable, in English: where a [`Lead`] goes.
     pub id: &'static str,
-    /// The sidebar's title over its pages.
+    /// The sidebar's title over its pages, the page's category (the Glossary's Categoria): the
+    /// pages of one are together in [`pages`]. Not an option group, which is `layout::Group` in the binary.
     pub group: String,
     /// A freedesktop icon name.
     pub icon: &'static str,
     pub name: String,
+    /// One line, under the title, on what the page is for: plain words, no jargon.
+    pub about: String,
     pub settings: Vec<Setting>,
     /// The Barra de Tarefas drawn on top of the page, when the page changes it.
     pub preview: Option<Preview>,
     /// The `[tiling]` in force, for the windows drawn on top of the page with its room and its
     /// borders.
     pub tiling: Option<Tiling>,
+}
+
+impl Page {
+    /// The page with its options in sections: each `(place, title)` starts the section called
+    /// `title` at the option in that place of the list, which goes on to the next one's start. An
+    /// option with no section before it would be loose on the page, so the first is always one.
+    pub fn in_sections(mut self, starts: Vec<(usize, String)>) -> Self {
+        for (at, title) in starts {
+            self.settings[at].section = Some(title);
+        }
+        self
+    }
 }
 
 /// The Barra de Tarefas as the files make the Koema Shell draw it, without the Desfoque.
@@ -147,8 +167,8 @@ pub struct App {
 /// A Tema of the list of [`Control::Themes`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThemeChoice {
-    /// What `theme` becomes: `None` takes the key out, Automático.
-    pub value: Option<String>,
+    /// What `theme` becomes. An empty `theme` is the first Tema, the default.
+    pub value: String,
     pub name: String,
     /// The Tema as the bar would draw it, or why the bar would not take it.
     pub tema: Result<Tema, String>,
@@ -174,8 +194,12 @@ pub struct Setting {
     pub dimmed: Option<Dimmed>,
     /// Why the file's value is not the one in force, which the card shows instead.
     pub error: Option<String>,
-    /// The title of the group this card starts, on a page in groups.
+    /// The title of the option group this option starts, on a page in groups: the group goes on to
+    /// the next option that has one.
     pub section: Option<String>,
+    /// Not drawn, nor found by the search, while it is true: an option of a key the page keeps
+    /// only for the files that still have it.
+    pub hidden: bool,
 }
 
 /// How an option is changed; each value in the file goes as that file writes it.
@@ -273,7 +297,7 @@ impl<C: Model> File<C> {
     /// Read with `in_force` as the model in force: what is not a key of the file, such as the
     /// run mode of the shortcuts.
     pub fn read_over(dir: &Path, in_force: &C) -> Self {
-        let path = dir.join(C::FILE);
+        let path = koema_config::file_in(dir, C::FILE);
         Self {
             loaded: koema_config::load(dir, in_force),
             document: koema_config::document(&path),
@@ -322,6 +346,7 @@ impl<C: Model> File<C> {
             }),
             error,
             section: None,
+            hidden: false,
         }
     }
 }
@@ -403,11 +428,8 @@ fn apps(ids: &[String], installed: &[gio::AppInfo]) -> Vec<App> {
 /// The bar as the files in `dir` make it.
 fn preview(dir: &Path, installed: &[gio::AppInfo]) -> Preview {
     let shell = koema_config::load(dir, &Shell::default()).config;
-    let scheme = koema_config::load(dir, &Appearance::default())
-        .config
-        .color_scheme;
     Preview {
-        tema: tema(dir, theme::chosen(&shell.theme, scheme)),
+        tema: tema(dir, theme::chosen(&shell.theme)),
         apps: apps(&pinned_ids(dir, installed), installed),
         clock: shell.clock,
         workspace_switcher: shell.workspace_switcher,
@@ -421,37 +443,55 @@ pub fn pages(dir: &Path) -> Vec<Page> {
     pages_with(dir, query::running())
 }
 
-/// [`pages`], with what koemaWM answered, asked once for every page: the window waits for it.
+/// [`pages`], with what Koema Comp answered, asked once for every page: the window waits for it.
 pub fn pages_with(dir: &Path, running: Option<query::Running>) -> Vec<Page> {
     // asked once: the window waits for the list of apps
     let installed = gtk4::gio::AppInfo::all();
     vec![
+        // Personalização
         taskbar::page_among(dir, &installed),
         themes::page_among(dir, &installed),
         island::page(dir),
-        windows::page(dir),
-        tiling::page(dir),
+        appearance::page(dir),
         effects::page(dir, running.as_ref()),
         animations::page(dir, running.as_ref()),
-        appearance::page(dir),
-        acessibilidade::page(dir),
+        // Janelas
+        windows::page(dir),
+        tiling::page(dir),
+        shortcuts::page_among(dir, running.as_ref(), &installed),
+        // Dispositivos
         monitors::page(),
         luz_noturna::page(dir),
         keyboard::page(dir, running.as_ref(), xkb::registry()),
         mouse::page(dir, running.as_ref()),
-        shortcuts::page_among(dir, running.as_ref(), &installed),
+        som::page(),
+        impressoras::page(),
+        // Rede
         network::page(),
         bluetooth::page(),
-        impressoras::page(),
-        som::page(),
+        // Sistema
         energia::page(dir),
         usuarios::page(),
         datahora::page(),
         idioma::page(),
+        acessibilidade::page(dir),
         atualizacoes::page(),
         aplicativos::page(),
         sobre::page(),
     ]
+}
+
+/// The first of `names` that the icon theme has (`has` asks it), or the last one when it has
+/// none: the theme in use answers with the first it has, where GTK given a list of names picks
+/// the theme that has any of them before it follows the order of the names, and shows the last
+/// resort in place of the icon asked for.
+pub fn first_known<'a>(names: &[&'a str], has: impl Fn(&str) -> bool) -> &'a str {
+    names
+        .iter()
+        .copied()
+        .find(|name| has(name))
+        .or(names.last().copied())
+        .unwrap_or_default()
 }
 
 /// The stop of a [`Control::Slider`] from `min` by `step` nearest `value`, with two digits at most,
@@ -461,18 +501,96 @@ pub fn slider_stop(min: f64, step: f64, value: f64) -> f64 {
     (stop * 100.0).round() / 100.0
 }
 
-/// The options whose name or description has every word of `text`, whatever the case and the
-/// accents, as (page, option) indices in the pages' order. Nothing for nothing typed.
-pub fn search(pages: &[Page], text: &str) -> Vec<(usize, usize)> {
-    let words: Vec<String> = text.split_whitespace().map(fold).collect();
-    if words.is_empty() {
-        return Vec::new();
+/// What is typed in the search: the words of it, which a text must all have, whatever the case
+/// and the accents. The one rule of what is found: the window asks it of every line it shows, and
+/// [`search`] of every option of the models.
+pub struct Query(Vec<String>);
+
+impl Query {
+    pub fn new(text: &str) -> Self {
+        Self(text.split_whitespace().map(fold).collect())
     }
+
+    /// Nothing typed: nothing is found.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether `text` has every word typed.
+    pub fn finds(&self, text: &str) -> bool {
+        let text = fold(text);
+        !self.is_empty() && self.0.iter().all(|word| text.contains(word.as_str()))
+    }
+
+    /// For a result whose `name` does not have every word typed, so that it was the `description`
+    /// that found it: the part of the description around the first word that the name lacks, in
+    /// whole words as they were written, no longer than [`EXCERPT_LETTERS`], with a "…" at an end
+    /// that was cut. `None` when the name has every word (nothing to add) or nothing was found.
+    pub fn excerpt(&self, name: &str, description: &str) -> Option<String> {
+        let name = fold(name);
+        let lacking: Vec<&String> = (self.0.iter())
+            .filter(|word| !name.contains(word.as_str()))
+            .collect();
+        let words: Vec<&str> = description.split_whitespace().collect();
+        let first = words.iter().position(|word| {
+            let word = fold(word);
+            lacking.iter().any(|lacked| word.contains(lacked.as_str()))
+        })?;
+        let width = |from: usize, to: usize| {
+            words[from..to]
+                .iter()
+                .map(|word| word.chars().count())
+                .sum::<usize>()
+                + (to - from - 1)
+        };
+        // the words around it, one after and one before in turn, while they fit
+        let (mut from, mut to) = (first, first + 1);
+        loop {
+            let after = to < words.len() && width(from, to + 1) <= EXCERPT_LETTERS;
+            if after {
+                to += 1;
+            }
+            let before = from > 0 && width(from - 1, to) <= EXCERPT_LETTERS;
+            if before {
+                from -= 1;
+            }
+            if !after && !before {
+                break;
+            }
+        }
+        let cut = |is_cut: bool| if is_cut { "…" } else { "" };
+        Some(format!(
+            "{}{}{}",
+            cut(from > 0),
+            words[from..to].join(" "),
+            cut(to < words.len())
+        ))
+    }
+}
+
+/// The most letters of the part of a description that a result found by it says.
+pub const EXCERPT_LETTERS: usize = 80;
+
+/// Where a line is, as a result says it under the line's name: the page and, after it, the
+/// section ("Aparência › Texto"); the page alone for a line outside any section or in one called
+/// as the page.
+pub fn place(page: &str, section: Option<&str>) -> String {
+    match section.filter(|section| *section != page) {
+        Some(section) => format!("{page} › {section}"),
+        None => page.to_owned(),
+    }
+}
+
+/// The options whose name or description has every word of `text`, whatever the case and the
+/// accents, as (page, option) indices in the pages' order. Nothing for nothing typed. These are
+/// the options of the files' keys; the window finds every line it shows (the Galeria's, the
+/// Tiling's) with the same [`Query`].
+pub fn search(pages: &[Page], text: &str) -> Vec<(usize, usize)> {
+    let query = Query::new(text);
     let mut found = Vec::new();
     for (p, page) in pages.iter().enumerate() {
         for (s, setting) in page.settings.iter().enumerate() {
-            let text = fold(&format!("{} {}", setting.name, setting.description));
-            if words.iter().all(|word| text.contains(word.as_str())) {
+            if !setting.hidden && query.finds(&format!("{} {}", setting.name, setting.description)) {
                 found.push((p, s));
             }
         }
@@ -483,14 +601,9 @@ pub fn search(pages: &[Page], text: &str) -> Vec<(usize, usize)> {
 /// The pages whose name has every word of `text`, as [`search`] finds options: Monitores has no
 /// option of its own to find.
 pub fn pages_named(pages: &[Page], text: &str) -> Vec<usize> {
-    let words: Vec<String> = text.split_whitespace().map(fold).collect();
+    let query = Query::new(text);
     (0..pages.len())
-        .filter(|&p| {
-            !words.is_empty()
-                && words
-                    .iter()
-                    .all(|word| fold(&pages[p].name).contains(word.as_str()))
-        })
+        .filter(|&p| query.finds(&pages[p].name))
         .collect()
 }
 
@@ -510,7 +623,7 @@ impl Setting {
 /// default: the file keeps its comments, order and other keys, and one with an error is
 /// refused, as is an option dimmed.
 pub fn change(dir: &Path, setting: &Setting, value: Option<Item>) -> Result<(), FileError> {
-    let file = dir.join(setting.file);
+    let file = koema_config::file_in(dir, setting.file);
     // a file in error gives its own error, with its line
     koema_config::document(&file)?;
     // a dimmed option only goes back to its default, and not while its file is in error
@@ -543,6 +656,12 @@ pub fn css(scheme: ColorScheme) -> String {
 
 /// [`css`] with Acessibilidade: the palette of alto contraste and the text at its scale.
 pub fn css_with(scheme: ColorScheme, accessibility: &Accessibility) -> String {
+    css_in(scheme, accessibility, &Motion::default())
+}
+
+/// [`css_with`] at the speed of the animations: the times of the transitions and of the blink are
+/// divided by it.
+pub fn css_in(scheme: ColorScheme, accessibility: &Accessibility, motion: &Motion) -> String {
     let palette = match accessibility.high_contrast {
         true => scheme.high_contrast_palette(),
         false => scheme.palette(),
@@ -556,20 +675,65 @@ pub fn css_with(scheme: ColorScheme, accessibility: &Accessibility) -> String {
             channel(b)
         )
     };
+    // the buttons of the title bar are the Moldura's, in its colours (alto contraste leaves them)
+    let frame = scheme.frame();
+    let buttons = [
+        ("button_hover", frame.button_hover),
+        ("button_pressed", frame.button_pressed),
+        ("close_hover", frame.close_hover),
+        ("close_pressed", frame.close_pressed),
+        ("close_icon", frame.close_icon),
+    ]
+    .map(|(name, [r, g, b, a])| {
+        let channel = |c: f64| (c * 255.0).round();
+        format!(
+            "@define-color koema_{name} rgba({}, {}, {}, {a:.2});\n",
+            channel(r),
+            channel(g),
+            channel(b)
+        )
+    })
+    .concat();
     // the default papel de parede (the Plumagem of the scheme) at the top edge, where the Ilha floats
     let wallpaper = match scheme {
         ColorScheme::Dark => "@define-color koema_wallpaper rgb(12, 32, 56);\n",
         ColorScheme::Light => "@define-color koema_wallpaper rgb(232, 239, 248);\n",
     };
+    // the highlight of the line a search led to: the accent over the card, and the colour the text
+    // of the line has while it lasts. A dark card takes more of the accent than a light one to be
+    // seen (the same 60 of 255 or more), and the text over that is the Painel's text colour,
+    // which reads over it where its secondary colour would not (4.5 to 1)
+    let found = {
+        let [r, g, b, _] = palette.accent;
+        let channel = |c: f64| (c * 255.0).round();
+        let (fill, text) = match scheme {
+            ColorScheme::Dark => (0.20, palette.text),
+            ColorScheme::Light => (0.14, palette.dimmed),
+        };
+        format!(
+            "@define-color koema_found_fill rgba({}, {}, {}, {fill:.2});\n",
+            channel(r),
+            channel(g),
+            channel(b)
+        ) + &color("found_text", text)
+    };
     [
         color("background", palette.background),
+        color("card", palette.card),
         color("text", palette.text),
         color("dimmed", palette.dimmed),
         color("border", palette.border),
         color("accent", palette.accent),
         color("on_accent", palette.on_accent),
+        found,
+        buttons,
         wallpaper.to_owned(),
-        koema_shell::accessibility::scale_text(include_str!("painel.css"), accessibility.text_scale),
+        // the icon of a layout is the Shell's drawing, in the Tema's own rules for it
+        theme::scoped(&theme::layout_glyph_rules(), ".koema-painel"),
+        koema_shell::accessibility::scale_motion(
+            &koema_shell::accessibility::scale_text(include_str!("painel.css"), accessibility.text_scale),
+            motion.speed,
+        ),
     ]
     .concat()
 }

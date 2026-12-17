@@ -18,6 +18,7 @@ fn song(title: &str, artists: &[&str], playing: bool) -> Player {
         can_pause: true,
         can_go_previous: true,
         can_go_next: true,
+        art_url: String::new(),
     }
 }
 
@@ -217,4 +218,79 @@ fn a_player_that_closes_leaves_the_widget() {
     assert_eq!(text(media.shown()).as_deref(), Some("Do mpv"));
     media.remove(mpv);
     assert_eq!(media.shown(), None);
+}
+
+#[test]
+fn the_painel_has_the_title_and_the_artists_apart_and_whole() {
+    let mut media = Media::default();
+    let long = "Uma canção de nome comprido demais para caber na Ilha, que o Painel mostra inteira";
+    media.update(
+        "org.mpris.MediaPlayer2.mpv",
+        song(long, &["Elis Regina", "Tom Jobim"], true),
+    );
+    let shown = media.shown().unwrap();
+    assert_eq!(shown.title, long, "not cut: the Painel wraps it");
+    assert_eq!(shown.artists, "Elis Regina, Tom Jobim");
+    assert!(shown.text.shown.ends_with('…'), "the Widget's text is still cut");
+
+    media.update("org.mpris.MediaPlayer2.mpv", song("gravação.ogg", &[], true));
+    let shown = media.shown().unwrap();
+    assert_eq!(
+        (shown.title.as_str(), shown.artists.as_str()),
+        ("gravação.ogg", "")
+    );
+}
+
+#[test]
+fn the_cover_is_the_local_file_the_player_names_and_nothing_else() {
+    let mpv = "org.mpris.MediaPlayer2.mpv";
+    let cover = |url: &str| {
+        let mut media = Media::default();
+        media.update(
+            mpv,
+            Player {
+                art_url: url.into(),
+                ..song("Faixa", &[], true)
+            },
+        );
+        media.shown().unwrap().cover
+    };
+    // the file's name is what the URL spells, with its percent signs undone
+    assert_eq!(
+        cover("file:///tmp/Capa%20do%20disco.png"),
+        Some(std::path::PathBuf::from("/tmp/Capa do disco.png"))
+    );
+    assert_eq!(
+        cover("file://localhost/tmp/capa.jpg"),
+        Some(std::path::PathBuf::from("/tmp/capa.jpg"))
+    );
+    // a picture from the network is not fetched, nor is a file of another computer, a picture
+    // inside the message, a path that is not a URL, or no URL at all
+    for url in [
+        "https://i.example.org/capa.jpg",
+        "http://i.example.org/capa.jpg",
+        "file://outro-computador/tmp/capa.png",
+        "data:image/png;base64,AAAA",
+        "/tmp/capa.png",
+        "file:capa.png",
+        "",
+    ] {
+        assert_eq!(cover(url), None, "{url}");
+    }
+}
+
+#[test]
+fn a_new_cover_is_a_change_of_what_the_widget_shows() {
+    let mpv = "org.mpris.MediaPlayer2.mpv";
+    let mut media = Media::default();
+    media.update(mpv, song("Faixa", &[], true));
+    let before = media.shown();
+    media.update(
+        mpv,
+        Player {
+            art_url: "file:///tmp/capa.png".into(),
+            ..song("Faixa", &[], true)
+        },
+    );
+    assert_ne!(media.shown(), before, "the source tells its views");
 }

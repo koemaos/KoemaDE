@@ -1,9 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/koemawm", "crates/koema-shell", "crates/koema-protocol", "crates/koema-config", "crates/koema-painel", "crates/koemactl", "crates/koema-autologin", "crates/koema-login", "crates/koema-lock", "crates/koema-hw"]
+members = ["crates/koema-comp", "crates/koema-shell", "crates/koema-protocol", "crates/koema-config", "crates/koema-painel", "crates/koemactl", "crates/koema-autologin", "crates/koema-aur-instalar", "crates/koema-login", "crates/koema-lock", "crates/koema-hw", "crates/koema-appimage", "crates/koema-aur", "crates/koema-flatpak", "crates/koema-loja"]
+# vendor/smithay has a workspace of its own; it is a dependency, not a member of this one
+exclude = ["vendor"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.93"
 license = "GPL-3.0-or-later"
@@ -11,14 +13,18 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 # Smithay master, not crates.io 0.7.0: 0.7.0 lacks framebuffer-effect render elements (blur),
 # ext-background-effect-v1 and Dispatch2. docs.rs does not match this rev; read the source.
-smithay = { git = "https://github.com/Smithay/smithay.git", rev = "a38bb709a0400759b6a4fab6129e0f1dd72808c3", default-features = false }
+# The copy in vendor/smithay is that master at a38bb709a0400759b6a4fab6129e0f1dd72808c3
+# (see vendor/README.md for what it changes).
+smithay = { path = "vendor/smithay", default-features = false }
 # DrmScanner, for the real session's monitors, and their EDID (make, model, serial number)
 # through the system's libdisplay-info
-smithay-drm-extras = { git = "https://github.com/Smithay/smithay.git", rev = "a38bb709a0400759b6a4fab6129e0f1dd72808c3", default-features = false, features = ["display-info"] }
+smithay-drm-extras = { path = "vendor/smithay/smithay-drm-extras", default-features = false, features = ["display-info"] }
 wayland-client = "0.31.15"
 wayland-server = "0.31.14"
 wayland-protocols = "0.32.13"
 wayland-protocols-wlr = "0.3.12"
+# Property tests of everything the Loja reads from outside (dev-dependency of four crates only).
+proptest = { version = "1.12", default-features = false, features = ["std"] }
 
 # Backtraces keep file and line; the rest of the debug info (variables, types) is dropped
 # so linking the ~30 test binaries does not overload the machine.

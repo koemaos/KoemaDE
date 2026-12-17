@@ -1,10 +1,11 @@
-//! The Energia page's cards over the services: Bateria (UPower's display device, absent on a machine
-//! without a battery) and Plano de energia (power-profiles-daemon), as [`koema_shell::power::dbus::Source`]
-//! follows them. The two times are options drawn by the one view; this only hides the second when
-//! the machine has no battery. Without the daemon the plan card is dimmed and says why; a plan the
-//! daemon refuses is said in plain words on the card. A plan that needs an administrator's password
-//! simply asks it: the call allows the interactive authorization, and the session's polkit agent
-//! (the Koema's own prompt) is who asks.
+//! The Energia page's first section over the services: Bateria (UPower's display device, absent on
+//! a machine without a battery) and Plano de energia (power-profiles-daemon), as
+//! [`koema_shell::power::dbus::Source`] follows them. The two times are options drawn by the one
+//! view, in the section after it; this only hides the second when the machine has no battery.
+//! Without the daemon the plan line is dimmed and says why; a plan the daemon refuses is said in
+//! plain words under it. A plan that needs an administrator's password simply asks it: the call
+//! allows the interactive authorization, and the session's polkit agent (the Koema's own prompt) is
+//! who asks.
 //!
 //! What the services say is shown as plain text, already cut by the model.
 
@@ -14,14 +15,19 @@ use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, prelude::*};
 use koema_shell::power::{PROFILES, Profile, absent_text, battery_text, dbus::Source, degraded_note};
 
-use crate::network_view::{card, head, note, set_dimmed, status_label, wrapped};
+use crate::{
+    layout,
+    network_view::{note, wrapped},
+    service::ServiceLine,
+};
 
 struct View {
     source: Source,
-    battery: gtk::Box,
-    battery_status: gtk::Label,
-    plan: gtk::Box,
-    plan_status: gtk::Label,
+    /// The section of the two lines.
+    section: gtk::Box,
+    group: layout::Group,
+    battery: ServiceLine,
+    plan: ServiceLine,
     /// One button for each plan, in the page's order; those the daemon does not list are hidden.
     buttons: Vec<(Profile, gtk::ToggleButton)>,
     /// Set while the buttons are given what the daemon says, which they must not send.
@@ -32,8 +38,8 @@ struct View {
     suspend: Option<gtk::Widget>,
 }
 
-/// Puts the cards on `column` before the page's options, following UPower and the daemon on
-/// `system_bus`; without one, both are absent. `suspend` is the card of the time to suspend.
+/// Puts the section on `column` before the page's options, following UPower and the daemon on
+/// `system_bus`; without one, both are absent. `suspend` is the line of the time to suspend.
 pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>, suspend: Option<gtk::Widget>) {
     let view = Rc::new_cyclic(|weak: &std::rc::Weak<View>| {
         let weak = weak.clone();
@@ -42,12 +48,17 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>, suspe
                 view.show();
             }
         });
+        let (section, group) = layout::section(&gettext("Bateria e desempenho"));
         View {
             source,
-            battery: card(),
-            battery_status: status_label(),
-            plan: card(),
-            plan_status: status_label(),
+            section,
+            group,
+            battery: ServiceLine::new("battery-good-symbolic", &gettext("Bateria"), ""),
+            plan: ServiceLine::new(
+                "power-profile-balanced-symbolic",
+                &gettext("Plano de energia"),
+                &gettext("Quanto o computador gasta para render: economizar bateria ou render mais."),
+            ),
             buttons: PROFILES
                 .into_iter()
                 .map(|profile| (profile, gtk::ToggleButton::with_label(&profile.name())))
@@ -55,8 +66,8 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>, suspe
             showing: Cell::new(false),
             degraded: wrapped(),
             error: wrapped(),
-            // the card's own widget in the flow, which hides with it
-            suspend: suspend.map(|card| card.parent().unwrap_or(card)),
+            // the line's own widget in the card, which hides with it
+            suspend: suspend.map(|line| line.parent().unwrap_or(line)),
         }
     });
     view.build(column);
@@ -69,22 +80,11 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>, suspe
 
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
-        self.battery.append(&head(
-            "battery-good-symbolic",
-            &gettext("Bateria"),
-            &self.battery_status,
-            None,
-        ));
-        self.plan.append(&head(
-            "power-profile-balanced-symbolic",
-            &gettext("Plano de energia"),
-            &self.plan_status,
-            None,
-        ));
-        let group = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        group.add_css_class("linked");
-        group.add_css_class("segmented");
-        group.set_halign(gtk::Align::Start);
+        self.group.append(self.battery.root());
+        let segmented = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        segmented.add_css_class("linked");
+        segmented.add_css_class("segmented");
+        segmented.set_valign(gtk::Align::Center);
         for (index, (profile, button)) in self.buttons.iter().enumerate() {
             if index > 0 {
                 button.set_group(Some(&self.buttons[0].1));
@@ -96,7 +96,7 @@ impl View {
                     view.source.set_profile(profile);
                 }
             });
-            group.append(button);
+            segmented.append(button);
         }
         // the arrows go from one plan to the next: GTK's own move leaves the group
         let keys = gtk::EventControllerKey::new();
@@ -116,30 +116,35 @@ impl View {
             }
             glib::Propagation::Stop
         });
-        group.add_controller(keys);
-        self.plan.append(&group);
-        self.plan.append(&self.degraded);
-        self.plan.append(&self.error);
-        // before the options, in the order of the page: Bateria, Plano de energia, then the times
-        let title = column.first_child();
-        column.insert_child_after(&self.battery, title.as_ref());
-        column.insert_child_after(&self.plan, Some(&self.battery));
+        segmented.add_controller(keys);
+        // under the name, not at the end: three labelled buttons are as wide as a line's text, and
+        // at the end they left it a word to a line on a narrow window or a large text
+        segmented.set_halign(gtk::Align::Start);
+        segmented.set_margin_start(36);
+        self.plan.line.strip.append(&segmented);
+        self.plan.line.strip.set_visible(true);
+        self.plan.line.text.append(&self.degraded);
+        self.plan.line.text.append(&self.error);
+        self.group.append(self.plan.root());
+        // before the options, in the order of the page: the section of the services, then the times
+        column.insert_child_after(&self.section, column.first_child().as_ref());
     }
 
     fn show(&self) {
-        // nothing is said before the services were asked: "absent" is not known yet
+        // nothing is said before the services were asked: "absent" is not known yet, and the plan
+        // line waits as it is, there for the search from the start
         let ready = self.source.ready();
         let battery = self.source.battery();
-        self.battery.set_visible(battery.is_some());
+        self.battery.root().set_visible(battery.is_some());
         if let Some(battery) = battery {
-            self.battery_status.set_label(&battery_text(&battery));
+            self.battery.describe(&battery_text(&battery));
         }
         if let Some(suspend) = &self.suspend {
             suspend.set_visible(ready && battery.is_some());
         }
-        self.plan.set_visible(ready);
         let plans = self.source.plans();
-        set_dimmed(&self.plan, plans.is_none());
+        self.plan
+            .unavailable((ready && plans.is_none()).then(absent_text).as_deref());
         self.showing.set(true);
         for (profile, button) in &self.buttons {
             let listed = plans
@@ -153,11 +158,6 @@ impl View {
             }
         }
         self.showing.set(false);
-        let status = match &plans {
-            None => absent_text(),
-            Some(plans) => plans.active.map_or_else(String::new, Profile::name),
-        };
-        self.plan_status.set_label(&status);
         // the reason of a reduced performance, if the daemon gives one
         let degraded = plans.as_ref().and_then(|plans| plans.degraded.as_deref());
         note(&self.degraded, degraded.map(degraded_note).as_deref());

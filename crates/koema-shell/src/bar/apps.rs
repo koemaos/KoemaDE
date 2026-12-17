@@ -1,5 +1,5 @@
-//! The pinned and open apps' view and its real sources: koemaWM's window list and Áreas de
-//! Trabalho, through [`crate::koemawm`], the system's app files and the pinned file. What each bar
+//! The pinned and open apps' view and its real sources: Koema Comp's window list and Áreas de
+//! Trabalho, through [`crate::koema_comp`], the system's app files and the pinned file. What each bar
 //! shows, what a click does and what an icon's menu offers is the model's,
 //! [`koema_shell::apps`].
 
@@ -18,7 +18,7 @@ use koema_shell::{
 };
 use wayland_client::{Proxy, protocol::wl_output::WlOutput};
 
-use crate::koemawm::{Handle, Koemawm};
+use crate::koema_comp::{Handle, KoemaComp};
 
 /// The icon of a window of no known app (freedesktop icon naming).
 pub(super) const GENERIC_ICON: &str = "application-x-executable";
@@ -30,7 +30,7 @@ pub struct OpenApps {
 }
 
 struct Shared {
-    koemawm: Rc<Koemawm>,
+    koema_comp: Rc<KoemaComp>,
     installed: RefCell<Installed>,
     /// The pinned apps' file ids, as the pinned file lists them.
     pinned: RefCell<Vec<String>>,
@@ -55,8 +55,10 @@ pub(super) struct Installed {
 
 impl Installed {
     pub(super) fn read() -> Self {
+        let control = koema_shell::accounts::parental::current();
         let (apps, infos) = gio::AppInfo::all()
             .into_iter()
+            .filter(|info| control.allows(info))
             .filter_map(|info| {
                 let wm_class = info
                     .downcast_ref::<gio_unix::DesktopAppInfo>()
@@ -104,15 +106,15 @@ struct View {
     zone: glib::WeakRef<gtk::Box>,
     monitor: WlOutput,
     shown: Vec<Icon<Handle>>,
-    /// Where koemaWM was last told each window's button is, relative to the bar's surface.
+    /// Where Koema Comp was last told each window's button is, relative to the bar's surface.
     told: Vec<(Handle, [i32; 4])>,
 }
 
 impl OpenApps {
-    /// Follows koemaWM's window list, Área list and Koema protocol, and the app files, from
-    /// GLib's main loop. `None` when koemaWM offers not all three to this connection.
-    pub fn start(koemawm: Rc<Koemawm>) -> Option<Self> {
-        if !koemawm.lists {
+    /// Follows Koema Comp's window list, Área list and Koema protocol, and the app files, from
+    /// GLib's main loop. `None` when Koema Comp offers not all three to this connection.
+    pub fn start(koema_comp: Rc<KoemaComp>) -> Option<Self> {
+        if !koema_comp.lists {
             return None;
         }
         let installed = Installed::read();
@@ -134,8 +136,8 @@ impl OpenApps {
             })
             .collect();
         let shared = Rc::new(Shared {
-            preview: super::preview::Preview::new(koemawm.clone()),
-            koemawm: koemawm.clone(),
+            preview: super::preview::Preview::new(koema_comp.clone()),
+            koema_comp: koema_comp.clone(),
             installed: RefCell::new(installed),
             pinned: RefCell::new(pinned),
             views: RefCell::new(Vec::new()),
@@ -148,6 +150,21 @@ impl OpenApps {
         app_files.connect_changed(move |_| {
             if let Some(shared) = weak.upgrade() {
                 *shared.installed.borrow_mut() = Installed::read();
+                shared.show();
+            }
+        });
+
+        // a change of the Controle parental is obeyed at once, without logging out
+        let weak = Rc::downgrade(&shared);
+        koema_shell::accounts::parental::on_change(move || {
+            if let Some(shared) = weak.upgrade() {
+                // what is pinned by default is a choice among the apps there are now
+                let installed = Installed::read();
+                let pinned = read_pinned(&installed);
+                *shared.installed.borrow_mut() = installed;
+                if let Ok(pinned) = pinned {
+                    *shared.pinned.borrow_mut() = pinned;
+                }
                 shared.show();
             }
         });
@@ -184,7 +201,7 @@ impl OpenApps {
         }
 
         let weak = Rc::downgrade(&shared);
-        koemawm.on_dispatch(move |changed| {
+        koema_comp.on_dispatch(move |changed| {
             if let Some(shared) = weak.upgrade() {
                 shared.dispatched(changed);
             }
@@ -217,8 +234,8 @@ impl OpenApps {
 
     /// Opens a new window of the app with file id `app`, by its file's `new-window` action when
     /// it declares one, so that a running app opens it here instead of showing one it has open
-    /// elsewhere. GDK hands it an activation token, by which koemaWM gives its window the focus;
-    /// `from`, what was clicked, koemaWM is told with the token, for the window to open from it.
+    /// elsewhere. GDK hands it an activation token, by which Koema Comp gives its window the focus;
+    /// `from`, what was clicked, Koema Comp is told with the token, for the window to open from it.
     pub fn launch(&self, app: &str, from: Option<&gtk::Widget>) {
         if let Some(info) = self.shared.installed.borrow().info(app) {
             self.launch_info(info, from);
@@ -227,7 +244,7 @@ impl OpenApps {
 
     /// [`Self::launch`] for the app `info` describes.
     pub fn launch_info(&self, info: &gio::AppInfo, from: Option<&gtk::Widget>) {
-        launch(info, from.map(|widget| (&self.shared.koemawm, widget)));
+        launch(info, from.map(|widget| (&self.shared.koema_comp, widget)));
     }
 
     /// Whether the app with file id `app` is pinned.
@@ -235,7 +252,7 @@ impl OpenApps {
         self.shared.pinned.borrow().iter().any(|id| id == app)
     }
 
-    /// Makes the Menu Iniciar's keyboard gesture, which koemaWM tells with the monitor it is
+    /// Makes the Menu Iniciar's keyboard gesture, which Koema Comp tells with the monitor it is
     /// for, call `act`.
     pub fn on_start_menu(&self, act: impl Fn(&OpenApps, &WlOutput) + 'static) {
         *self.shared.on_start_menu.borrow_mut() = Some(Box::new(act));
@@ -308,11 +325,11 @@ impl Shared {
         if changed {
             self.show();
             self.show_titles();
-            let windows = self.koemawm.received.borrow().windows();
+            let windows = self.koema_comp.received.borrow().windows();
             self.preview.refresh(&windows);
         }
         // out of the dispatch: opening the Menu reads this shell's apps
-        let asked = std::mem::take(&mut self.koemawm.received.borrow_mut().start_menus);
+        let asked = std::mem::take(&mut self.koema_comp.received.borrow_mut().start_menus);
         if let Some(act) = &*self.on_start_menu.borrow() {
             let open_apps = OpenApps { shared: self.clone() };
             for output in &asked {
@@ -323,7 +340,7 @@ impl Shared {
 
     /// Shows the title of the active window again on each monitor's Ilha.
     fn show_titles(&self) {
-        let windows = self.koemawm.received.borrow().windows();
+        let windows = self.koema_comp.received.borrow().windows();
         self.titles.borrow_mut().retain(|view| {
             let Some(label) = view.label.upgrade() else {
                 return false;
@@ -336,7 +353,7 @@ impl Shared {
 
     /// Shows each bar's icons again where they changed.
     fn show(self: &Rc<Self>) {
-        let windows = self.koemawm.received.borrow().windows();
+        let windows = self.koema_comp.received.borrow().windows();
         let installed = self.installed.borrow();
         self.views.borrow_mut().retain_mut(|view| {
             let Some(zone) = view.zone.upgrade() else {
@@ -346,7 +363,26 @@ impl Shared {
             if icons != view.shown {
                 super::clear(&zone);
                 for icon in &icons {
-                    zone.append(&self.button(icon, &installed));
+                    // what the same app's icon showed before, for its marker to change from that;
+                    // an app already open when this shell started shows its marker as it is, ready
+                    let before = view.shown.iter().find(|before| {
+                        before.app == icon.app && (icon.app.is_some() || before.name == icon.name)
+                    });
+                    let open_at_start = || {
+                        let received = self.koema_comp.received.borrow();
+                        icon.windows
+                            .iter()
+                            .any(|window| received.was_open_at_start(window))
+                    };
+                    let was = match before {
+                        Some(before) => apps::marker(before),
+                        None if open_at_start() => apps::marker(icon),
+                        None => None,
+                    };
+                    // an app that was already asking for attention does not blink again because
+                    // the bar made its button anew for another icon's change
+                    let noticed = before.is_some_and(|before| before.attention);
+                    zone.append(&self.button(icon, &installed, was, noticed));
                 }
                 view.shown = icons;
             }
@@ -354,7 +390,7 @@ impl Shared {
         });
     }
 
-    /// Tells koemaWM where each window's button is, relative to its bar's surface
+    /// Tells Koema Comp where each window's button is, relative to its bar's surface
     /// (`set_rectangle` of the window list), for a window minimising into it or coming back
     /// from it: what changed since last told. Grouped windows get their button's.
     fn tell_targets(&self) {
@@ -398,11 +434,20 @@ impl Shared {
             view.told = wanted;
         }
         if told {
-            self.koemawm.flush();
+            self.koema_comp.flush();
         }
     }
 
-    fn button(self: &Rc<Self>, icon: &Icon<Handle>, installed: &Installed) -> gtk::Button {
+    /// The button of `icon`, whose marker shows `was` at first and goes to what `icon` says once
+    /// the bar drew it so, for the Tema's transition to run: the bar makes its buttons anew at
+    /// each change, and a style that never was drawn does not change by a transition.
+    fn button(
+        self: &Rc<Self>,
+        icon: &Icon<Handle>,
+        installed: &Installed,
+        was: Option<apps::Marker>,
+        noticed: bool,
+    ) -> gtk::Button {
         let gicon = icon.app.as_deref().and_then(|id| installed.icon(id));
         let image = match &gicon {
             Some(gicon) => gtk::Image::from_gicon(gicon),
@@ -410,12 +455,28 @@ impl Shared {
         };
         let button = koema_shell::zones::app_button(&image, &icon.name);
         self.preview.watch(&button, &icon.windows, gicon.as_ref());
-        if icon.active {
-            button.add_css_class("active");
+        let marker = apps::marker(icon);
+        zones::show_app(&button, marker);
+        zones::show_attention(&button, icon.attention, noticed);
+        if was != marker {
+            zones::show_marker(&button, was);
+            let frames = std::cell::Cell::new(0);
+            button.add_tick_callback(move |button, _| {
+                frames.set(frames.get() + 1);
+                if frames.get() < 3 {
+                    return glib::ControlFlow::Continue;
+                }
+                if let Some(button) = button.downcast_ref::<gtk::Button>() {
+                    zones::show_marker(button, marker);
+                }
+                glib::ControlFlow::Break
+            });
         }
-        if icon.windows.is_empty() {
-            button.add_css_class("closed");
-        }
+        self.wired(button, icon)
+    }
+
+    /// The clicks and the menu of `icon` on its `button`.
+    fn wired(self: &Rc<Self>, button: gtk::Button, icon: &Icon<Handle>) -> gtk::Button {
         let weak = Rc::downgrade(self);
         let clicked = icon.clone();
         button.connect_clicked(move |button| {
@@ -488,14 +549,18 @@ impl Shared {
 }
 
 /// Opens a new window of the app `info` describes, as [`OpenApps::launch`] says, telling
-/// koemaWM it came `from` that widget.
-pub fn launch(info: &gio::AppInfo, from: Option<(&Rc<Koemawm>, &gtk::Widget)>) {
+/// Koema Comp it came `from` that widget.
+pub fn launch(info: &gio::AppInfo, from: Option<(&Rc<KoemaComp>, &gtk::Widget)>) {
+    // the one door every launch of an app of the Shell goes through
+    if !koema_shell::accounts::parental::current().allows(info) {
+        return;
+    }
     let Some(display) = gdk::Display::default() else {
         return;
     };
     let context = display.app_launch_context();
-    if let Some((koemawm, widget)) = from {
-        let (koemawm, widget) = (koemawm.clone(), widget.clone());
+    if let Some((koema_comp, widget)) = from {
+        let (koema_comp, widget) = (koema_comp.clone(), widget.clone());
         // GLib tells the token GDK got for the app once it started; none for an app file
         // without StartupNotify=true, whose window then opens in place
         context.connect_launched(move |_, _, platform_data| {
@@ -504,7 +569,7 @@ pub fn launch(info: &gio::AppInfo, from: Option<(&Rc<Koemawm>, &gtk::Widget)>) {
                 .into_iter()
                 .find_map(|key| dict.lookup::<String>(key).ok().flatten());
             if let Some(token) = token {
-                koemawm.set_launch_origin(&token, &widget);
+                koema_comp.set_launch_origin(&token, &widget);
             }
         });
     }
@@ -529,9 +594,9 @@ fn upgrade(shared: &Weak<Shared>) -> Option<OpenApps> {
 
 impl OpenApps {
     fn click(&self, icon: &Icon<Handle>, button: &gtk::Widget) {
-        let windows = self.shared.koemawm.received.borrow().windows();
+        let windows = self.shared.koema_comp.received.borrow().windows();
         match apps::click(&windows, icon) {
-            Some(Click::Activate(window)) => window.activate(&self.shared.koemawm.seat),
+            Some(Click::Activate(window)) => window.activate(&self.shared.koema_comp.seat),
             Some(Click::Minimize(window)) => window.set_minimized(),
             Some(Click::Launch) => {
                 if let Some(app) = &icon.app {
@@ -541,7 +606,7 @@ impl OpenApps {
             }
             None => return,
         }
-        self.shared.koemawm.flush();
+        self.shared.koema_comp.flush();
     }
 
     /// Does what the item `action` of `icon`'s menu offers.
@@ -555,7 +620,7 @@ impl OpenApps {
                 for window in &icon.windows {
                     window.close();
                 }
-                self.shared.koemawm.flush();
+                self.shared.koema_comp.flush();
             }
             _ => {}
         }

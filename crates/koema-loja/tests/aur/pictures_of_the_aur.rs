@@ -1,0 +1,184 @@
+//! Pictures of every state of the AUR in the window, in each look (dark, light, high contrast, text
+//! 1.5) and in a narrow window, for a person to look at: written to the folder `KOEMA_PICTURES` names.
+//! `#[ignore]`d: `cargo test -p koema-loja --test with_koema_comp -- --ignored aur::pictures_of_the_aur`.
+
+use super::*;
+use pictures::{CONTRAST, DARK, LIGHT, TEXT_BIG, camera, look, shoot};
+
+const LOOKS: [(&str, &str, &str); 4] = [("escuro", DARK, ""), ("claro", LIGHT, ""), ("alto-contraste", DARK, CONTRAST), ("texto-1-5", DARK, TEXT_BIG)];
+
+/// Every look of the state that is on the screen now, the first one last: the story goes on in it.
+fn all(koema_comp: &mut KoemaComp, loja: &mut Loja, world: &World, camera: &mut camera::Camera, prefix: &str, name: &str, looks: &[(&str, &str, &str)]) {
+    for (look_name, shell, appearance) in looks {
+        look(koema_comp, loja, world, shell, appearance);
+        shoot(koema_comp, loja, camera, &format!("{prefix}{name}-{look_name}"));
+    }
+    look(koema_comp, loja, world, DARK, "");
+}
+
+/// Tab until the button has the keyboard, which scrolls the page to it.
+fn focus(koema_comp: &mut KoemaComp, loja: &mut Loja, world: &World, name: &str) {
+    for _ in 0..80 {
+        if koema_comp.read(loja, &world.seen).find("button", name).is_some_and(|b| b.focused) {
+            return;
+        }
+        koema_comp.type_key(loja, TAB);
+    }
+    panic!("the keyboard never reached {name}");
+}
+
+fn story(prefix: &str, narrow: bool) {
+    let looks: &[(&str, &str, &str)] = if narrow { &LOOKS[..1] } else { &LOOKS };
+    let mut camera = camera();
+    let server = Server::start();
+    // a recipe with a thing the checker finds, a dependency of the AUR (`gzip`) and one of the repositories (`coreutils`)
+    let old = toy("toyroot", "depends=(gzip)\nmakedepends=(coreutils)\n", "");
+    let new = toy("toyroot", "depends=(gzip)\nmakedepends=(coreutils)\n# hidden \u{202E}x\n", "build() { echo 'compilando toyroot'; sleep 6; }");
+    let extra = "\tmakedepends = coreutils\n\tdepends = gzip";
+    serve(&server, "toyroot", &new, extra);
+    serve(&server, "gzip", &toy("gzip", "", ""), "");
+    let tools = Setup { files: vec![], packages: Some(packages(false)), ..setup(&server) };
+    let (mut koema_comp, mut loja, world) = open(&format!("foto-aur{}", if narrow { "-estreita" } else { "" }), &tools);
+    if narrow {
+        koema_comp.narrow(&mut loja, 600);
+    }
+    // the switch: the question, the Fila's tools, on, and off with what stays
+    pictures::section(&mut koema_comp, &mut loja, &world, "Configurações");
+    let page = koema_comp.until(&mut loja, &world.seen, "Configurações", |s| s.find("switch", "AUR").is_some());
+    seen_click(&world, &page, "switch", "AUR");
+    koema_comp.until(&mut loja, &world.seen, "the size", |s| has(s, "2 pacotes") && s.find("button", "Ligar o AUR").is_some_and(|b| b.sensitive));
+    focus(&mut koema_comp, &mut loja, &world, "Ligar o AUR");
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "ligar-pergunta", looks);
+    click(&mut koema_comp, &mut loja, &world, "button", "Ligar o AUR");
+    koema_comp.run_until(&mut loja, "the tools install", |_| fake(&world).updating());
+    fake(&world).progress(8, 35, "base-devel;1-1;x86_64;extra");
+    koema_comp.until(&mut loja, &world.seen, "the Fila", |s| s.all("list item").iter().any(|n| n.name.starts_with("Fila") && n.name.contains("pedido")));
+    fake(&world).finish();
+    let page = koema_comp.until(&mut loja, &world.seen, "on", |s| s.find("switch", "AUR").is_some_and(|s| s.chosen));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "ligado", looks);
+    seen_click(&world, &page, "switch", "AUR");
+    koema_comp.until(&mut loja, &world.seen, "what stays", |s| has(s, "Nada foi removido"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "desligar-o-que-fica", looks);
+    let page = koema_comp.read(&mut loja, &world.seen);
+    seen_click(&world, &page, "switch", "AUR");
+    click(&mut koema_comp, &mut loja, &world, "button", "Cancelar");
+    // turned on again for the rest (already installed tools)
+    std::fs::write(world.config.join("store.toml"), "[sources]\naur = true\n").unwrap();
+    // the search: the group, and the quiet failure
+    accepted_before(&server, &world, "toyroot", &old);
+    pictures::section(&mut koema_comp, &mut loja, &world, "Início");
+    search(&mut koema_comp, &mut loja, &world, "toyroot");
+    koema_comp.until(&mut loja, &world.seen, "the row", |s| s.all("list item").iter().any(|n| n.name == "toyroot"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "busca", looks);
+    // the page: the head, the findings, the file at the line, the difference, what it needs, the accept button
+    koema_comp.type_key(&mut loja, DOWN);
+    for _ in 0..40 {
+        if koema_comp.read(&mut loja, &world.seen).all("list item").iter().any(|row| row.focused && row.name == "toyroot") {
+            break;
+        }
+        koema_comp.type_key(&mut loja, TAB);
+    }
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "the page", |s| has(s, "Aceitar a receita e instalar") && has(s, "Precisa de 1 pacote do AUR"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "pagina-topo", looks);
+    focus(&mut koema_comp, &mut loja, &world, "Ver a linha");
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "the line", |s| s.find("text box", "Arquivo PKGBUILD").is_some_and(|t| t.focused));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "pagina-linha", looks);
+    focus(&mut koema_comp, &mut loja, &world, "Aceitar a receita e instalar");
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "pagina-aceitar", looks);
+    koema_comp.type_key(&mut loja, ENTER);
+    // the dependency's recipe, seen like the first
+    koema_comp.until(&mut loja, &world.seen, "the dependency", |s| s.find("heading", "gzip").is_some() && has(s, "dependência de toyroot"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "dependencia", looks);
+    focus(&mut koema_comp, &mut loja, &world, "Aceitar a receita e instalar");
+    koema_comp.type_key(&mut loja, ENTER);
+    // the repositories' package, then the build with its log, then the password
+    koema_comp.run_until(&mut loja, "the repository package", |_| fake(&world).updating());
+    fake(&world).progress(8, 50, "coreutils;9.0-1;x86_64;extra");
+    koema_comp.until(&mut loja, &world.seen, "progress", |s| has(s, "Baixando · 50%"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "fila-dependencias", looks);
+    fake(&world).finish();
+    koema_comp.run_until(&mut loja, "gzip installs", |_| running(&world));
+    release(&world, &["gzip"]);
+    hold_password(&world);
+    koema_comp.until(&mut loja, &world.seen, "the build", |s| has(s, "Montando toyroot") && has(s, "Ver o que a montagem escreveu"));
+    focus(&mut koema_comp, &mut loja, &world, "Cancelar");
+    koema_comp.type_key(&mut loja, TAB);
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "the log", |s| has(s, "compilando toyroot"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "fila-montando", looks);
+    koema_comp.run_until(&mut loja, "the helper waits", |_| waiting(&world));
+    koema_comp.until(&mut loja, &world.seen, "the password", |s| has(s, "Esperando a senha de administrador"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "fila-senha", looks);
+    let_password_go(&world);
+    koema_comp.run_until(&mut loja, "toyroot installs", |_| running(&world));
+    release(&world, &["toyroot"]);
+    koema_comp.until(&mut loja, &world.seen, "the question", |s| has(s, "coreutils só serviu para montar toyroot"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "fila-pergunta-remover", looks);
+    focus(&mut koema_comp, &mut loja, &world, "Cancelar");
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "installed", |s| has(s, "toyroot está instalado"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "pagina-instalado", looks);
+    pictures::section(&mut koema_comp, &mut loja, &world, "Instalados");
+    koema_comp.until(&mut loja, &world.seen, "the AUR's part", |s| has(s, "Do AUR") && s.all("list item").iter().any(|n| n.name == "toyroot"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, prefix, "instalados", looks);
+}
+
+#[test]
+#[ignore = "pictures"]
+fn pictures_of_the_aur() {
+    story("", false);
+    story("estreita-", true);
+}
+
+#[test]
+#[ignore = "pictures"]
+fn pictures_of_a_refusal_a_cancel_and_a_hostile_recipe() {
+    let mut camera = camera();
+    let server = Server::start();
+    let hostile = toy("toyaur", "# <b>bold</b> &amp; \u{202E}\u{200b}\u{0}end\n", "");
+    let huge = "A".repeat(300_000);
+    let files = [("PKGBUILD", hostile.as_str()), (".SRCINFO", &srcinfo("toyaur", "1-1", "")), ("a<b>b.patch", "x"), ("huge.patch", huge.as_str())];
+    let info = json!({"version": 5, "type": "multiinfo", "resultcount": 1, "results": [pkg("toyaur", "toyaur", "1-1", json!("<i>mallory</i>"), 1_700_000_000)]});
+    server.set("/rpc/v5/info?arg%5B%5D=toyaur", Resp::json(info.clone()));
+    server.set("/rpc/v5/search/toyaur?by=name-desc", Resp::json(json!({"version": 5, "type": "search", "resultcount": 1, "results": info["results"]})));
+    server.set("/cgit/aur.git/snapshot/toyaur.tar.gz", Resp::ok(snapshot("toyaur", &files)));
+    serve(&server, "toyclean", &toy("toyclean", "conflicts=(cantiga)\n", ""), "\tconflicts = cantiga");
+    let (mut koema_comp, mut loja, world) = open("foto-aur-hostil", &setup(&server));
+    open_page(&mut koema_comp, &mut loja, &world, "toyaur");
+    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, "", "pagina-hostil", &LOOKS);
+    // it would take an installed package away
+    koema_comp.chord(&mut loja, &[ALT, LEFT]);
+    open_page(&mut koema_comp, &mut loja, &world, "toyclean");
+    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    accept(&mut koema_comp, &mut loja, &world);
+    koema_comp.until(&mut loja, &world.seen, "the refusal", |s| has(s, "toyclean diz que não convive com cantiga"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, "", "fila-recusou", &LOOKS);
+}
+
+/// What the second proof showed: the page of a name that is the system's, and the search of a package
+/// built from the AUR (one line, in "Do AUR").
+#[test]
+#[ignore = "pictures"]
+fn pictures_of_the_system_name_and_the_one_line() {
+    let two = &LOOKS[..2];
+    let mut camera = camera();
+    let server = Server::start();
+    serve(&server, "bash", &toy("bash", "", ""), "");
+    let mut list = packages(true);
+    list.push(private_packagekit::Package::listed("bash", "0.5-1", 1_000, true));
+    list.push(private_packagekit::Package { id: "toyaur;1-1;any;installed".into(), summary: "a made-up package".into(), size: Some(1_000), info: 1 });
+    serve(&server, "toyaur", &toy("toyaur", "", ""), "");
+    let (mut koema_comp, mut loja, world) = open("foto-aur-272", &Setup { packages: Some(list), session: true, ..setup(&server) });
+    accepted_before(&server, &world, "toyaur", &toy("toyaur", "", ""));
+    crate::appimages::second_start(&mut koema_comp, &mut loja, &world, &["--aur".to_owned(), "bash".to_owned()]);
+    koema_comp.until(&mut loja, &world.seen, "the notice", |s| has(s, "bash já está nos repositórios do sistema"));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, "", "nome-do-sistema", two);
+    pictures::section(&mut koema_comp, &mut loja, &world, "Início");
+    search(&mut koema_comp, &mut loja, &world, "toyaur");
+    koema_comp.until(&mut loja, &world.seen, "the row", |s| s.all("list item").iter().any(|n| n.name == "toyaur"));
+    koema_comp.wait(&mut loja, Duration::from_millis(1500));
+    all(&mut koema_comp, &mut loja, &world, &mut camera, "", "uma-linha-na-busca", two);
+}

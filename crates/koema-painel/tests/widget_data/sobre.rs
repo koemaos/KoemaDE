@@ -43,7 +43,7 @@ fn what_the_files_say_is_what_the_page_shows() {
     write(&root, "proc/sys/kernel/osrelease", "7.0.1-test\n");
     for (package, version) in [
         ("koemaos-0.1.12-3", ""),
-        ("koemawm-r10.abc1234-2", ""),
+        ("koema-comp-r10.abc1234-2", ""),
         ("koema-shell-r11.def5678-1", ""),
         // another package, whose name starts with the same word
         ("koemaos-aplicativos-9.9-1", ""),
@@ -72,7 +72,7 @@ fn what_the_files_say_is_what_the_page_shows() {
             ("Placa de vídeo", "Fabricante Teste Placa Teste 6000"),
             ("Disco (/)", "500 GB no total, 120 GB livres"),
             ("Kernel", "7.0.1-test"),
-            ("koemaWM", "r10.abc1234-2"),
+            ("Koema Comp", "r10.abc1234-2"),
             ("Koema Shell", "r11.def5678-1"),
         ]
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
@@ -91,7 +91,7 @@ fn what_cannot_be_read_is_unknown_never_empty() {
     let root = config_dir("sobre-none").join("never-made");
     let facts = sobre::facts(&root, None);
     for (name, value) in &facts {
-        let own = matches!(name.as_str(), "koemaWM" | "Koema Shell");
+        let own = matches!(name.as_str(), "Koema Comp" | "Koema Shell");
         let expected = if own {
             env!("CARGO_PKG_VERSION")
         } else {
@@ -143,10 +143,15 @@ fn the_page_is_in_the_sistema_group_and_the_search_finds_it_and_the_list_of_shor
     assert_eq!(named.iter().map(|&i| all[i].id).collect::<Vec<_>>(), [sobre::ID]);
 
     // the list of shortcuts: its card, which the key opens the Painel on (page `shortcuts`)
+    // among what the words find, in the page's order: it comes last on the page, since a button
+    // that undoes everything is not what a page of shortcuts opens with
     let found = search(&all, "todos os atalhos");
-    let (page, setting) = found[0];
+    let names: Vec<(&str, &str)> = (found.iter())
+        .map(|&(page, setting)| (all[page].id, all[page].settings[setting].name.as_str()))
+        .collect();
     assert_eq!(
-        (all[page].id, all[page].settings[setting].name.as_str()),
-        ("shortcuts", "Todos os atalhos")
+        names.last(),
+        Some(&("shortcuts", "Todos os atalhos")),
+        "{names:?}"
     );
 }

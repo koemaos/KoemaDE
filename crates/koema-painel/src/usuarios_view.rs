@@ -25,17 +25,25 @@ use koema_shell::accounts::{
     passwd::{self, Outcome},
 };
 
-use crate::network_view::{
-    card, escape, head, labelled, note, secret_line, set_dimmed, status_label, wrapped,
+use crate::{
+    layout::{self, Group},
+    network_view::{escape, labelled, note, secret_line, wrapped},
+    service::ServiceLine,
 };
 
 /// The side of the photo on the page.
-const PHOTO: i32 = 96;
+const PHOTO: i32 = 64;
 
 struct View {
     source: Source,
-    account: gtk::Box,
-    status: gtk::Label,
+    /// The section of the own account and its card.
+    account: (gtk::Box, Group),
+    /// The lines of the photo and the name, which the service's absence puts out of reach; the other
+    /// two only say what the service tells and are not there without it.
+    photo_line: ServiceLine,
+    name_line: ServiceLine,
+    login_line: ServiceLine,
+    kind_line: ServiceLine,
     photo: gtk::Button,
     picture: gtk::Image,
     /// The file the picture shows, so that it is only read again when it is another.
@@ -43,15 +51,15 @@ struct View {
     name: gtk::Entry,
     /// The name last put in the entry from the service: an entry that still says it was not edited.
     synced: RefCell<String>,
-    login: gtk::Label,
-    kind: gtk::Label,
     error: gtk::Label,
     password: Password,
 }
 
 /// The password card: a button that opens the form, and the form.
 struct Password {
-    card: gtk::Box,
+    /// The section and its card.
+    section: (gtk::Box, Group),
+    line: ServiceLine,
     open: gtk::Button,
     form: gtk::Box,
     current: gtk::Entry,
@@ -77,8 +85,15 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
         });
         View {
             source,
-            account: card(),
-            status: status_label(),
+            account: layout::section(&gettext("Sua conta")),
+            photo_line: ServiceLine::new(
+                "avatar-default-symbolic",
+                &gettext("Foto"),
+                &gettext("A foto que aparece no login e nas contas."),
+            ),
+            name_line: ServiceLine::new("document-edit-symbolic", &gettext("Nome"), ""),
+            login_line: ServiceLine::new("system-users-symbolic", &gettext("Nome de login"), ""),
+            kind_line: ServiceLine::new("security-high-symbolic", &gettext("Tipo de conta"), ""),
             photo: gtk::Button::new(),
             picture: gtk::Image::from_icon_name("avatar-default-symbolic"),
             shown_file: RefCell::default(),
@@ -87,8 +102,6 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
                 .hexpand(true)
                 .build(),
             synced: RefCell::default(),
-            login: value_label(),
-            kind: value_label(),
             error: wrapped(),
             password: Password::new(),
         }
@@ -96,19 +109,12 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
     view.build(column);
     view.show();
     crate::contas_view::attach(column, system_bus);
+    crate::parental_view::attach(column, system_bus);
     // the page lives as long as the window: its handlers hold it weakly
     column.connect_destroy(move |_| {
         view.password.forget();
         let _ = &view;
     });
-}
-
-/// A line of the account that is only read, cut at the page's width.
-fn value_label() -> gtk::Label {
-    gtk::Label::builder()
-        .xalign(0.0)
-        .ellipsize(gtk::pango::EllipsizeMode::End)
-        .build()
 }
 
 /// What is typed in `entry`, copied once from its buffer's own memory into the one `String` that
@@ -156,9 +162,14 @@ impl Password {
         buttons.append(&change);
         form.append(&buttons);
         let open = gtk::Button::with_label(&gettext("Trocar a senha"));
-        open.set_halign(gtk::Align::Start);
+        open.set_valign(gtk::Align::Center);
         Self {
-            card: card(),
+            section: layout::section(&gettext("Senha")),
+            line: ServiceLine::new(
+                "dialog-password-symbolic",
+                &gettext("Senha"),
+                &gettext("A senha com que esta conta entra no computador."),
+            ),
             open,
             form,
             current,
@@ -199,12 +210,6 @@ impl Password {
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
         // Sua conta
-        self.account.append(&head(
-            "system-users-symbolic",
-            &gettext("Sua conta"),
-            &self.status,
-            None,
-        ));
         self.picture.set_pixel_size(PHOTO);
         // the round cut is the box's: a GtkImage does not clip its own picture
         let round = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -214,7 +219,7 @@ impl View {
         self.photo.set_child(Some(&round));
         self.photo.add_css_class("flat");
         self.photo.add_css_class("avatar-button");
-        self.photo.set_valign(gtk::Align::Start);
+        self.photo.set_valign(gtk::Align::Center);
         self.photo.set_tooltip_text(Some(&gettext("Escolher outra foto")));
         self.photo
             .update_property(&[gtk::accessible::Property::Label(&gettext("Foto"))]);
@@ -235,27 +240,24 @@ impl View {
         let focus = gtk::EventControllerFocus::new();
         focus.connect_leave(move |_| save());
         self.name.add_controller(focus);
-        let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        fields.set_hexpand(true);
-        fields.append(&labelled(&gettext("Nome"), &self.name));
-        fields.append(&labelled(&gettext("Nome de login"), &self.login));
-        fields.append(&labelled(&gettext("Tipo de conta"), &self.kind));
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-        row.append(&self.photo);
-        row.append(&fields);
-        self.account.append(&row);
-        self.account.append(&self.error);
+        self.photo_line.line.end.append(&self.photo);
+        self.account.1.append(self.photo_line.root());
+        self.name.set_width_chars(22);
+        self.name.set_hexpand(false);
+        self.name.set_valign(gtk::Align::Center);
+        self.name_line.line.end.append(&self.name);
+        self.name_line.line.text.append(&self.error);
+        self.account.1.append(self.name_line.root());
+        self.account.1.append(self.login_line.root());
+        self.account.1.append(self.kind_line.root());
 
         // Senha
         let password = &self.password;
-        let word = status_label();
-        password
-            .card
-            .append(&head("dialog-password-symbolic", &gettext("Senha"), &word, None));
-        word.set_visible(false);
-        password.card.append(&password.open);
-        password.card.append(&password.form);
-        password.card.append(&password.result);
+        password.line.line.end.append(&password.open);
+        password.line.line.text.append(&password.result);
+        password.section.1.append(password.line.root());
+        password.form.add_css_class("form-row");
+        password.section.1.append(&password.form);
         password.open.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
@@ -266,7 +268,7 @@ impl View {
             self,
             move |_| view.close_form()
         ));
-        escape(&password.card, {
+        escape(&password.section.0, {
             let weak = Rc::downgrade(self);
             move || {
                 if let Some(view) = weak.upgrade()
@@ -310,21 +312,22 @@ impl View {
                 }
             }
         ));
-        column.append(&self.account);
-        column.append(&password.card);
+        column.append(&self.account.0);
+        column.append(&password.section.0);
     }
 
     fn show(&self) {
         // nothing is said before the service was asked: "absent" is not known yet
         let ready = self.source.ready();
         let account = self.source.account();
-        set_dimmed(&self.account, ready && account.is_none());
-        self.status.set_label(&if ready && account.is_none() {
-            absent_text()
-        } else {
-            String::new()
-        });
-        self.status.set_visible(ready && account.is_none());
+        // without the service the photo and the name wait and say why; the login and the type
+        // have nothing to say
+        let absent = absent_text();
+        let off = (ready && account.is_none()).then_some(absent.as_str());
+        self.photo_line.unavailable(off);
+        self.name_line.unavailable(off);
+        self.login_line.root().set_visible(account.is_some());
+        self.kind_line.root().set_visible(account.is_some());
         self.name.set_sensitive(account.is_some());
         self.photo.set_sensitive(account.is_some());
         if let Some(Account {
@@ -334,8 +337,8 @@ impl View {
             kind,
         }) = &account
         {
-            self.login.set_label(user_name);
-            self.kind.set_label(&kind.name());
+            self.login_line.describe(user_name);
+            self.kind_line.describe(&kind.name());
             let edited = self.name.text() != *self.synced.borrow();
             if !(edited && self.name.has_focus()) && self.name.text() != *real_name {
                 self.name.set_text(real_name);
@@ -343,8 +346,6 @@ impl View {
             self.synced.replace(real_name.clone());
             self.show_photo(icon_file.as_deref());
         } else {
-            self.login.set_label("");
-            self.kind.set_label("");
             self.show_photo(None);
         }
         note(&self.error, self.source.error().as_deref());

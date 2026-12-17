@@ -6,13 +6,13 @@
   </copyright>
 
   <description summary="Koema protocol: background effects drawn by the compositor">
-    Part of the Koema protocol, koemaWM's own Wayland protocol. A client asks
+    Part of the Koema protocol, Koema Comp's own Wayland protocol. A client asks
     the compositor to draw a background effect behind a region of one of its
     surfaces: the compositor processes what is drawn behind the surface (for
     example blurs it) and draws the surface's own content on top.
 
     Nothing in this protocol is tied to one client. A compositor may still
-    offer the global only to some clients; koemaWM currently offers it only to
+    offer the global only to some clients; Koema Comp currently offers it only to
     the Koema Shell it started.
 
     Effect state is double-buffered: it is stored as pending state and
@@ -24,7 +24,7 @@
     version is not affected.
   </description>
 
-  <interface name="koema_effects_manager_v1" version="2">
+  <interface name="koema_effects_manager_v1" version="3">
     <description summary="background effects for surfaces">
       Right after the global is bound, the compositor sends one
       supported_effect event for each effect it can draw.
@@ -37,6 +37,8 @@
       <entry name="blur" value="1" summary="blur what is behind the region"/>
       <entry name="liquid_glass" value="2" since="2"
              summary="blur and bend what is behind the region, with a rim of light and a shadow"/>
+      <entry name="backdrop_tone" value="3" since="3"
+             summary="pull the luminosity of what the blur shows toward a target, and set its saturation"/>
     </enum>
 
     <enum name="error">
@@ -48,8 +50,9 @@
       <description summary="an effect the compositor can draw">
         Sent after binding, once per supported effect. Only the effects of
         the version the client bound are announced: liquid_glass only to a
-        client bound at version 2 or above. Requests for an effect that was
-        not announced are accepted and draw nothing.
+        client bound at version 2 or above, backdrop_tone only to a client
+        bound at version 3 or above. Requests for an effect that was not
+        announced are accepted and draw nothing.
       </description>
       <arg name="effect" type="uint" enum="effect"/>
     </event>
@@ -71,7 +74,7 @@
     </request>
   </interface>
 
-  <interface name="koema_surface_effects_v1" version="2">
+  <interface name="koema_surface_effects_v1" version="3">
     <description summary="background effects of one surface">
       All requests change pending state, applied on the next
       wl_surface.commit. When the wl_surface is destroyed this object becomes
@@ -103,7 +106,7 @@
 
         Strength 0 draws nothing. Each step above 0 doubles the blur radius;
         the compositor clamps strengths above its maximum to the maximum
-        (8 in koemaWM).
+        (8 in Koema Comp).
       </description>
       <arg name="x" type="int" summary="surface-local x of the region"/>
       <arg name="y" type="int" summary="surface-local y of the region"/>
@@ -147,7 +150,7 @@
         0xRRGGBBAA, not premultiplied. Lengths are in surface-local units.
 
         A compositor may leave out the refraction and the shadow to save
-        work; koemaWM does at its low quality level, and then draws the
+        work; Koema Comp does at its low quality level, and then draws the
         blur, the rim and the client's tint.
       </description>
       <arg name="x" type="int" summary="surface-local x of the region"/>
@@ -174,6 +177,44 @@
         Removes the liquid glass of the surface with the next
         wl_surface.commit. A blur is left as it is.
       </description>
+    </request>
+
+    <request name="set_backdrop_tone" since="3">
+      <description summary="the tone of what the blur shows">
+        Sets, for the blur or the liquid glass of the surface, the luminosity
+        and the saturation of what it shows, before the client's own tint is
+        drawn over it: a dark tint over a pale background gives a washed-out
+        grey, which pulling the background's luminosity toward a dark target
+        first avoids.
+
+        For each pixel of the blurred background, its luminance L is mixed
+        toward `luminance` by `strength` and the colour is scaled by the new
+        luminance over L, so the hue is kept; near black, where that ratio
+        grows without bound, the scale is softened and a grey makes up the
+        luminance it leaves short, so black is pulled too and nothing steps.
+        Where a channel then passes 1 the colour is brought back toward its
+        grey just far enough to fit, and the result is held between 0 and 1.
+        Then its saturation is changed: 1000 leaves it as it is, 0 makes it
+        grey, and values above 1000 make it more vivid, up to 2000; larger
+        values count as 2000. Luminance is computed from the colour as the
+        screen stores it, with the weights of Rec. 709.
+
+        With `strength` 0 and `saturation` 1000, the default, nothing is
+        changed and the pixels are those the blur alone draws. The tone is a
+        state of its own, applied on the next wl_surface.commit: it stays
+        through set_blur, set_liquid_glass and their unset_ requests, and is
+        reset only by the next set_backdrop_tone and by destroy. Without a
+        blur or a liquid glass it draws nothing.
+
+        Intensities are in thousandths: 1000 is the most, and values above
+        1000 count as 1000 (saturation excepted, as said above).
+      </description>
+      <arg name="luminance" type="uint"
+           summary="the luminance the background is pulled toward, in thousandths (0 black, 1000 white)"/>
+      <arg name="strength" type="uint"
+           summary="how far the luminance goes toward the target, in thousandths; 0 changes nothing"/>
+      <arg name="saturation" type="uint"
+           summary="saturation as a factor in thousandths; 1000 changes nothing, at most 2000"/>
     </request>
   </interface>
 </protocol>

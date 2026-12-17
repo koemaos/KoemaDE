@@ -18,7 +18,7 @@ use std::{
 /// greetd's configuration for the KoemaOS, shipped by the `koemaos` package.
 pub const GREETD_FILE: &str = "/etc/greetd/koemaos.toml";
 /// What greetd runs for the automatic login: the real session.
-pub const SESSION_COMMAND: &str = "koemawm --real-session";
+pub const SESSION_COMMAND: &str = "koema-comp --real-session";
 const SECTION: &str = "initial_session";
 
 /// What the helper was asked.
@@ -192,6 +192,10 @@ pub fn edit(text: &str, user: Option<&str>) -> String {
                 } else if !placed {
                     placed = true;
                     out.extend(block.as_deref());
+                }
+                // off: the blank line `edit` put before the section goes with it, and only that one
+                if inside && block.is_none() && out.ends_with("\n\n") {
+                    out.pop();
                 }
             }
             // the section's keys go; what is only a comment or a blank line stays

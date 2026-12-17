@@ -2,7 +2,7 @@
 # deixe só as chaves que quer mudar: uma chave ausente vale o padrão.
 
 
-# O Tema da Barra de Tarefas e dos Painéis: o nome de um embutido ("Koema Escuro", "Koema Claro") ou o caminho de um arquivo CSS em themes/. Vazio: o embutido que acompanha claro ou escuro, de appearance.toml.
+# O Tema: a aparência da Barra de Tarefas e dos Painéis e também o claro ou escuro da sessão (a Moldura das janelas, o Painel de Configurações e os aplicativos). O nome de um embutido ("Koema Escuro", "Koema Claro") ou o caminho de um arquivo CSS em themes/, que diz se é claro ou escuro com -koema-color-scheme (sem dizer, é escuro). Vazio: o Koema Escuro.
 theme = ""
 
 # A força do Desfoque da Barra de Tarefas e dos Painéis, de 0 (desligado) a 1 (a que o Tema declara).
@@ -19,3 +19,6 @@ taskbar_alignment = "center"
 
 # O tamanho da Barra de Tarefas e dos ícones dela: "small" (pequena), "medium" (média) ou "large" (grande). A altura e o tamanho dos ícones de cada um são do Tema.
 taskbar_size = "medium"
+
+# Se o Koema Shell procura sozinho as atualizações do sistema (uns minutos depois da entrada na sessão e depois uma vez por dia) e avisa quando há. Com false, só a página Atualizações do Painel de Configurações procura. Lida quando o Koema Shell inicia: mudar vale na próxima entrada na sessão.
+updates_notice = true

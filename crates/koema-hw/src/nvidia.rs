@@ -9,7 +9,7 @@ pub enum Branch {
     /// The proprietary 580.xx branch, the last one for Maxwell, Pascal and Volta.
     Legacy580,
     /// The open driver: the proprietary branches for these cards (470.xx and older) have no GBM,
-    /// which koemaWM needs.
+    /// which Koema Comp needs.
     Nouveau,
 }
 

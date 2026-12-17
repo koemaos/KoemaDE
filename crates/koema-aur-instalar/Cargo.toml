@@ -1,0 +1,17 @@
+[package]
+name = "koema-aur-instalar"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The root helper that installs the packages the AUR's build made, after checking them"
+
+# Run as root through pkexec: the standard library and rustix's `fs` (the O_NOFOLLOW flag) only, so
+# that it links no GUI library and has almost nothing to trust. The SHA-256 is our own (src/sha256.rs,
+# tested against the standard's vectors): a hash crate would bring six more crates into root's code.
+[dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }
+
+[[bin]]
+name = "koema-aur-instalar"
+path = "src/main.rs"

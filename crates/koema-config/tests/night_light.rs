@@ -1,9 +1,9 @@
-//! `[night_light]` in `koemawm.toml`: the mode, the two times and the temperature.
+//! `[night_light]` in `koema-comp.toml`: the mode, the two times and the temperature.
 
 use std::path::PathBuf;
 
 use koema_config::{
-    koemawm::{Koemawm, NightLight, NightLightMode},
+    koema_comp::{KoemaComp, NightLight, NightLightMode},
     load,
 };
 
@@ -17,7 +17,7 @@ fn config_dir(name: &str) -> PathBuf {
 #[test]
 fn without_the_key_the_light_is_off_at_the_defaults() {
     assert_eq!(
-        Koemawm::default().night_light,
+        KoemaComp::default().night_light,
         NightLight {
             mode: NightLightMode::Off,
             from: 20 * 60,
@@ -31,11 +31,11 @@ fn without_the_key_the_light_is_off_at_the_defaults() {
 fn the_file_sets_the_mode_the_times_and_the_temperature() {
     let dir = config_dir("night-light-valid");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[night_light]\nmode = \"schedule\"\nfrom = \"21:30\"\nto = \"05:05\"\ntemperature = 3200\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     assert_eq!(
         loaded.config.night_light,
@@ -48,11 +48,11 @@ fn the_file_sets_the_mode_the_times_and_the_temperature() {
     );
     for (text, mode) in [("off", NightLightMode::Off), ("on", NightLightMode::On)] {
         std::fs::write(
-            dir.join("koemawm.toml"),
+            dir.join("koema-comp.toml"),
             format!("[night_light]\nmode = \"{text}\"\n"),
         )
         .unwrap();
-        assert_eq!(load(&dir, &Koemawm::default()).config.night_light.mode, mode);
+        assert_eq!(load(&dir, &KoemaComp::default()).config.night_light.mode, mode);
         assert_eq!(mode.name(), text);
     }
 }
@@ -60,14 +60,14 @@ fn the_file_sets_the_mode_the_times_and_the_temperature() {
 #[test]
 fn an_invalid_value_keeps_the_one_in_force_and_is_an_error_of_its_key() {
     let dir = config_dir("night-light-invalid");
-    let in_force = Koemawm {
+    let in_force = KoemaComp {
         night_light: NightLight {
             mode: NightLightMode::On,
             from: 22 * 60,
             to: 7 * 60,
             temperature: 3000,
         },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     for (key, text) in [
         ("mode", "\"sometimes\""),
@@ -80,7 +80,7 @@ fn an_invalid_value_keeps_the_one_in_force_and_is_an_error_of_its_key() {
         ("temperature", "\"warm\""),
     ] {
         std::fs::write(
-            dir.join("koemawm.toml"),
+            dir.join("koema-comp.toml"),
             format!("[night_light]\n{key} = {text}\n"),
         )
         .unwrap();

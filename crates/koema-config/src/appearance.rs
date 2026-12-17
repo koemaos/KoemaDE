@@ -1,31 +1,119 @@
-//! `appearance.toml`: claro ou escuro, read by koemaWM, the Koema Shell and the Painel de
-//! Configurações; the Moldura's look in each; and the papel de parede, which the Koema Shell
-//! draws.
+//! `appearance.toml`: the papel de parede, which the Koema Shell draws, Acessibilidade, which
+//! Koema Comp, the Koema Shell, the Painel de Configurações and the login and lock screens read, and
+//! the level and the speed of the animations ([`Motion`]), which the first three read. Claro
+//! ou escuro is not here: it is the Tema's ([`crate::shell::color_scheme`]); this file only has
+//! the [`ColorScheme`], with the Moldura and the palette of each.
 
 use std::path::Path;
 
 use gettextrs::gettext;
 use toml_edit::{Item, value};
 
-use crate::{Key, Model, koemawm::boolean};
+use crate::{Key, Model, koema_comp::boolean};
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Appearance {
-    pub color_scheme: ColorScheme,
     pub wallpaper: Wallpaper,
     pub accessibility: Accessibility,
+    pub motion: Motion,
+}
+
+/// How much of the animations plays, whichever program draws them: Koema Comp's windows and Painéis,
+/// the Koema Shell's and the Painel de Configurações' transitions.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum AnimationLevel {
+    /// All of them, and the Painel that opens from a Widget of the Ilha bounces a little.
+    #[default]
+    All,
+    /// The same, without the bounce: nothing passes the size it is going to.
+    Reduced,
+    /// None: every change is drawn at its end at once.
+    Off,
+}
+
+impl AnimationLevel {
+    /// Each one as the file writes it.
+    pub const VALUES: [(AnimationLevel, &'static str); 3] = [
+        (AnimationLevel::All, "all"),
+        (AnimationLevel::Reduced, "reduced"),
+        (AnimationLevel::Off, "none"),
+    ];
+
+    pub fn name(self) -> &'static str {
+        Self::VALUES
+            .iter()
+            .find(|(level, _)| *level == self)
+            .expect("every level")
+            .1
+    }
+}
+
+/// `[motion]`: the level and the speed of the animations. It is read with "Menos movimento"
+/// ([`Accessibility::reduce_motion`]), and the more restrictive of the two wins, see
+/// [`Motion::in_force`]; what the file says is never changed by it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Motion {
+    pub level: AnimationLevel,
+    /// How many times faster than usual: 1 is the usual, 2 takes half the time, 0.5 twice as long.
+    pub speed: f64,
+}
+
+impl Default for Motion {
+    fn default() -> Self {
+        Self {
+            level: AnimationLevel::All,
+            speed: 1.0,
+        }
+    }
+}
+
+impl Motion {
+    /// The speeds the file accepts.
+    pub const SPEEDS: std::ops::RangeInclusive<f64> = 0.25..=4.0;
+
+    /// What is in force once "Menos movimento" is counted: with it on nothing animates, as with the
+    /// level "none". The speed stays.
+    pub fn in_force(self, reduce_motion: bool) -> Self {
+        match reduce_motion {
+            true => Self {
+                level: AnimationLevel::Off,
+                ..self
+            },
+            false => self,
+        }
+    }
+
+    /// Whether anything animates.
+    pub fn animates(self) -> bool {
+        self.level != AnimationLevel::Off
+    }
+
+    /// Whether a Painel that opens from a Widget of the Ilha passes its size a little before it
+    /// settles.
+    pub fn bounces(self) -> bool {
+        self.level == AnimationLevel::All
+    }
+
+    /// What every duration is multiplied by: 1 over the speed, and 0, no time at all, when
+    /// nothing animates.
+    pub fn duration_factor(self) -> f64 {
+        match self.animates() {
+            true => 1.0 / self.speed,
+            false => 0.0,
+        }
+    }
 }
 
 /// `[accessibility]`: for those who see little, or are bothered by movement. Here, with the
-/// colour scheme, because koemaWM, the Koema Shell, the Painel, the login and the lock screen all
-/// read this file.
+/// papel de parede, because Koema Comp, the Koema Shell, the Painel, the login and the lock screen
+/// all read this file.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Accessibility {
     /// 1.0, 1.25 or 1.5: how much bigger the text is.
     pub text_scale: f64,
     pub high_contrast: bool,
     pub reduce_motion: bool,
-    /// Whether the leitor de tela (Orca) is on: koemaWM starts it with the session and ends it when this is off.
+    /// Whether the leitor de tela (Orca) is on: Koema Comp starts it with the session and ends it when this is off.
     pub screen_reader: bool,
 }
 
@@ -56,8 +144,14 @@ impl Accessibility {
     /// every user of the machine, so only the four options are taken from it: any other key or
     /// table is ignored, and an option whose value is not valid is its default.
     pub fn told_to_login(dir: &Path) -> Option<Self> {
-        let text = crate::read_text(&dir.join(Appearance::FILE)).ok()??;
-        let document = text.parse::<toml_edit::DocumentMut>().ok()?;
+        let file = dir.join(Appearance::FILE);
+        // a read in the middle of a write may get the start of one content and the end of the
+        // other ("screen_reader = fal"), and readers take no lock, which a user could hold to hang
+        // the login screen: so it is read again before its options are taken for absent
+        let document = (0..4).find_map(|_| {
+            let text = crate::read_text(&file).ok()??;
+            text.parse::<toml_edit::DocumentMut>().ok()
+        })?;
         let table = document.get("accessibility")?.as_table_like()?;
         let mut told = Appearance::default();
         for (name, item) in table.iter() {
@@ -128,7 +222,7 @@ pub const TEXT_SCALES: [f64; 3] = [1.0, 1.25, 1.5];
 pub struct Wallpaper {
     /// The image file, absolute or relative to the configuration directory; empty for the solid
     /// colour alone; `None`, the key left out, for the Plumagem the Koema Shell carries, light or
-    /// dark with the scheme.
+    /// dark with the Tema.
     pub image: Option<String>,
     pub mode: Mode,
     /// Red, green and blue: the whole monitor without an image, and around an image that does
@@ -158,54 +252,51 @@ pub enum Mode {
     Center,
 }
 
+/// Claro ou escuro, which a Tema declares: what the Koema Shell, Koema Comp's Moldura, the Painel de
+/// Configurações and the apps that follow the system all go by.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ColorScheme {
     /// Claro.
     Light,
-    /// Escuro, as before the file existed.
+    /// Escuro: also a Tema that declares nothing.
     #[default]
     Dark,
 }
 
+impl ColorScheme {
+    /// What a Tema writes after `-koema-color-scheme:`: `light` or `dark`.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "light" => Some(Self::Light),
+            "dark" => Some(Self::Dark),
+            _ => None,
+        }
+    }
+}
+
 impl Appearance {
-    /// The Moldura as `appearance.toml` chooses it, in alto contraste or not.
-    pub fn frame(&self) -> Frame {
+    /// The Moldura in `scheme`, in alto contraste or not as `appearance.toml` chooses.
+    pub fn frame(&self, scheme: ColorScheme) -> Frame {
         match self.accessibility.high_contrast {
-            true => self.color_scheme.high_contrast_frame(),
-            false => self.color_scheme.frame(),
+            true => scheme.high_contrast_frame(),
+            false => scheme.frame(),
         }
     }
 
-    /// The palette as `appearance.toml` chooses it, in alto contraste or not.
-    pub fn palette(&self) -> Palette {
+    /// The palette in `scheme`, in alto contraste or not as `appearance.toml` chooses.
+    pub fn palette(&self, scheme: ColorScheme) -> Palette {
         match self.accessibility.high_contrast {
-            true => self.color_scheme.high_contrast_palette(),
-            false => self.color_scheme.palette(),
+            true => scheme.high_contrast_palette(),
+            false => scheme.palette(),
         }
     }
 }
 
 impl Model for Appearance {
     const FILE: &'static str = "appearance.toml";
+    // the second control for claro ou escuro, from before the Tema was the only one
+    const IGNORED: &'static [&'static [&'static str]] = &[&["color_scheme"]];
     const KEYS: &'static [Key<Self>] = &[
-        Key {
-            path: &["color_scheme"],
-            description: "Claro (\"light\") ou escuro (\"dark\"): a Barra de Tarefas, os Painéis, a Moldura das janelas e os aplicativos que seguem a preferência do sistema.",
-            get: |c| {
-                value(match c.color_scheme {
-                    ColorScheme::Light => "light",
-                    ColorScheme::Dark => "dark",
-                })
-            },
-            set: |c, item| {
-                c.color_scheme = match item.as_str() {
-                    Some("light") => ColorScheme::Light,
-                    Some("dark") => ColorScheme::Dark,
-                    _ => return Err(gettext("precisa ser \"light\" (claro) ou \"dark\" (escuro)")),
-                };
-                Ok(())
-            },
-        },
         Key {
             path: &["accessibility", "text_scale"],
             description: "O tamanho do texto: 1.0 (normal), 1.25 ou 1.5. Vale para o Koema Shell, o Painel, o login, o bloqueio e os aplicativos GTK. No CSS só o font-size em px é multiplicado; um Tema seu com outra unidade não muda.",
@@ -230,7 +321,7 @@ impl Model for Appearance {
         },
         Key {
             path: &["accessibility", "reduce_motion"],
-            description: "Menos movimento: desliga as animações do koemaWM, do Koema Shell e do Painel, e as dos aplicativos. O que está em [animations] fica como está.",
+            description: "Menos movimento: desliga as animações do Koema Comp, do Koema Shell e do Painel, e as dos aplicativos, seja qual for o nível de [motion] (vale o mais restrito dos dois). O que está em [motion] e em [animations] fica como está.",
             get: |c| value(c.accessibility.reduce_motion),
             set: |c, item| {
                 c.accessibility.reduce_motion = boolean(item)?;
@@ -239,7 +330,7 @@ impl Model for Appearance {
         },
         Key {
             path: &["accessibility", "screen_reader"],
-            description: "Se o leitor de tela (Orca) está ligado: o koemaWM o inicia com a sessão e o encerra ao desligar; vale também para a tela de login. Atalho: Super+Alt+S.",
+            description: "Se o leitor de tela (Orca) está ligado: o Koema Comp o inicia com a sessão e o encerra ao desligar; vale também para a tela de login. Atalho: Super+Alt+S.",
             get: |c| value(c.accessibility.screen_reader),
             set: |c, item| {
                 c.accessibility.screen_reader = boolean(item)?;
@@ -247,8 +338,34 @@ impl Model for Appearance {
             },
         },
         Key {
+            path: &["motion", "level"],
+            description: "Quanto das animações acontece, no Koema Comp, no Koema Shell e no Painel de Configurações: \"all\" (todas, e o Painel que nasce de um Widget da Ilha passa um pouco do tamanho antes de assentar), \"reduced\" (reduzidas: as mesmas, sem esse quique) ou \"none\" (nenhuma: cada mudança aparece de uma vez). Com \"Menos movimento\" ligado, vale o mais restrito dos dois.",
+            get: |c| value(c.motion.level.name()),
+            set: |c, item| {
+                c.motion.level = AnimationLevel::VALUES
+                    .iter()
+                    .find(|(_, name)| item.as_str() == Some(name))
+                    .ok_or_else(|| gettext("precisa ser \"all\", \"reduced\" ou \"none\""))?
+                    .0;
+                Ok(())
+            },
+        },
+        Key {
+            path: &["motion", "speed"],
+            description: "A velocidade das animações, de 0.25 a 4: 1 é a normal, 2 leva metade do tempo e 0.5 o dobro. Vale no Koema Comp e nas transições de CSS do Koema Shell e do Painel de Configurações, as dos Temas também.",
+            get: |c| value(c.motion.speed),
+            set: |c, item| {
+                c.motion.speed = item
+                    .as_float()
+                    .or(item.as_integer().map(|n| n as f64))
+                    .filter(|speed| Motion::SPEEDS.contains(speed))
+                    .ok_or_else(|| gettext("precisa ser um número de 0.25 a 4"))?;
+                Ok(())
+            },
+        },
+        Key {
             path: &["wallpaper", "image"],
-            description: "A imagem do papel de parede: o caminho do arquivo, completo ou a partir de ~/.config/koema/; vazio (\"\") para só a cor; sem esta chave, a Plumagem do Koema, clara ou escura como color_scheme.",
+            description: "A imagem do papel de parede: o caminho do arquivo, completo ou a partir de ~/.config/koema/; vazio (\"\") para só a cor; sem esta chave, a Plumagem do Koema, clara ou escura como o Tema.",
             get: |c| c.wallpaper.image.as_deref().map_or(Item::None, value),
             set: |c, item| {
                 c.wallpaper.image = match item {
@@ -320,7 +437,7 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
     [r as f64 / 255.0, g as f64 / 255.0, b as f64 / 255.0, 1.0]
 }
 
-/// How koemaWM draws the Moldura: its colours and the radius of its corners, in logical pixels.
+/// How Koema Comp draws the Moldura: its colours and the radius of its corners, in logical pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Frame {
     pub bar: Color,
@@ -345,11 +462,13 @@ pub struct Frame {
 }
 
 /// The KoemaOS palette in one scheme, as in the Temas Koema Escuro and Koema Claro (whose bars
-/// are translucent, and a shade darker in the Escuro): the Moldura and the Painel de
+/// are translucent) and in the identity's `tokens.json`: the Moldura and the Painel de
 /// Configurações are drawn in it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
     pub background: Color,
+    /// What a card of the Painel de Configurações is filled with, over the background.
+    pub card: Color,
     pub text: Color,
     /// Text that matters less: a description, an inactive window's title.
     pub dimmed: Color,
@@ -361,20 +480,22 @@ pub struct Palette {
 }
 
 const DARK_PALETTE: Palette = Palette {
-    background: rgb(32, 37, 46),
-    text: rgb(230, 233, 239),
-    dimmed: rgb(128, 136, 150),
-    border: rgb(64, 71, 84),
-    accent: rgb(74, 144, 226),
-    on_accent: rgb(255, 255, 255),
+    background: rgb(26, 31, 39),
+    card: rgb(42, 49, 60),
+    text: rgb(241, 244, 248),
+    dimmed: rgb(169, 178, 191),
+    border: rgb(50, 58, 70),
+    accent: rgb(106, 174, 240),
+    on_accent: rgb(11, 30, 54),
 };
 
 const LIGHT_PALETTE: Palette = Palette {
     background: rgb(243, 245, 248),
-    text: rgb(32, 37, 46),
-    dimmed: rgb(96, 104, 118),
-    border: rgb(204, 209, 217),
-    accent: rgb(53, 122, 204),
+    card: rgb(255, 255, 255),
+    text: rgb(27, 31, 36),
+    dimmed: rgb(91, 100, 114),
+    border: rgb(225, 230, 237),
+    accent: rgb(31, 95, 168),
     on_accent: rgb(255, 255, 255),
 };
 
@@ -382,6 +503,7 @@ const LIGHT_PALETTE: Palette = Palette {
 // borders are as strong as the text.
 const DARK_HIGH_CONTRAST: Palette = Palette {
     background: rgb(0, 0, 0),
+    card: rgb(0, 0, 0),
     text: rgb(255, 255, 255),
     dimmed: rgb(190, 190, 190),
     border: rgb(255, 255, 255),
@@ -391,6 +513,7 @@ const DARK_HIGH_CONTRAST: Palette = Palette {
 
 const LIGHT_HIGH_CONTRAST: Palette = Palette {
     background: rgb(255, 255, 255),
+    card: rgb(255, 255, 255),
     text: rgb(0, 0, 0),
     dimmed: rgb(64, 64, 64),
     border: rgb(0, 0, 0),

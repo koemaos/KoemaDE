@@ -8,10 +8,10 @@ O ambiente gráfico do [KoemaOS](https://github.com/koemaos/KoemaOS), uma distri
 
 ## O que tem aqui
 
-- **koemaWM:** o compositor Wayland. Janelas flutuantes e Tiling, Áreas de Trabalho, vários monitores, escala fracionária e aplicativos X11.
+- **Koema Comp:** o compositor Wayland. Janelas flutuantes e Tiling, Áreas de Trabalho, vários monitores, escala fracionária e aplicativos X11.
 - **Koema Shell:** a Barra de Tarefas, o Menu Iniciar, a Ilha, as notificações e os ajustes rápidos. A aparência vem de um Tema, um arquivo CSS que você pode trocar e escrever.
 - **Painel de Configurações:** o aplicativo que muda a configuração de tudo isso.
-- **`koemactl`:** a linha de comando que manda comandos ao koemaWM.
+- **`koemactl`:** a linha de comando que manda comandos ao Koema Comp.
 - **`koema-hw`:** a ferramenta que lista o vídeo, a rede, o som, o Bluetooth e a câmera da máquina e o que cada um precisa, e que prepara o "vídeo seguro" do menu de boot.
 - A tela de login e a de bloqueio.
 
@@ -27,10 +27,10 @@ Precisa de Rust 1.93 ou mais novo, GTK 4.22 ou mais novo e `gtk4-layer-shell` 1.
 
 ```sh
 cargo build
-cargo run -p koemawm -- -c konsole
+cargo run -p koema-comp -- -c konsole
 ```
 
-Dentro de uma sessão gráfica, o koemaWM abre como uma janela, sem mexer na sua sessão.
+Dentro de uma sessão gráfica, o Koema Comp abre como uma janela, sem mexer na sua sessão.
 
 ## Manual
 

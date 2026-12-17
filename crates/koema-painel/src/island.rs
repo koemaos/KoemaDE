@@ -1,21 +1,25 @@
-//! The Ilha page: the bars of `island.toml`, each with its name, its width, its monitors and its
-//! three Zonas of Widgets, and the options of a Widget, under the preview of the Ilha. One option,
-//! the bars' key, whose control ([`Control::Island`]) is the whole editor: the view draws
-//! [`Bars`] and gives it each [`Change`], written in place by `koema_config::island`, never the
-//! whole list over the file's comments.
+//! The Ilha page: the preview of the Ilha, the Galeria de Widgets (one switch for each type of
+//! Widget, the options of the ones that have any behind a gear), and, lower, the bars of
+//! `island.toml` with their names, widths and monitors. One option, the bars' key, whose control
+//! ([`Control::Island`]) is the whole editor: the view draws [`Bars`] and gives it each
+//! [`Change`], written in place by `koema_config::island`, never the whole list over the file's
+//! comments.
 //!
 //! A Widget of a Zona is found by its bar, the index in [`Island::bars`], and its [`Spot`]. Every
-//! reordering is the one [`Change::Move`], to the place the Widget ends at: the buttons ask
-//! [`Bars::up`] and [`Bars::down`] for it, and a drop gives its own.
+//! reordering is the one [`Change::Move`], to the place the Widget ends at: the keys ask
+//! [`Bars::up`] and [`Bars::down`] for it, and a drop in the preview gives its own. A switch of
+//! the Galeria is one [`Change::Toggle`]: on puts the type at the end of its usual Zona, off takes
+//! every citation of it out of the bar.
+
+pub mod gallery;
 
 use std::path::{Path, PathBuf};
 
 use gettextrs::gettext;
 use koema_config::{
     FileError,
-    appearance::Appearance,
     island::{self, Bar, Island, Widget, Width},
-    koemawm::MonitorId,
+    koema_comp::MonitorId,
     shell::{Clock, Shell},
 };
 use koema_shell::theme::{self, Tema};
@@ -24,7 +28,7 @@ use serde_json::Value;
 
 use crate::{Control, File, Page, list_in_error, monitors::Output};
 
-pub const ID: &str = "island";
+pub const ID: &str = koema_shell::island::PAGE;
 const BAR: &[&str] = &["bar"];
 
 pub fn page(dir: &Path) -> Page {
@@ -33,10 +37,7 @@ pub fn page(dir: &Path) -> Page {
         BAR,
         "view-grid-symbolic",
         gettext("Barras da Ilha"),
-        gettext(
-            "Que Widgets aparecem em que zona e em que ordem, a largura e os monitores de \
-             uma barra, e quantas letras do título aparecem.",
-        ),
+        gettext("Mais de uma barra, a largura de cada uma e em que monitores ela aparece."),
         Control::Island(Box::new(Bars::read(dir, &file.loaded.config))),
     );
     // an error in a bar or in a Widget of its own: the page shows the Ilha in force, and the
@@ -49,13 +50,15 @@ pub fn page(dir: &Path) -> Page {
     }
     Page {
         id: ID,
-        group: gettext("Koema Shell"),
+        group: gettext("Personalização"),
         icon: "view-grid-symbolic",
         name: gettext("Ilha"),
+        about: gettext("Escolha os Widgets da Ilha e arraste-os na prévia para mudar a ordem."),
         settings: vec![setting],
         preview: None,
         tiling: None,
     }
+    .in_sections(vec![(0, gettext("Barras, largura e monitores"))])
 }
 
 /// A Zona of a bar.
@@ -90,11 +93,12 @@ pub struct Spot {
     pub position: usize,
 }
 
-/// The half of a row a drop lands on: before the row's Widget, or after it.
+/// The half of a Widget a drop lands on: the first half, which puts the dropped one before it, or
+/// the second, which puts it after.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Half {
-    Upper,
-    Lower,
+    Before,
+    After,
 }
 
 /// A Widget of a Zona, as its row shows it.
@@ -105,6 +109,38 @@ pub struct Row {
     pub label: String,
     /// The letters of the title, for a title of the active window.
     pub max_length: Option<u32>,
+    /// The Widget the name stands for, with its options.
+    pub widget: Widget,
+}
+
+/// A row of the Galeria for one bar: what the Galeria says of the type, and what the bar does
+/// with it.
+/// Where a bar cites a type: the Zone and place, the name it has there, and the Widget as it is.
+pub type Places = Vec<(Spot, String, Widget)>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GalleryRow {
+    pub entry: gallery::Entry,
+    /// Where the bar cites the type, by its name or by a Widget of the file's own: the Widget as
+    /// it is there, with its options.
+    pub places: Places,
+}
+
+impl GalleryRow {
+    /// The switch is on: the bar cites the type at least once.
+    pub fn on(&self) -> bool {
+        !self.places.is_empty()
+    }
+
+    /// The type has options of its own, which a gear shows.
+    pub fn has_options(&self) -> bool {
+        Widget::of_type(self.entry.type_name).is_some_and(|widget| has_options(&widget))
+    }
+}
+
+/// Whether the type of `widget` has options of its own to set.
+pub fn has_options(widget: &Widget) -> bool {
+    matches!(widget, Widget::WindowTitle { .. } | Widget::TilingControl { .. })
 }
 
 /// The monitors a bar can be on, and which it is.
@@ -112,7 +148,7 @@ pub struct Row {
 pub struct MonitorChoices {
     /// The bar is on every monitor, the file without its `monitors`.
     pub all: bool,
-    /// koemaWM's monitors, then those the bar names that are not plugged in.
+    /// Koema Comp's monitors, then those the bar names that are not plugged in.
     pub each: Vec<MonitorChoice>,
     /// Why the monitors cannot be chosen now.
     pub dimmed: Option<String>,
@@ -120,7 +156,7 @@ pub struct MonitorChoices {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MonitorChoice {
-    /// As the file writes it: koemaWM's, as it came.
+    /// As the file writes it: Koema Comp's, as it came.
     pub id: MonitorId,
     pub label: String,
     pub chosen: bool,
@@ -152,11 +188,19 @@ pub enum Change {
         bar: usize,
         at: Spot,
     },
-    /// The letters of the title at `at`: a type gets a Widget of its own for it.
-    MaxLength {
+    /// The Widget at `at` with these options: a type with its default options gets a Widget of
+    /// its own for them.
+    Options {
         bar: usize,
         at: Spot,
-        max_length: u32,
+        widget: Widget,
+    },
+    /// Every Widget of the type `type_name` in the bar on or off: on puts it at the end of its
+    /// usual Zona, off takes out each place of the bar that cites it, a Widget of its own too.
+    Toggle {
+        bar: usize,
+        type_name: String,
+        on: bool,
     },
     Width {
         bar: usize,
@@ -195,12 +239,12 @@ pub struct Bars {
     pub clock: Clock,
 }
 
-/// koemaWM's `outputs` answer, the monitors it has; `None` without one, outside koemaWM.
+/// Koema Comp's `outputs` answer, the monitors it has; `None` without one, outside Koema Comp.
 pub fn outputs(answer: Option<Value>) -> Option<Vec<Output>> {
     Vec::<Output>::deserialize(answer?).ok()
 }
 
-/// What a monitor the bar names is called when koemaWM does not say.
+/// What a monitor the bar names is called when Koema Comp does not say.
 fn id_label(id: &MonitorId) -> String {
     match id {
         MonitorId::Edid { make, model, .. } => format!("{make} {model}"),
@@ -208,23 +252,9 @@ fn id_label(id: &MonitorId) -> String {
     }
 }
 
+/// The name of a type of Widget: the Galeria's, or the type's own name for one it has no entry for.
 fn type_label(widget: &Widget) -> String {
-    match widget {
-        Widget::Workspaces => gettext("Áreas de Trabalho"),
-        Widget::WindowTitle { .. } => gettext("Título da janela ativa"),
-        Widget::Media => gettext("Mídia"),
-        Widget::Volume => gettext("Volume"),
-        Widget::KeyboardLayout => gettext("Layout do teclado"),
-        Widget::Clock => gettext("Relógio"),
-        Widget::TilingLayout => gettext("Layout do Tiling"),
-        Widget::Stack => gettext("Pilha da janela ativa"),
-        Widget::TilingControl { .. } => gettext("Controle do Tiling"),
-        Widget::Notifications => gettext("Contagem de notificações"),
-        Widget::DoNotDisturb => gettext("Não perturbe"),
-        Widget::QuickSettings => gettext("Ajustes rápidos"),
-        Widget::Bluetooth => gettext("Bluetooth"),
-        Widget::Network => gettext("Rede"),
-    }
+    gallery::of(widget.type_name()).map_or_else(|| widget.type_name().to_owned(), |entry| entry.name)
 }
 
 fn zone(bar: &Bar, zone: Zone) -> &Vec<String> {
@@ -247,13 +277,10 @@ impl Bars {
     /// The page for `dir`, whose Ilha in force is `island`.
     pub fn read(dir: &Path, island: &Island) -> Self {
         let shell = koema_config::load(dir, &Shell::default()).config;
-        let scheme = koema_config::load(dir, &Appearance::default())
-            .config
-            .color_scheme;
         Self {
             file: dir.join(<Island as koema_config::Model>::FILE),
             island: island.clone(),
-            tema: theme::read(dir, theme::chosen(&shell.theme, scheme)).ok(),
+            tema: theme::read(dir, theme::chosen(&shell.theme)).ok(),
             clock: shell.clock,
         }
     }
@@ -271,27 +298,57 @@ impl Bars {
     pub fn rows(&self, bar: usize, zone: Zone) -> Vec<Row> {
         self::zone(&self.island.bars[bar], zone)
             .iter()
-            .map(|name| Row {
-                name: name.clone(),
-                label: self.label(name),
-                max_length: match self.island.widget(name) {
-                    Some(Widget::WindowTitle { max_length }) => Some(max_length),
-                    _ => None,
-                },
+            .filter_map(|name| {
+                let widget = self.island.widget(name)?;
+                Some(Row {
+                    name: name.clone(),
+                    label: self.label(name),
+                    max_length: match &widget {
+                        Widget::WindowTitle { max_length } => Some(*max_length),
+                        _ => None,
+                    },
+                    widget,
+                })
             })
             .collect()
     }
 
-    /// What a Zona can be given: every type, then the file's Widgets of their own; a name and
-    /// its label each.
-    pub fn addable(&self) -> Vec<(String, String)> {
-        (Widget::TYPES.iter().map(|widget| widget.type_name().to_owned()))
-            .chain(self.island.widgets.keys().cloned())
-            .map(|name| {
-                let label = self.label(&name);
-                (name, label)
+    /// The Galeria for the bar `bar`: a row for each type of Widget, in the Galeria's order.
+    pub fn gallery(&self, bar: usize) -> Vec<GalleryRow> {
+        let bar = &self.island.bars[bar];
+        gallery::rows()
+            .into_iter()
+            .map(|entry| {
+                let mut places = Vec::new();
+                for zone in Zone::ALL {
+                    for (position, name) in self::zone(bar, zone).iter().enumerate() {
+                        match self.island.widget(name) {
+                            Some(widget) if widget.type_name() == entry.type_name => {
+                                places.push((Spot { zone, position }, name.clone(), widget));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                GalleryRow { entry, places }
             })
             .collect()
+    }
+
+    /// Where the Widget at `at` of the bar `bar` is, for a person who cannot see the preview:
+    /// its name, its Zona and its place among those of the Zona.
+    pub fn where_is(&self, bar: usize, at: Spot) -> String {
+        let rows = self.rows(bar, at.zone);
+        let label = rows
+            .get(at.position)
+            .map(|row| row.label.clone())
+            .unwrap_or_default();
+        // TRANSLATORS: where a Widget is in its Zona, as "Mídia: Centro, posição 2 de 3"
+        gettext("{name}: {zone}, posição {position} de {total}")
+            .replace("{name}", &label)
+            .replace("{zone}", &at.zone.name())
+            .replace("{position}", &(at.position + 1).to_string())
+            .replace("{total}", &rows.len().to_string())
     }
 
     /// Where "up" takes the Widget at `at`: the place before, or the end of the Zona before;
@@ -327,16 +384,16 @@ impl Bars {
     }
 
     /// The move a drop of the Widget at `from` gives on `zone` of the same bar, on a half of the
-    /// row at that index or on no row (the Zona's end); `None` where it already is.
+    /// Widget at that index or on none (the Zona's end); `None` where it already is.
     pub fn dropped(&self, bar: usize, from: Spot, zone: Zone, on: Option<(usize, Half)>) -> Option<Change> {
         let len = self::zone(&self.island.bars[bar], zone).len();
         let index = match on {
             None => len,
-            Some((row, Half::Upper)) => row,
-            Some((row, Half::Lower)) => row + 1,
+            Some((row, Half::Before)) => row,
+            Some((row, Half::After)) => row + 1,
         }
         .min(len);
-        // the rows below its own move up once it leaves
+        // the Widgets after its own move up once it leaves
         let position = match zone == from.zone && index > from.position {
             true => index - 1,
             false => index,
@@ -345,7 +402,7 @@ impl Bars {
         (to != from).then_some(Change::Move { bar, from, to })
     }
 
-    /// The monitors the bar `bar` can be given, with koemaWM's `outputs` (`None` outside it).
+    /// The monitors the bar `bar` can be given, with Koema Comp's `outputs` (`None` outside it).
     pub fn monitors(&self, bar: usize, outputs: Option<&[Output]>) -> MonitorChoices {
         let named = self.island.bars[bar].monitors.as_deref().unwrap_or_default();
         let plugged: Vec<MonitorChoice> = (outputs.unwrap_or_default().iter())
@@ -376,7 +433,7 @@ impl Bars {
             each: plugged.iter().cloned().chain(away).collect(),
             dimmed: outputs.is_none().then(|| {
                 gettext(
-                    "Fora do koemaWM o Painel de Configurações não sabe quais monitores há: \
+                    "Fora do Koema Comp o Painel de Configurações não sabe quais monitores há: \
                      os monitores de uma barra se escolhem dentro dele.",
                 )
             }),
@@ -409,13 +466,19 @@ impl Bars {
         }
     }
 
-    /// Whether `name` is a title of its own named as the page names the ones it makes: only those
-    /// may go once uncited, and the library still asks for the Painel's comment above them.
+    /// Whether `name` is a Widget of its own named as the page names the ones it makes, the
+    /// type's name and a number: only those may go once uncited, and the library still asks for
+    /// the Painel's comment above them.
     fn made(&self, name: &str) -> bool {
-        let numbered = name
-            .strip_prefix("window_title_")
-            .is_some_and(|n| n.parse::<u32>().is_ok());
-        numbered && matches!(self.island.widgets.get(name), Some(Widget::WindowTitle { .. }))
+        let Some((kind, number)) = name.rsplit_once('_') else {
+            return false;
+        };
+        number.parse::<u32>().is_ok()
+            && self
+                .island
+                .widgets
+                .get(name)
+                .is_some_and(|widget| widget.type_name() == kind)
     }
 
     /// Writes `change` to `island.toml`, keeping its comments and order.
@@ -440,11 +503,10 @@ impl Bars {
                     uncited.push(list.remove(at.position));
                 }
             }
-            Change::MaxLength { bar, at, max_length } => {
+            Change::Options { bar, at, widget } => {
                 let Some(name) = zone(&bars[bar], at.zone).get(at.position).cloned() else {
                     return Ok(());
                 };
-                let widget = Widget::WindowTitle { max_length };
                 if Widget::of_type(&name).is_none() {
                     return island::set_widget(file, &name, Some(&widget));
                 }
@@ -453,11 +515,36 @@ impl Bars {
                 }
                 // a Widget of its own, named before the Zona cites it
                 let own = (1..)
-                    .map(|n| format!("window_title_{n}"))
+                    .map(|n| format!("{}_{n}", widget.type_name()))
                     .find(|name| !self.island.widgets.contains_key(name))
                     .expect("a free name");
                 island::make_widget(file, &own, &widget)?;
                 zone_mut(&mut bars[bar], at.zone)[at.position] = own;
+            }
+            Change::Toggle { bar, type_name, on } => {
+                let cites = |name: &String| {
+                    self.island
+                        .widget(name)
+                        .is_some_and(|widget| widget.type_name() == type_name)
+                };
+                let already = Zone::ALL
+                    .iter()
+                    .any(|zone| self::zone(&bars[bar], *zone).iter().any(cites));
+                match (on, already) {
+                    (true, false) => {
+                        let zone = gallery::of(&type_name).map_or(Zone::Right, |entry| entry.zone);
+                        zone_mut(&mut bars[bar], zone).push(type_name.clone());
+                    }
+                    (false, true) => {
+                        for zone in Zone::ALL {
+                            let list = zone_mut(&mut bars[bar], zone);
+                            uncited.extend(list.iter().filter(|name| cites(name)).cloned());
+                            list.retain(|name| !cites(name));
+                        }
+                    }
+                    // already as asked: nothing to write
+                    _ => return Ok(()),
+                }
             }
             Change::Width { bar, width } => bars[bar].width = width,
             Change::Monitor { bar, monitor, on } => {

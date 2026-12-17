@@ -23,11 +23,11 @@ struct Session {
     _system: Bus,
     polkitd: Polkitd,
     seen: Seen,
-    koemawm: Koemawm,
+    koema_comp: KoemaComp,
     shell: ShellSupervisor,
 }
 
-impl Koemawm {
+impl KoemaComp {
     /// The popups the window has open, as the compositor has them.
     fn password_popups(&self, shell: &ShellSupervisor) -> Vec<Rectangle<i32, Logical>> {
         let client = shell.client().map(|c| c.id());
@@ -54,8 +54,8 @@ impl Session {
         let system = Bus::system(&runtime_dir);
         let polkitd = Polkitd::start(&system.address);
         let seen = Seen::start(&format!("senha-{name}"));
-        let mut koemawm = Koemawm::new();
-        koemawm.add_monitor("1", (1280, 720));
+        let mut koema_comp = KoemaComp::new();
+        koema_comp.add_monitor("1", (1280, 720));
         // the shell's stderr in a file, to look for what it must never say
         let log = runtime_dir.join("shell.log");
         let desktop = if in_window_mode {
@@ -77,16 +77,16 @@ impl Session {
             _system: system,
             polkitd,
             seen,
-            koemawm,
+            koema_comp,
             shell,
         };
         let Session {
-            koemawm,
+            koema_comp,
             shell,
             polkitd,
             ..
         } = &mut session;
-        koemawm.run_until(
+        koema_comp.run_until(
             shell,
             "the bar, and the agent registered in the Koema's session",
             |k, s| {
@@ -99,9 +99,9 @@ impl Session {
 
     /// A moment for the shell to draw, then the monitor's picture, if pictures are wanted.
     fn shoot(&mut self, camera: &mut Camera, name: &str) {
-        self.koemawm.idle(&mut self.shell);
-        let output = self.koemawm.outputs[0].clone();
-        camera.take(&mut self.koemawm.state, &output, name);
+        self.koema_comp.idle(&mut self.shell);
+        let output = self.koema_comp.outputs[0].clone();
+        camera.take(&mut self.koema_comp.state, &output, name);
     }
 
     fn log(&self) -> String {
@@ -127,31 +127,36 @@ impl Session {
 
     /// Where the window's surface is on the first monitor.
     fn geometry(&self) -> Option<Rectangle<i32, Logical>> {
-        let map = layer_map_for_output(&self.koemawm.outputs[0]);
+        let map = layer_map_for_output(&self.koema_comp.outputs[0]);
         let layer = map.layers().find(|layer| layer.namespace() == "koema-password")?;
         map.layer_geometry(layer)
     }
 
     fn open(&self) -> bool {
-        self.koemawm
+        self.koema_comp
             .layers()
             .iter()
             .flatten()
             .any(|layer| layer == "koema-password")
     }
 
-    /// Runs koemaWM until `done` holds of the window.
+    /// Runs Koema Comp until `done` holds of the window.
     fn wait<T>(&mut self, what: &str, mut done: impl FnMut(&Screen, &Seen) -> Option<T>) -> T {
         let Self {
-            koemawm, shell, seen, ..
+            koema_comp,
+            shell,
+            seen,
+            ..
         } = self;
-        koemawm.run_until(shell, what, |_, _| done(&seen.screen().window(TITLE), seen))
+        koema_comp.run_until(shell, what, |_, _| done(&seen.screen().window(TITLE), seen))
     }
 
-    /// Runs koemaWM until the window is there, or gone.
+    /// Runs Koema Comp until the window is there, or gone.
     fn wait_open(&mut self, what: &str, open: bool) {
-        let Self { koemawm, shell, .. } = self;
-        koemawm.run_until(shell, what, |k, _| {
+        let Self {
+            koema_comp, shell, ..
+        } = self;
+        koema_comp.run_until(shell, what, |k, _| {
             let there = k.layers().iter().flatten().any(|layer| layer == "koema-password");
             (there == open).then_some(())
         });
@@ -159,8 +164,10 @@ impl Session {
 
     /// Waits until polkitd has the answer to `reply`.
     fn answer_of(&mut self, what: &str, reply: &Reply) -> Result<(), String> {
-        let Self { koemawm, shell, .. } = self;
-        koemawm.run_until(shell, what, |_, _| answered(reply))
+        let Self {
+            koema_comp, shell, ..
+        } = self;
+        koema_comp.run_until(shell, what, |_, _| answered(reply))
     }
 
     /// The uids the helper was started for, in order.
@@ -172,9 +179,12 @@ impl Session {
     /// Waits for the entry to have the keyboard, as a person would before typing.
     fn until_the_entry_has_the_keyboard(&mut self) -> Node {
         let Self {
-            koemawm, shell, seen, ..
+            koema_comp,
+            shell,
+            seen,
+            ..
         } = self;
-        koemawm.run_until(shell, "the entry, with the keyboard", |_, _| {
+        koema_comp.run_until(shell, "the entry, with the keyboard", |_, _| {
             let window = seen.screen().window(TITLE);
             (window.nodes().iter())
                 .find(|node| node.name == "Senha" && node.role != "label" && node.focused && node.sensitive)
@@ -220,14 +230,14 @@ fn the_window_asks_the_password_and_passes_it_to_the_helper_only() {
     );
 
     // typed: a screen reader, the tooltips and the log are told nothing of it
-    s.koemawm.type_text("errada");
+    s.koema_comp.type_text("errada");
     s.wait("six letters typed, hidden", |_, seen| {
         (seen.text(&entry).chars().count() == 6).then_some(())
     });
     assert_ne!(s.seen.text(&entry), "errada");
     s.never_said("errada");
     // a wrong one: said in the window's words, which stays open with the keyboard on the entry
-    s.koemawm.type_key(28);
+    s.koema_comp.type_key(28);
     s.wait("the wrong password said", |window, _| {
         window.says(WRONG).then_some(())
     });
@@ -236,16 +246,46 @@ fn the_window_asks_the_password_and_passes_it_to_the_helper_only() {
     assert_eq!(answered(&reply), None);
     s.never_said("errada");
     // the right one, by the button's key
-    s.koemawm.type_text("segredo");
+    s.koema_comp.type_text("segredo");
     s.wait("seven letters typed", |_, seen| {
         (seen.text(&entry).chars().count() == 7).then_some(())
     });
     s.never_said("segredo");
-    s.koemawm.type_key(28);
+    s.koema_comp.type_key(28);
     assert_eq!(s.answer_of("polkitd's answer", &reply), Ok(()));
     s.wait_open("the window gone", false);
     s.never_said("segredo");
     assert_eq!(s.asked().len(), 2, "one try for each password: {:?}", s.asked());
+}
+
+const ENGLISH_PARENTAL: &str = "Authentication is required to change another user\u{2019}s app filter.";
+const PARENTAL: &str = "É preciso a senha de administrador para mudar os limites de outra conta.";
+
+#[test]
+fn the_painels_own_actions_are_worded_by_their_action_id_and_every_other_keeps_polkitds_words() {
+    let mut s = Session::start("palavras", "segredo", false);
+    let uid = own_uid();
+    // malcontent's file has `pt-BR`, polkitd looks for `pt_BR`: polkitd sends English; the id decides, not the words
+    let first = s.polkitd.begin_action("com.endlessm.ParentalControls.AppFilter.ChangeAny", "um", ENGLISH_PARENTAL, "", &[uid]);
+    s.until_the_entry_has_the_keyboard();
+    assert!(s.says(PARENTAL) && !s.says("Authentication"), "{}", s.window().dump());
+    s.koema_comp.type_key(1);
+    s.answer_of("cancelled", &first).unwrap_err();
+    s.wait_open("the window gone", false);
+    // the same words under another id (and an id of an action we do not word) stay as polkitd sent them
+    let second = s.polkitd.begin_action("org.freedesktop.NetworkManager.reload", "dois", ENGLISH_PARENTAL, "", &[uid]);
+    s.until_the_entry_has_the_keyboard();
+    assert!(s.says(ENGLISH_PARENTAL) && !s.says(PARENTAL), "{}", s.window().dump());
+    s.koema_comp.type_key(1);
+    s.answer_of("cancelled", &second).unwrap_err();
+    s.wait_open("the window gone", false);
+    // an action polkitd words well already (login1 has Portuguese) keeps polkitd's words
+    let third = s.polkitd.begin_action("org.freedesktop.login1.power-off", "tres", "Autenticação é necessária para desligar o sistema.", "", &[uid]);
+    s.until_the_entry_has_the_keyboard();
+    assert!(s.says("Autenticação é necessária para desligar o sistema."), "{}", s.window().dump());
+    s.koema_comp.type_key(1);
+    s.answer_of("cancelled", &third).unwrap_err();
+    s.wait_open("the window gone", false);
 }
 
 #[test]
@@ -259,7 +299,7 @@ fn escape_and_cancelar_give_up_and_the_next_request_is_shown() {
         s.says("Primeiro pedido") && !s.says("Segundo pedido"),
         "one at a time"
     );
-    s.koemawm.type_key(1); // Esc
+    s.koema_comp.type_key(1); // Esc
     assert_eq!(
         s.answer_of("the first cancelled", &first),
         Err(CANCELLED.to_owned())
@@ -348,23 +388,25 @@ fn with_two_administrators_the_user_chooses_who_types() {
         .expect("the dropdown's button");
     s.seen.click(&toggle);
     {
-        let Session { koemawm, shell, .. } = &mut s;
-        koemawm.run_until(shell, "the list open", |k, sh| {
+        let Session {
+            koema_comp, shell, ..
+        } = &mut s;
+        koema_comp.run_until(shell, "the list open", |k, sh| {
             (!k.password_popups(sh).is_empty()).then_some(())
         });
     }
-    s.koemawm.type_key(108); // Down
-    s.koemawm.type_key(28); // Enter
+    s.koema_comp.type_key(108); // Down
+    s.koema_comp.type_key(28); // Enter
     s.wait("the other one chosen", |window, _| {
         window.find("toggle button", &names[1]).map(|_| ())
     });
     let Session {
-        koemawm,
+        koema_comp,
         shell,
         runtime_dir,
         ..
     } = &mut s;
-    koemawm.run_until(shell, "a new try for the other one", |_, _| {
+    koema_comp.run_until(shell, "a new try for the other one", |_, _| {
         let tries = std::fs::read_to_string(runtime_dir.join("polkit-helper.tries")).unwrap_or_default();
         (tries.lines().count() == 2).then_some(())
     });
@@ -375,7 +417,7 @@ fn with_two_administrators_the_user_chooses_who_types() {
 #[test]
 fn in_window_mode_the_shell_is_no_agent_and_shows_no_window() {
     let mut s = Session::start("modo-janela", "segredo", true);
-    s.koemawm.idle(&mut s.shell);
+    s.koema_comp.idle(&mut s.shell);
     assert_eq!(s.polkitd.attempts(), 0, "no registration with polkitd");
     assert!(!s.polkitd.registered() && !s.open());
 }
@@ -388,30 +430,32 @@ fn pictures_of_the_password_window() {
     let mut s = Session::start("fotos-senha", "segredo", false);
     let config = s.runtime_dir.join("config/koema");
     let own = own_uid();
-    for (tema, scheme) in [("escuro", "dark"), ("claro", "light")] {
-        std::fs::write(
-            config.join("appearance.toml"),
-            format!("color_scheme = \"{scheme}\"\n"),
-        )
-        .unwrap();
-        s.koemawm.state.load_config(&config);
-        s.koemawm.idle(&mut s.shell);
+    for (tema, name) in [("escuro", "Koema Escuro"), ("claro", "Koema Claro")] {
+        std::fs::write(config.join("shell.toml"), format!("theme = \"{name}\"\n")).unwrap();
+        s.koema_comp.state.load_config(&config);
+        s.koema_comp.idle(&mut s.shell);
         let one = s.polkitd.begin("um", MESSAGE, "", &[own]);
         s.until_the_entry_has_the_keyboard();
         s.shoot(&mut camera, &format!("senha-um-usuario-{tema}"));
-        s.koemawm.type_text("errada");
-        s.koemawm.type_key(28);
+        s.koema_comp.type_text("errada");
+        s.koema_comp.type_key(28);
         s.wait("the failure said", |window, _| window.says(WRONG).then_some(()));
         s.until_the_entry_has_the_keyboard();
         s.shoot(&mut camera, &format!("senha-erro-{tema}"));
-        s.koemawm.type_key(1);
+        s.koema_comp.type_key(1);
         s.answer_of("cancelled", &one).unwrap_err();
+        s.wait_open("the window gone", false);
+        let parental = s.polkitd.begin_action("com.endlessm.ParentalControls.AppFilter.ChangeAny", "tres", ENGLISH_PARENTAL, "", &[own]);
+        s.until_the_entry_has_the_keyboard();
+        s.shoot(&mut camera, &format!("senha-controle-parental-{tema}"));
+        s.koema_comp.type_key(1);
+        s.answer_of("cancelled", &parental).unwrap_err();
         s.wait_open("the window gone", false);
         let others = [own, if own == 0 { 1 } else { 0 }];
         let two = s.polkitd.begin("dois", MESSAGE, "dialog-password", &others);
         s.until_the_entry_has_the_keyboard();
         s.shoot(&mut camera, &format!("senha-dropdown-{tema}"));
-        s.koemawm.type_key(1);
+        s.koema_comp.type_key(1);
         s.answer_of("cancelled", &two).unwrap_err();
         s.wait_open("the window gone", false);
     }

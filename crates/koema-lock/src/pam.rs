@@ -240,7 +240,7 @@ impl Authenticator for Pam {
 }
 
 /// Where the PAM service `koema-lock` is configured. Without one PAM falls back to `other`,
-/// which denies: a lock nobody can open. koemaWM looks at the same two files before it starts
+/// which denies: a lock nobody can open. Koema Comp looks at the same two files before it starts
 /// this program.
 pub const SERVICE_FILES: [&str; 2] = ["/etc/pam.d/koema-lock", "/usr/lib/pam.d/koema-lock"];
 

@@ -1,9 +1,9 @@
-//! The Atualizações page's card over PackageKit, as [`koema_shell::updates::dbus::Source`] follows
-//! it: how many updates there are and how big, the list (name, new version, size: to look at, no
-//! choosing), "Procurar agora" and "Atualizar tudo", and while one of them runs, what it is doing
-//! and how far it is. Without the service the card is dimmed and says so. The calls allow the
-//! interactive authorization: someone who is not of `wheel` is asked the password by the session's
-//! polkit agent (the Koema's own prompt).
+//! The Atualizações page over PackageKit, as [`koema_shell::updates::dbus::Source`] follows it: a
+//! line that says how many updates there are and how big, with "Procurar agora"; "Atualizar tudo"
+//! when there are some, and while one of them runs, what it is doing and how far it is; and the
+//! list (name, new version, size: to look at, no choosing). Without the service the first line is
+//! dimmed and says so. The calls allow the interactive authorization: someone who is not of `wheel`
+//! is asked the password by the session's polkit agent (the Koema's own prompt).
 //!
 //! What the service says is shown as plain text, already cut by the model. PackageKit is started
 //! by the bus when it is first asked, so the page asks when it is shown, not before.
@@ -12,36 +12,46 @@ use std::{cell::RefCell, rc::Rc};
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, gio, glib, prelude::*};
+use koema_painel::atualizacoes;
 use koema_shell::updates::{
     Outcome, Update, absent_text, dbus::Source, header_text, held, held_text, outcome_text, running_text,
-    searching_text, size_text, total_size,
+    searching_text, size_text, total_size, unknown_text,
 };
 
-use crate::network_view::{card, head, note, set_dimmed, status_label, wrapped};
+use crate::{
+    layout::{self, Group},
+    network_view::{note, wrapped},
+    service::{self, ServiceLine},
+};
 
-struct View {
+pub(crate) struct View {
     source: Source,
-    card: gtk::Box,
-    status: gtk::Label,
+    /// "Procurar atualizações": the state of the system's updates, and the button that looks.
+    state: ServiceLine,
     search: gtk::Button,
-    update: gtk::Button,
-    /// The bar and what it is doing, only while one of the buttons runs.
-    progress: gtk::Box,
-    doing: gtk::Label,
-    bar: gtk::ProgressBar,
     result: gtk::Label,
-    /// A line for each update, under the buttons.
-    list: gtk::Box,
+    /// "Atualizar tudo", there while there are updates.
+    update_line: ServiceLine,
+    update: gtk::Button,
+    /// What is running and how far, only while one of the buttons runs.
+    progress: ServiceLine,
+    bar: gtk::ProgressBar,
+    /// The section of the list, and its card: a line for each update.
+    list_section: gtk::Box,
+    list: Group,
     /// The updates the lines show, so that they are only made again when the list changed.
     shown: RefCell<Option<Vec<Update>>>,
-    /// What `pacman.conf` holds back: PackageKit would upgrade it all the same, so then there is
-    /// no "Atualizar tudo", and `held_note` says why.
-    held: RefCell<Vec<String>>,
-    held_note: gtk::Label,
+    /// The lines of the list, to take out when it changes.
+    lines: RefCell<Vec<gtk::Box>>,
+    /// Why there is no "Atualizar tudo", said on its line: the live session, or what `pacman.conf`
+    /// holds back (PackageKit would upgrade it all the same).
+    blocked: RefCell<Option<String>>,
+    /// What the Fontes of the Loja do with each change of this section (`atualizacoes_fontes.rs`).
+    changed: RefCell<Option<Box<dyn Fn()>>>,
 }
 
-/// Puts the card on `column`, following PackageKit on `system_bus`; without one, it is absent.
-pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
+/// Puts the sections on `column`, following PackageKit on `system_bus`; without one, it is absent.
+pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>, dir: &std::path::Path) {
     let view = Rc::new_cyclic(|weak: &std::rc::Weak<View>| {
         let weak = weak.clone();
         let source = Source::start(system_bus, move |_| {
@@ -49,20 +59,30 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
                 view.show();
             }
         });
+        let (list_section, list) = layout::section(&gettext("Pacotes a atualizar"));
         View {
             source,
-            card: card(),
-            status: status_label(),
+            state: ServiceLine::new(
+                "view-refresh-symbolic",
+                &gettext("Procurar atualizações"),
+                &searching_text(),
+            ),
             search: gtk::Button::with_label(&gettext("Procurar agora")),
-            update: gtk::Button::with_label(&gettext("Atualizar tudo")),
-            progress: gtk::Box::new(gtk::Orientation::Vertical, 6),
-            doing: status_label(),
-            bar: gtk::ProgressBar::new(),
             result: wrapped(),
-            list: gtk::Box::new(gtk::Orientation::Vertical, 6),
+            update_line: ServiceLine::new(
+                "software-update-available-symbolic",
+                &gettext("Atualizar tudo"),
+                &gettext("Baixa e instala todas as atualizações da lista."),
+            ),
+            update: gtk::Button::with_label(&gettext("Atualizar tudo")),
+            progress: ServiceLine::new("emblem-system-symbolic", &gettext("Andamento"), ""),
+            bar: gtk::ProgressBar::new(),
+            list_section,
+            list,
             shown: RefCell::default(),
-            held: RefCell::default(),
-            held_note: wrapped(),
+            lines: RefCell::default(),
+            blocked: RefCell::default(),
+            changed: RefCell::default(),
         }
     });
     view.build(column);
@@ -72,58 +92,113 @@ pub fn attach(column: &gtk::Box, system_bus: Option<&gio::DBusConnection>) {
     let weak = Rc::downgrade(&view);
     column.connect_map(move |_| {
         if let Some(view) = weak.upgrade() {
-            view.read_held();
+            view.read_blocked();
             view.source.refresh();
         }
     });
+    crate::atualizacoes_fontes::attach(column, &view, dir, system_bus);
     // the page lives as long as the window: its handlers hold it weakly
     column.connect_destroy(move |_| {
         let _ = &view;
     });
 }
 
+/// What the Fontes of the Loja ask of the system's section, which is otherwise as it was.
+impl View {
+    /// The section's card, to put what comes after it.
+    pub(crate) fn section(&self) -> Option<gtk::Widget> {
+        self.list_section.prev_sibling()
+    }
+
+    pub(crate) fn on_change(&self, changed: Box<dyn Fn()>) {
+        *self.changed.borrow_mut() = Some(changed);
+    }
+
+    /// Also does this when "Procurar agora" is pressed.
+    pub(crate) fn on_search(&self, search: Box<dyn Fn()>) {
+        self.search.connect_clicked(move |_| search());
+    }
+
+    /// With other Fontes on the page "Atualizar tudo" is theirs too, so this one says what it does.
+    pub(crate) fn set_others(&self, others: bool) {
+        let text = if others { gettext("Atualizar o sistema") } else { gettext("Atualizar tudo") };
+        self.update_line.line.name.set_label(&text);
+        self.update.set_label(&text);
+    }
+
+    /// There is something to update and nothing is in the way.
+    pub(crate) fn can_update(&self) -> bool {
+        let any = self.source.updates().is_some_and(|updates| !updates.is_empty());
+        any && self.blocked.borrow().is_none() && self.source.running().is_none()
+    }
+
+    pub(crate) fn running(&self) -> bool {
+        self.source.running().is_some()
+    }
+
+    /// Starts the update; whether it did.
+    pub(crate) fn begin_update(&self) -> bool {
+        self.source.update_all();
+        self.source.running().is_some()
+    }
+
+    /// How the update ended, once it did.
+    pub(crate) fn result(&self) -> Option<Result<(), String>> {
+        match self.source.outcome()? {
+            Outcome::Updated { .. } => Some(Ok(())),
+            Outcome::Failed(text) => Some(Err(text)),
+        }
+    }
+}
+
 impl View {
     fn build(self: &Rc<Self>, column: &gtk::Box) {
-        self.card.append(&head(
-            "software-update-available-symbolic",
-            &gettext("Atualizações do sistema"),
-            &self.status,
-            None,
-        ));
-        self.update.add_css_class("suggested-action");
+        let (section, group) = layout::section(&gettext("Atualizações do sistema"));
+        self.search.set_valign(gtk::Align::Center);
         self.search.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
             move |_| view.source.check_now()
         ));
+        self.state.line.end.append(&self.search);
+        self.state.line.text.append(&self.result);
+        group.append(self.state.root());
+
+        self.update.add_css_class("suggested-action");
+        self.update.set_valign(gtk::Align::Center);
         self.update.connect_clicked(glib::clone!(
             #[weak(rename_to = view)]
             self,
             move |_| view.source.update_all()
         ));
-        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        buttons.set_halign(gtk::Align::Start);
-        buttons.append(&self.search);
-        buttons.append(&self.update);
-        self.card.append(&buttons);
-        self.card.append(&self.held_note);
+        self.update_line.line.end.append(&self.update);
+        group.append(self.update_line.root());
+
         self.bar.set_hexpand(true);
         self.bar
             .update_property(&[gtk::accessible::Property::Label(&gettext("Andamento"))]);
-        self.progress.append(&self.doing);
-        self.progress.append(&self.bar);
-        self.progress.set_visible(false);
-        self.card.append(&self.progress);
-        self.card.append(&self.result);
-        self.list.set_visible(false);
-        self.card.append(&self.list);
-        column.append(&self.card);
+        self.progress.line.strip.append(&self.bar);
+        self.progress.line.strip.set_visible(true);
+        // under the name, not under the icon
+        self.bar.set_margin_start(36);
+        group.append(self.progress.root());
+        self.progress.root().set_visible(false);
+        column.append(&section);
+
+        self.list_section.set_visible(false);
+        column.append(&self.list_section);
     }
 
-    /// What `pacman.conf` holds back now; a file that cannot be read holds nothing.
-    fn read_held(&self) {
-        let conf = std::fs::read_to_string(koema_painel::atualizacoes::pacman_conf()).unwrap_or_default();
-        *self.held.borrow_mut() = held(&conf);
+    /// What is in the way of updating now; a `pacman.conf` that cannot be read holds nothing.
+    fn read_blocked(&self) {
+        let blocked = if atualizacoes::live_session() {
+            Some(atualizacoes::live_text())
+        } else {
+            let conf = std::fs::read_to_string(atualizacoes::pacman_conf()).unwrap_or_default();
+            let held = held(&conf);
+            (!held.is_empty()).then(|| held_text(&held))
+        };
+        self.blocked.replace(blocked);
         self.show();
     }
 
@@ -132,33 +207,32 @@ impl View {
         let ready = self.source.ready();
         let updates = self.source.updates();
         let running = self.source.running();
+        let outcome = self.source.outcome();
         let absent = ready && updates.is_none();
-        set_dimmed(&self.card, absent);
-        self.status.set_label(&match &updates {
+        self.state.describe(&match &updates {
             _ if absent => absent_text(),
+            Some(updates) if updates.is_empty() && matches!(outcome, Some(Outcome::Failed(_))) => unknown_text(),
             Some(updates) => header_text(updates.len(), total_size(updates)),
             // the first answer can take a while: PackageKit is started by the bus when asked
             None => searching_text(),
         });
-        let any = updates.as_ref().is_some_and(|updates| !updates.is_empty());
+        self.state.unavailable(absent.then(absent_text).as_deref());
         self.search.set_sensitive(ready && !absent && running.is_none());
-        let held = self.held.borrow();
-        self.update.set_visible(any && held.is_empty());
-        note(
-            &self.held_note,
-            (any && !held.is_empty()).then(|| held_text(&held)).as_deref(),
-        );
-        self.update.set_sensitive(running.is_none());
 
-        self.progress.set_visible(running.is_some());
+        let any = updates.as_ref().is_some_and(|updates| !updates.is_empty());
+        let blocked = self.blocked.borrow();
+        self.update_line.root().set_visible(any);
+        self.update_line.unavailable(blocked.as_deref().filter(|_| any));
+        self.update.set_sensitive(running.is_none() && blocked.is_none());
+
+        self.progress.root().set_visible(running.is_some());
         if let Some(running) = &running {
-            self.doing.set_label(&running_text(running));
+            self.progress.describe(&running_text(running));
             match running.percentage {
                 Some(percentage) => self.bar.set_fraction(f64::from(percentage) / 100.0),
                 None => self.bar.pulse(),
             }
         }
-        let outcome = self.source.outcome();
         note(&self.result, outcome.as_ref().map(outcome_text).as_deref());
         if matches!(outcome, Some(Outcome::Failed(_))) {
             self.result.add_css_class("error");
@@ -166,6 +240,9 @@ impl View {
             self.result.remove_css_class("error");
         }
         self.show_list(updates.filter(|_| !absent).unwrap_or_default());
+        if let Some(changed) = self.changed.borrow().as_ref() {
+            changed();
+        }
     }
 
     /// One line for each update: name, new version, size.
@@ -173,35 +250,24 @@ impl View {
         if self.shown.borrow().as_ref() == Some(&updates) {
             return;
         }
-        while let Some(line) = self.list.first_child() {
+        for line in self.lines.borrow_mut().drain(..) {
             self.list.remove(&line);
         }
-        self.list.set_visible(!updates.is_empty());
-        if !updates.is_empty() {
-            self.list
-                .append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        }
+        self.list_section.set_visible(!updates.is_empty());
         for update in &updates {
-            let line = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-            let name = gtk::Label::builder()
-                .label(&update.name)
-                .xalign(0.0)
-                .hexpand(true)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .build();
-            name.add_css_class("card-name");
-            let version = status_label();
-            version.set_label(&update.version);
-            line.append(&name);
-            line.append(&version);
+            let line = service::item(Some("package-x-generic-symbolic"), &update.name, &update.version);
+            line.name.set_ellipsize(gtk::pango::EllipsizeMode::End);
             if let Some(bytes) = update.size {
-                let size = status_label();
-                size.set_label(&size_text(bytes));
-                size.set_width_chars(8);
-                size.set_xalign(1.0);
-                line.append(&size);
+                let size = gtk::Label::builder()
+                    .label(size_text(bytes))
+                    .width_chars(8)
+                    .xalign(1.0)
+                    .build();
+                size.add_css_class("card-description");
+                line.end.append(&size);
             }
-            self.list.append(&line);
+            self.list.append(&line.root);
+            self.lines.borrow_mut().push(line.root);
         }
         self.shown.replace(Some(updates));
     }

@@ -3,7 +3,7 @@
 //! and the Ilha's Widgets drawn from data already read, whatever its source. The shell's bars and
 //! the Painel de Configurações' previews are both laid out here, so the two never differ.
 
-use gtk4::{self as gtk, prelude::*};
+use gtk4::{self as gtk, glib, pango, prelude::*};
 use koema_config::island::Width;
 
 /// The zones of a bar, as in Windows 11: in the centre the Menu Iniciar button and the apps, on
@@ -77,25 +77,197 @@ pub fn align(zones: &gtk::CenterBox, alignment: koema_config::shell::Alignment) 
 }
 
 /// Names `bar`, a `.taskbar`, for its size: `.taskbar-small`, `.taskbar-medium` or
-/// `.taskbar-large`, for the Tema to give each its height and its icons' size.
+/// `.taskbar-large`, for the Tema to give each its height and its icons' size. A small bar has no
+/// room for the clock's date under the hour: it goes beside it.
 pub fn size(bar: &gtk::Box, size: koema_config::shell::Size) {
-    for (other, name) in koema_config::shell::Size::VALUES {
+    use koema_config::shell::Size;
+    for (other, name) in Size::VALUES {
         let class = format!("taskbar-{name}");
         match other == size {
             true => bar.add_css_class(&class),
             false => bar.remove_css_class(&class),
         }
     }
+    let orientation = match size {
+        Size::Small => gtk::Orientation::Horizontal,
+        Size::Medium | Size::Large => gtk::Orientation::Vertical,
+    };
+    let content = descendant(bar, "taskbar-clock").and_then(|clock| clock.first_child());
+    if let Some(content) = content.and_downcast_ref::<gtk::Box>() {
+        content.set_orientation(orientation);
+    }
+}
+
+/// The first widget under `widget` that has the CSS class `class`.
+fn descendant(widget: &impl IsA<gtk::Widget>, class: &str) -> Option<gtk::Widget> {
+    let mut child = widget.first_child();
+    while let Some(found) = child {
+        if found.has_css_class(class) {
+            return Some(found);
+        }
+        if let Some(inside) = descendant(&found, class) {
+            return Some(inside);
+        }
+        child = found.next_sibling();
+    }
+    None
 }
 
 /// An app's button in `.taskbar-apps`, flat as the Tema expects it, with its name for the
-/// tooltip and the screen reader.
+/// tooltip and the screen reader. Over its icon goes the Marcador de aplicativo aberto,
+/// `.taskbar-app-marker`, which [`show_app`] says what to show.
 pub fn app_button(child: &impl IsA<gtk::Widget>, name: &str) -> gtk::Button {
-    let button = gtk::Button::builder().child(child).tooltip_text(name).build();
+    let marker = gtk::Box::builder()
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::End)
+        .can_target(false)
+        .build();
+    marker.add_css_class("taskbar-app-marker");
+    marker.add_css_class("closed");
+    let content = gtk::Overlay::new();
+    content.set_child(Some(child));
+    content.add_overlay(&marker);
+    let button = gtk::Button::builder().child(&content).tooltip_text(name).build();
     button.update_property(&[gtk::accessible::Property::Label(name)]);
     button.add_css_class("flat");
     button.add_css_class("taskbar-app"); // a Tema's names for it, in koema-escuro.css
+    button.add_css_class("closed");
     button
+}
+
+/// Sets or takes off the CSS class `class` of `widget`.
+fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, on: bool) {
+    match on {
+        true => widget.add_css_class(class),
+        false => widget.remove_css_class(class),
+    }
+}
+
+/// Shows on `button`, made by [`app_button`], what its app's `marker` says: the Tema's `.closed`
+/// for a pinned app with no window and `.active` for the one in front, on the button, and for a
+/// screen reader the words for the same. [`show_marker`] does the same for the marker alone.
+pub fn show_app(button: &gtk::Button, marker: Option<crate::apps::Marker>) {
+    set_class(button, "closed", marker.is_none());
+    set_class(button, "active", marker.is_some_and(|marker| marker.focused));
+    show_marker(button, marker);
+    let state = match marker {
+        None => String::new(),
+        Some(marker) if marker.focused => gettextrs::gettext("Em foco"),
+        Some(_) => gettextrs::gettext("Aberto"),
+    };
+    button.update_property(&[gtk::accessible::Property::Description(&state)]);
+}
+
+/// Shows `marker` on the Marcador of `button`, made by [`app_button`]: the Tema's `.closed` for
+/// none, `.active` for the app in front and `.several` for one with several windows, which its
+/// widths and colours follow. Apart from the button's own classes so that a change can run as a
+/// transition: the bar makes its buttons anew, which show the marker of before first.
+pub fn show_marker(button: &gtk::Button, marker: Option<crate::apps::Marker>) {
+    let Some(shown) = descendant(button, "taskbar-app-marker") else {
+        return;
+    };
+    set_class(&shown, "closed", marker.is_none());
+    set_class(&shown, "active", marker.is_some_and(|marker| marker.focused));
+    set_class(&shown, "several", marker.is_some_and(|marker| marker.several));
+}
+
+/// Shows on `button`, made by [`app_button`], whether its app asks for the user's attention: the
+/// Tema's `.attention` on the button, and for a screen reader, after the name, what [`show_app`]
+/// said is replaced by the words for it. `noticed`: the app already asked before this button was
+/// made (the bar makes its buttons anew at each change), so the Tema's `.noticed` goes on too, for
+/// it not to blink again.
+pub fn show_attention(button: &gtk::Button, attention: bool, noticed: bool) {
+    set_class(button, "attention", attention);
+    set_class(button, "noticed", attention && noticed);
+    if attention {
+        let state = gettextrs::gettext("Pede atenção");
+        button.update_property(&[gtk::accessible::Property::Description(&state)]);
+    }
+}
+
+thread_local! {
+    /// Whether [`clock_base_style`] is in place.
+    static CLOCK_BASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The text scale above which the clock's two lines no longer fit a bar's target at the font's own
+/// line height (21 and 18 px at 1,5 times are 47 px, over the 44 of the target; at 1,25 they are
+/// 39 px, which fit).
+const TIGHT_ABOVE: f64 = 1.3;
+
+/// What [`clock_base_style`] says at a text `scale`.
+fn clock_base_css(scale: f64) -> String {
+    let mut css = String::from(".taskbar-clock { padding: 0; border: none; min-height: 0; }\n");
+    if scale > TIGHT_ABOVE {
+        // GTK's `line-height` is a factor of the font's own: 0,9 of it is 42 px at 1,5 times
+        css.push_str(".taskbar-clock-time, .taskbar-clock-date { line-height: 0.9; }\n");
+    }
+    css
+}
+
+/// Under every Tema and over the GTK theme: the clock is a button of two lines, and the GTK theme
+/// gives a button room inside (a padding and a border), which would make a bar taller than its
+/// Tema says when the Tema says nothing of the clock. A Tema that does say sets it over this.
+/// With the text scaled up the two lines also keep to a tight line height, for the bar not to grow
+/// with the text; it follows the text scale as it changes.
+fn clock_base_style() {
+    if CLOCK_BASE.get() {
+        return;
+    }
+    let (Some(display), Some(settings)) = (gtk::gdk::Display::default(), gtk::Settings::default()) else {
+        return;
+    };
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(&clock_base_css(crate::accessibility::text_scale()));
+    gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_SETTINGS);
+    settings.connect_gtk_xft_dpi_notify(move |_| {
+        provider.load_from_string(&clock_base_css(crate::accessibility::text_scale()));
+    });
+    CLOCK_BASE.set(true);
+}
+
+/// The bar's clock: a button that opens the calendar, with the hour over the date. [`show_clock`]
+/// puts the time in it.
+pub fn taskbar_clock() -> gtk::Button {
+    clock_base_style();
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .build();
+    for class in ["taskbar-clock-time", "taskbar-clock-date"] {
+        let label = gtk::Label::new(None);
+        label.add_css_class(class);
+        content.append(&label);
+    }
+    let clock = gtk::Button::builder().child(&content).build();
+    clock.add_css_class("flat");
+    clock.add_css_class("taskbar-clock");
+    clock
+}
+
+/// Shows `text`, as [`crate::clock::text`] makes it (the time, and under it the date when there is
+/// one), on a clock made by [`taskbar_clock`]. Its tooltip is `tooltip` (the date in full and the
+/// next event), and its name for a screen reader is all of the text and, after it, the next event
+/// when there is one to show.
+pub fn show_clock(clock: &gtk::Button, text: &str, tooltip: &str, next: Option<&str>) {
+    let (time, date) = text.split_once('\n').unwrap_or((text, ""));
+    let content = clock.child().expect("a clock has its content");
+    let (Some(time_label), Some(date_label)) = (
+        content.first_child().and_downcast::<gtk::Label>(),
+        content.last_child().and_downcast::<gtk::Label>(),
+    ) else {
+        return;
+    };
+    time_label.set_label(time);
+    date_label.set_label(date);
+    date_label.set_visible(!date.is_empty());
+    let name = match next {
+        Some(next) => format!("{text}\n{next}"),
+        None => text.to_owned(),
+    };
+    clock.update_property(&[gtk::accessible::Property::Label(&name)]);
+    clock.set_tooltip_text(Some(tooltip).filter(|tooltip| !tooltip.is_empty()));
 }
 
 /// The bar's strip at the screen's edge that shows the desktop; `shown`: a press now brings the
@@ -104,8 +276,65 @@ pub fn show_desktop_strip(shown: bool) -> gtk::Button {
     let strip = gtk::Button::new();
     strip.add_css_class("flat");
     strip.add_css_class("taskbar-show-desktop");
+    hint_above(&strip);
     set_desktop_shown(&strip, shown);
     strip
+}
+
+/// How long the pointer rests on the strip before its hint shows.
+const HINT_AFTER: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Gives `strip` its hint, `.taskbar-hint`, a popover above the bar. A GTK tooltip is placed beside
+/// the pointer, and the strip is at the bar's end, so the tooltip fell on the clock beside it; the
+/// popover sits above the strip and covers nothing of the bar. It comes after the pointer rests on
+/// the strip, and goes with the pointer or a press.
+fn hint_above(strip: &gtk::Button) {
+    let label = gtk::Label::new(None);
+    label.add_css_class("taskbar-hint-label");
+    let hint = gtk::Popover::builder()
+        .autohide(false)
+        .has_arrow(false)
+        .can_target(false)
+        .focusable(false)
+        .position(gtk::PositionType::Top)
+        .child(&label)
+        .build();
+    hint.add_css_class("taskbar-hint"); // a Tema's name for it, in koema-escuro.css
+    hint.set_parent(strip);
+    let waiting: std::rc::Rc<std::cell::Cell<Option<glib::SourceId>>> = Default::default();
+    let motion = gtk::EventControllerMotion::new();
+    motion.connect_enter({
+        let (hint, waiting) = (hint.clone(), waiting.clone());
+        move |_, _, _| {
+            let (hint, shown) = (hint.clone(), waiting.clone());
+            let wait = glib::timeout_add_local_once(HINT_AFTER, move || {
+                shown.take();
+                hint.popup();
+            });
+            if let Some(earlier) = waiting.replace(Some(wait)) {
+                earlier.remove();
+            }
+        }
+    });
+    let away = {
+        let (hint, waiting) = (hint.clone(), waiting.clone());
+        move || {
+            if let Some(wait) = waiting.take() {
+                wait.remove();
+            }
+            hint.popdown();
+        }
+    };
+    motion.connect_leave({
+        let away = away.clone();
+        move |_| away()
+    });
+    strip.add_controller(motion);
+    let press = gtk::GestureClick::new();
+    press.connect_pressed(move |_, _, _, _| away());
+    strip.add_controller(press);
+    // a popover must be unparented before its parent goes
+    strip.connect_destroy(move |_| hint.unparent());
 }
 
 /// Names [`show_desktop_strip`] for what a press on it does now.
@@ -115,7 +344,9 @@ pub fn set_desktop_shown(strip: &gtk::Button, shown: bool) {
     } else {
         gettextrs::gettext("Mostrar a área de trabalho")
     };
-    strip.set_tooltip_text(Some(&name));
+    if let Some(label) = descendant(strip, "taskbar-hint-label").and_downcast::<gtk::Label>() {
+        label.set_label(&name);
+    }
     strip.update_property(&[gtk::accessible::Property::Label(&name)]);
 }
 
@@ -139,8 +370,19 @@ pub fn zone(name: &str) -> gtk::Box {
     zone
 }
 
+/// Whether `zone` has a Widget showing.
+fn shows(zone: &gtk::Box) -> bool {
+    std::iter::successors(zone.first_child(), |child| child.next_sibling()).any(|child| child.is_visible())
+}
+
+/// The empty centre of a bar, kept for its margin, is there while `left` and `right` both show.
+fn keep_apart(left: &gtk::Box, center: &gtk::Box, right: &gtk::Box) {
+    center.set_visible(shows(left) && shows(right));
+}
+
 /// The three Zonas of a bar of the Ilha, each with the views of its Widgets in order: side by
-/// side on a bar as wide as its Widgets, at the ends and in the middle of one as wide as the
+/// side on a bar as wide as its Widgets (with none in the centre, the left and the right keep
+/// the centre's margin between them), at the ends and in the middle of one as wide as the
 /// monitor.
 pub fn island(
     width: Width,
@@ -157,11 +399,29 @@ pub fn island(
         zone.set_visible(!widgets.is_empty());
         zone
     };
+    let apart = width == Width::Content && center.is_empty() && !left.is_empty() && !right.is_empty();
+    let sides: Vec<gtk::Widget> = left.iter().chain(right).cloned().collect();
     let [left, center, right] = [
         with("island-left", left),
         with("island-center", center),
         with("island-right", right),
     ];
+    // nothing in the middle: the centre's margin is still the room between the other two, for as
+    // long as both have a Widget showing
+    if apart {
+        keep_apart(&left, &center, &right);
+        for widget in &sides {
+            widget.connect_visible_notify(glib::clone!(
+                #[weak]
+                left,
+                #[weak]
+                center,
+                #[weak]
+                right,
+                move |_| keep_apart(&left, &center, &right)
+            ));
+        }
+    }
     match width {
         // not a CenterBox, which would leave the room of the wider side on the other one
         Width::Content => {
@@ -190,6 +450,42 @@ pub fn island_clock(text: &str) -> gtk::Label {
     label
 }
 
+/// The Ilha's calendar showing `shown`, as [`crate::calendar::upcoming::shown`] makes it: a button
+/// with the date and, when there is one to show, the next event, which opens the Painel do
+/// calendário. [`show_calendar`] changes it.
+pub fn island_calendar(shown: &crate::calendar::upcoming::Shown) -> gtk::Button {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let date = gtk::Label::new(None);
+    date.add_css_class("island-calendar-date");
+    let event = gtk::Label::builder()
+        .ellipsize(pango::EllipsizeMode::End)
+        .max_width_chars(24)
+        .build();
+    event.add_css_class("island-calendar-event");
+    content.append(&date);
+    content.append(&event);
+    let button = gtk::Button::builder().child(&content).build();
+    // its name for a screen reader, which then reads the tooltip
+    button.update_property(&[gtk::accessible::Property::Label(&gettextrs::gettext(
+        "Calendário",
+    ))]);
+    button.add_css_class("flat");
+    button.add_css_class("island-calendar");
+    show_calendar(&button, shown);
+    button
+}
+
+/// Shows `shown` on a view made by [`island_calendar`].
+pub fn show_calendar(button: &gtk::Button, shown: &crate::calendar::upcoming::Shown) {
+    let content = button.child().and_downcast::<gtk::Box>().unwrap();
+    let date = content.first_child().and_downcast::<gtk::Label>().unwrap();
+    let event = content.last_child().and_downcast::<gtk::Label>().unwrap();
+    date.set_label(&shown.date);
+    event.set_label(shown.event.as_deref().unwrap_or_default());
+    event.set_visible(shown.event.is_some());
+    button.set_tooltip_text(Some(&shown.tooltip));
+}
+
 /// The Ilha's keyboard layout showing `shown`, as [`crate::keyboard_layout::shown`] makes it:
 /// a button, which a screen reader can click too.
 pub fn island_keyboard_layout(shown: Option<&crate::keyboard_layout::Shown>) -> gtk::Button {
@@ -210,7 +506,8 @@ pub fn show_keyboard_layout(button: &gtk::Button, shown: Option<&crate::keyboard
 }
 
 /// The Ilha's count of Notificações showing `shown`, as [`crate::notifications::count_shown`]
-/// makes it: a button with an icon and the number, which opens the Histórico. Hidden for none.
+/// makes it: a button with an icon and the number, which opens the Painel das notificações, the
+/// Histórico. Hidden for none.
 pub fn island_notifications(shown: Option<&crate::notifications::CountShown>) -> gtk::Button {
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     // Adwaita has the first name and Breeze the second
@@ -257,7 +554,7 @@ pub fn island_quick_settings() -> gtk::Button {
 }
 
 /// The Ilha's Bluetooth showing `shown`, as [`crate::bluetooth::shown`] makes it: a button with
-/// the icon of its state, which opens the Ajustes rápidos. [`show_bluetooth`] changes it.
+/// the icon of its state, which opens the Painel do Bluetooth. [`show_bluetooth`] changes it.
 pub fn island_bluetooth(shown: &crate::bluetooth::Shown) -> gtk::Button {
     let button = gtk::Button::builder().child(&gtk::Image::new()).build();
     // its name for a screen reader, which then reads the tooltip
@@ -281,7 +578,7 @@ pub fn show_bluetooth(button: &gtk::Button, shown: &crate::bluetooth::Shown) {
 }
 
 /// The Ilha's network showing `shown`, as [`crate::network::shown`] makes it: a button with the
-/// icon of its state, which opens the Ajustes rápidos. [`show_network`] changes it.
+/// icon of its state, which opens the Painel da rede. [`show_network`] changes it.
 pub fn island_network(shown: &crate::network::Shown) -> gtk::Button {
     let button = gtk::Button::builder().child(&gtk::Image::new()).build();
     // its name for a screen reader, which then reads the tooltip
@@ -297,6 +594,12 @@ pub fn show_network(button: &gtk::Button, shown: &crate::network::Shown) {
     let icon = button.child().and_downcast::<gtk::Image>().unwrap();
     icon.set_from_gicon(&gio::ThemedIcon::from_names(&shown.icons));
     button.set_tooltip_text(Some(&shown.tooltip));
+    // the icon theme draws its arrows dimmed: alto contraste, which has no dimmed item, says so
+    if shown.offline() {
+        button.add_css_class("offline");
+    } else {
+        button.remove_css_class("offline");
+    }
 }
 
 /// The Ilha's Não perturbe showing `shown`, as [`crate::notifications::quiet_shown`] makes it:
@@ -366,7 +669,7 @@ pub fn island_stack(
         entry.add_css_class("island-stack-window");
         let show = show.clone();
         entry.connect_clicked(move |entry| {
-            // a click toggles it, but the mark is koemaWM's to change
+            // a click toggles it, but the mark is Koema Comp's to change
             entry.set_active(shown);
             show(place);
         });
@@ -386,7 +689,7 @@ pub enum ControlButton {
 /// The Ilha's control of the Tiling: those of its three buttons that `buttons` (Tiling,
 /// monóculo, flutuante) keeps, each down while on, as [`crate::tiling::control`] gives it; a
 /// click calls `press` with the button and the state asked for, and the button changes only
-/// when [`show_tiling_control`] says koemaWM did. Hidden for none.
+/// when [`show_tiling_control`] says Koema Comp did. Hidden for none.
 pub fn island_tiling_control(
     buttons: [bool; 3],
     shown: Option<&crate::tiling::Control>,
@@ -411,7 +714,7 @@ pub fn island_tiling_control(
         let press = press.clone();
         entry.connect_clicked(move |entry| {
             // the click toggled it: what is asked for is that, and the button goes back to what
-            // koemaWM last told until it tells otherwise
+            // Koema Comp last told until it tells otherwise
             let asked = entry.is_active();
             entry.set_active(!asked);
             press(button, asked);
@@ -443,8 +746,9 @@ pub fn show_tiling_control(control: &gtk::Box, shown: Option<&crate::tiling::Con
     }
 }
 
-/// The Ilha's title of the active window, as [`crate::window_title::shown`] gives it; hidden
-/// with none. [`show_window_title`] changes it.
+/// The Ilha's title of the active window, as [`crate::window_title::shown`] gives it; empty
+/// with none, and always shown: a Widget that came and went would push the ones beside it.
+/// [`show_window_title`] changes it.
 pub fn island_window_title(title: Option<&crate::window_title::Title>) -> gtk::Label {
     let label = gtk::Label::new(None);
     label.add_css_class("island-window-title");
@@ -452,11 +756,26 @@ pub fn island_window_title(title: Option<&crate::window_title::Title>) -> gtk::L
     label
 }
 
+/// The most letters the room of an [`island_window_title`] is made for, whatever its `max_length`
+/// says: one of 200 would reserve some 1700 px and push the Widgets after it out of view. A longer
+/// title is cut with an ellipsis, and the tooltip has it whole.
+pub const TITLE_ROOM: u32 = 60;
+
+/// Makes `label`, an [`island_window_title`], always as wide as the longest title `max_length`
+/// letters let it show (the letters and the ellipsis of a cut one), up to [`TITLE_ROOM`] letters,
+/// so that the Widgets beside it keep their places whatever the title says. The Ilha and the
+/// Painel's preview of it both ask.
+pub fn keep_title_width(label: &gtk::Label, max_length: u32) {
+    let room = i32::try_from(max_length.min(TITLE_ROOM)).unwrap_or_default() + 1;
+    label.set_width_chars(room);
+    label.set_max_width_chars(room);
+    label.set_ellipsize(pango::EllipsizeMode::End);
+}
+
 /// Shows `title` in a [`island_window_title`]: cut, whole in the tooltip.
 pub fn show_window_title(label: &gtk::Label, title: Option<&crate::window_title::Title>) {
     label.set_label(title.map_or("", |title| &title.shown));
     label.set_tooltip_text(title.map(|title| title.whole.as_str()));
-    label.set_visible(title.is_some());
 }
 
 /// The Ilha's volume showing `shown`, as [`crate::volume::shown`] makes it: a button with the
@@ -483,11 +802,13 @@ pub fn show_volume(button: &gtk::Button, shown: &crate::volume::Shown) {
     label.set_label(&shown.text);
     label.set_visible(!shown.text.is_empty());
     button.set_tooltip_text(Some(&shown.tooltip));
-    button.set_sensitive(shown.output);
-    if shown.muted {
-        button.add_css_class("muted");
-    } else {
-        button.remove_css_class("muted");
+    // dimmed, but a click still opens the Painel do volume, which says there is no output
+    for (class, on) in [("muted", shown.muted), ("unavailable", !shown.output)] {
+        if on {
+            button.add_css_class(class);
+        } else {
+            button.remove_css_class(class);
+        }
     }
 }
 
@@ -529,16 +850,56 @@ fn workspaces(of: &str, visible: &[bool], activate: impl Fn(usize) + Clone + 'st
     areas
 }
 
-/// The Ilha's media Widget, as [`crate::media::Media::shown`] gives it: the title and artists,
-/// then previous, play or pause, and next, buttons a screen reader can click too; hidden with
-/// nothing to show. A click calls `press` with its button. [`show_media`] changes it.
+/// Shows on the buttons of the alternador de Áreas under `view` (made by [`taskbar_workspaces`]),
+/// or of the Ilha's Widget of the Áreas (made by [`island_workspaces`]), in their order, which `asking` says have a window that asks for the user's attention: the
+/// Tema's `.attention` on the button and, for a screen reader, after the name, what
+/// [`show_attention`] says for an app. Idempotent; a button `asking` says nothing of is not lit.
+pub fn show_workspaces_asking(view: &impl IsA<gtk::Widget>, asking: &[bool]) {
+    fn entries(widget: &gtk::Widget, found: &mut Vec<gtk::ToggleButton>) {
+        let mut child = widget.first_child();
+        while let Some(widget) = child {
+            match widget.downcast_ref::<gtk::ToggleButton>() {
+                Some(entry)
+                    if ["taskbar-workspace", "island-workspace"]
+                        .iter()
+                        .any(|class| entry.has_css_class(class)) =>
+                {
+                    found.push(entry.clone());
+                }
+                _ => entries(&widget, found),
+            }
+            child = widget.next_sibling();
+        }
+    }
+    let mut found = Vec::new();
+    entries(view.upcast_ref(), &mut found);
+    for (place, entry) in found.iter().enumerate() {
+        let asks = asking.get(place).copied().unwrap_or_default();
+        // a button made anew starts as if nothing asked; one that already says it is left alone
+        if entry.has_css_class("attention") != asks {
+            set_class(entry, "attention", asks);
+            let state = if asks {
+                gettextrs::gettext("Pede atenção")
+            } else {
+                String::new()
+            };
+            entry.update_property(&[gtk::accessible::Property::Description(&state)]);
+        }
+    }
+}
+
+/// The Ilha's media Widget, as [`crate::media::Media::shown`] gives it: the title and artists, a
+/// button that opens the Painel de mídia, then previous, play or pause, and next, buttons a
+/// screen reader can click too; hidden with nothing to show. A click calls `press` with its
+/// button. [`show_media`] changes it.
 pub fn island_media(
     shown: Option<&crate::media::Shown>,
     press: impl Fn(crate::media::Button) + Clone + 'static,
 ) -> gtk::Box {
     use crate::media::Button;
     let media = zone("island-media");
-    let title = gtk::Label::new(None);
+    let title = gtk::Button::new();
+    title.add_css_class("flat");
     title.add_css_class("island-media-title");
     media.append(&title);
     for button in [Button::Previous, Button::PlayPause, Button::Next] {
@@ -553,31 +914,50 @@ pub fn island_media(
     media
 }
 
-/// Shows `shown` in a [`island_media`]: the text cut, whole in the tooltip, and a button the
-/// player cannot answer dimmed.
-pub fn show_media(media: &gtk::Box, shown: Option<&crate::media::Shown>) {
+/// The three buttons of a player, in order: whether the player can answer it, its icon and its
+/// name. The Ilha's Widget and the Painel de mídia have the same.
+pub fn media_buttons(shown: &crate::media::Shown) -> [(bool, &'static str, String); 3] {
     use gettextrs::gettext;
-    media.set_visible(shown.is_some());
-    let (Some(shown), Some(title)) = (shown, media.first_child().and_downcast::<gtk::Label>()) else {
-        return;
-    };
-    title.set_label(&shown.text.shown);
-    title.set_tooltip_text(Some(&shown.text.whole));
     // TRANSLATORS: the buttons of the Ilha's media Widget, for the player shown
     let play_pause = match shown.playing {
         true => ("media-playback-pause-symbolic", gettext("Pausar")),
         false => ("media-playback-start-symbolic", gettext("Continuar")),
     };
-    let buttons = [
+    [
         (
             shown.previous,
-            ("media-skip-backward-symbolic", gettext("Anterior")),
+            "media-skip-backward-symbolic",
+            gettext("Anterior"),
         ),
-        (shown.play_pause, play_pause),
-        (shown.next, ("media-skip-forward-symbolic", gettext("Próxima"))),
-    ];
+        (shown.play_pause, play_pause.0, play_pause.1),
+        (shown.next, "media-skip-forward-symbolic", gettext("Próxima")),
+    ]
+}
+
+/// The fewest letters the title of the media Widget is cut down to when the Ilha is wider than its
+/// monitor: two fifths of the 40 a title may have ([`crate::media::MAX_LENGTH`]), which keeps the
+/// start of a song's name readable (“Águas de Março –…”). After it the last Widgets give way.
+pub const MEDIA_TITLE_FLOOR: u32 = crate::media::MAX_LENGTH * 2 / 5;
+
+/// Shows `shown` in a [`island_media`]: the text cut, whole in the tooltip, and a button the
+/// player cannot answer dimmed.
+pub fn show_media(media: &gtk::Box, shown: Option<&crate::media::Shown>) {
+    media.set_visible(shown.is_some());
+    let (Some(shown), Some(title)) = (shown, media.first_child().and_downcast::<gtk::Button>()) else {
+        return;
+    };
+    title.set_label(&shown.text.shown);
+    // the first to give way when the Ilha is wider than its monitor: the label GTK makes in the
+    // button is cut with an ellipsis
+    if let Some(label) = title.child().and_downcast::<gtk::Label>() {
+        label.set_ellipsize(pango::EllipsizeMode::End);
+        // down to its floor, and no further: a shorter title is not made wider
+        let letters = shown.text.shown.chars().count().min(MEDIA_TITLE_FLOOR as usize);
+        label.set_width_chars(i32::try_from(letters).unwrap_or_default());
+    }
+    title.set_tooltip_text(Some(&shown.text.whole));
     let mut child = title.next_sibling();
-    for (can, (icon, name)) in buttons {
+    for (can, icon, name) in media_buttons(shown) {
         let Some(button) = child.and_downcast::<gtk::Button>() else {
             return;
         };

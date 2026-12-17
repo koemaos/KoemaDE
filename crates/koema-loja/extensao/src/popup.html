@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title data-i18n="popup_titulo">Loja do KoemaOS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="popup">
+<header>
+  <picture>
+    <source srcset="../icones/simbolo-escuro.svg" media="(prefers-color-scheme: dark)">
+    <img src="../icones/simbolo-claro.svg" alt="" width="28" height="28">
+  </picture>
+  <h1 data-i18n="popup_titulo">Loja do KoemaOS</h1>
+</header>
+<section class="cartao">
+  <label class="interruptor">
+    <input type="checkbox" role="switch" id="segurar" aria-describedby="ajuda">
+    <span class="trilho" aria-hidden="true"></span>
+    <span data-i18n="interruptor">Segurar os downloads de AppImage</span>
+  </label>
+  <p id="ajuda" class="ajuda"></p>
+</section>
+<section aria-labelledby="titulo-lista">
+  <h2 id="titulo-lista" data-i18n="lista_titulo">Últimos links segurados</h2>
+  <ul id="lista" class="lista"></ul>
+  <p id="vazio" class="ajuda" data-i18n="vazio" hidden>Nenhum link segurado nesta sessão.</p>
+</section>
+<p id="status" class="status" role="status"></p>
+<p class="aviso" data-i18n="aviso_loja">Nada abriu?</p>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ fn window(handle: u32, title: &str, monitor: &'static str, active: bool) -> Wind
         monitors: vec![monitor],
         active,
         minimized: false,
+        attention: false,
     }
 }
 
@@ -89,7 +90,7 @@ fn a_longer_title_is_cut_at_the_maximum_with_an_ellipsis_and_shown_whole_in_the_
 }
 
 #[test]
-fn the_maximum_is_50_letters_unless_the_widget_says_otherwise() {
+fn the_maximum_is_30_letters_unless_the_widget_says_otherwise() {
     let Some(Widget::WindowTitle { max_length }) = Widget::of_type("window_title") else {
         panic!("window_title is a type of Widget");
     };
@@ -97,6 +98,6 @@ fn the_maximum_is_50_letters_unless_the_widget_says_otherwise() {
     let windows = [window(1, &whole, "A", true)];
     assert_eq!(
         shown(&windows, &"A", max_length),
-        title(&format!("{}…", "a".repeat(50)), &whole)
+        title(&format!("{}…", "a".repeat(30)), &whole)
     );
 }

@@ -1,11 +1,11 @@
-//! "Configuração e Temas": the `[shortcuts]` of koemawm.toml. A file goes in, the shortcuts in
-//! force and the errors with their lines come out, for the run mode koemaWM reads it in.
+//! "Configuração e Temas": the `[shortcuts]` of koema-comp.toml. A file goes in, the shortcuts in
+//! force and the errors with their lines come out, for the run mode Koema Comp reads it in.
 
 use std::path::PathBuf;
 
 use koema_config::{
     Loaded,
-    koemawm::Koemawm,
+    koema_comp::KoemaComp,
     load,
     shortcuts::{Action, Bound, Keys, Keysym, Modifier, matched_key},
 };
@@ -17,16 +17,16 @@ fn config_dir(name: &str) -> PathBuf {
     dir
 }
 
-/// Reads `text` as koemawm.toml in the mode whose `Mod` is `modifier`.
-fn read_in(modifier: Modifier, name: &str, text: &str) -> Loaded<Koemawm> {
-    let mut in_force = Koemawm::default();
+/// Reads `text` as koema-comp.toml in the mode whose `Mod` is `modifier`.
+fn read_in(modifier: Modifier, name: &str, text: &str) -> Loaded<KoemaComp> {
+    let mut in_force = KoemaComp::default();
     in_force.shortcuts.modifier = modifier;
     read_over(&in_force, name, text)
 }
 
-fn read_over(in_force: &Koemawm, name: &str, text: &str) -> Loaded<Koemawm> {
+fn read_over(in_force: &KoemaComp, name: &str, text: &str) -> Loaded<KoemaComp> {
     let dir = config_dir(name);
-    std::fs::write(dir.join("koemawm.toml"), text).unwrap();
+    std::fs::write(dir.join("koema-comp.toml"), text).unwrap();
     load(&dir, in_force)
 }
 
@@ -34,8 +34,8 @@ fn keys(text: &str) -> Keys {
     Keys::parse(text).unwrap()
 }
 
-/// What the keys `text` do in the mode of `config`, as koemaWM matches them.
-fn bound_to(config: &Koemawm, text: &str) -> Option<Bound> {
+/// What the keys `text` do in the mode of `config`, as Koema Comp matches them.
+fn bound_to(config: &KoemaComp, text: &str) -> Option<Bound> {
     let pressed = keys(text).resolved(config.shortcuts.modifier);
     config
         .shortcuts
@@ -44,7 +44,7 @@ fn bound_to(config: &Koemawm, text: &str) -> Option<Bound> {
         .map(|(_, bound)| bound)
 }
 
-fn lines(loaded: &Loaded<Koemawm>) -> Vec<Option<usize>> {
+fn lines(loaded: &Loaded<KoemaComp>) -> Vec<Option<usize>> {
     loaded.errors.iter().map(|error| error.line).collect()
 }
 
@@ -88,9 +88,9 @@ fn with_nothing_in_the_file_the_shortcuts_are_todays_with_mod_read_as_alt_or_sup
         assert_eq!(window.shortcuts.keys(action), None);
         assert_eq!(real.shortcuts.keys(action), None);
     }
-    assert_eq!(window, Koemawm::default());
+    assert_eq!(window, KoemaComp::default());
 
-    // the Tiling's: Shift with a symbol key is the unshifted key, as koemaWM matches it
+    // the Tiling's: Shift with a symbol key is the unshifted key, as Koema Comp matches it
     for (text, action) in [
         ("Alt+T", ToggleTiling),
         ("Alt+H", FocusLeft),
@@ -521,10 +521,10 @@ fn plain(key: Keysym) -> Keys {
 }
 
 #[test]
-fn the_recorder_writes_the_key_koemawm_matches_in_any_layout() {
+fn the_recorder_writes_the_key_koema_comp_matches_in_any_layout() {
     for (layouts, keycode, active, written) in [
         ("us", KEY_1, 0, "1"),
-        // AZERTY: the key 1 is & unshifted, which koemaWM compares
+        // AZERTY: the key 1 is & unshifted, which Koema Comp compares
         ("fr", KEY_1, 0, "ampersand"),
         ("fr", KEY_2, 0, "eacute"),
         // a key not Latin in the layout in use is its Latin key in another layout
@@ -666,6 +666,42 @@ fn focus_taskbar_has_its_default_and_yields_to_the_users_keys() {
         ["focus_taskbar: a combinação Mod+B é de custom no arquivo: fica sem atalho"]
     );
     assert_eq!(bound_to(&loaded.config, "Super+B"), Some(Bound::Custom(0)));
+}
+
+/// The Ilha's keyboard has Mod+Shift+B in both modes, free of every other default, and a file
+/// from before it that already uses those keys keeps them.
+#[test]
+fn focus_island_has_its_default_and_yields_to_the_users_keys() {
+    let window = read_in(Modifier::Alt, "focus-island-window", "").config;
+    let real = read_in(Modifier::Super, "focus-island-real", "").config;
+    assert_eq!(
+        bound_to(&window, "Alt+Shift+B"),
+        Some(Bound::Action(Action::FocusIsland))
+    );
+    assert_eq!(
+        bound_to(&real, "Super+Shift+B"),
+        Some(Bound::Action(Action::FocusIsland))
+    );
+    // the taskbar's own is still there, and the two are not one
+    assert_eq!(
+        bound_to(&real, "Super+B"),
+        Some(Bound::Action(Action::FocusTaskbar))
+    );
+
+    let loaded = read_in(
+        Modifier::Super,
+        "focus-island-yields",
+        "[[shortcuts.custom]]\nkeys = \"Mod+Shift+B\"\ncommand = [\"foot\"]\n",
+    );
+    assert_eq!(
+        loaded
+            .errors
+            .iter()
+            .map(|e| e.reason.as_str())
+            .collect::<Vec<_>>(),
+        ["focus_island: a combinação Mod+Shift+B é de custom no arquivo: fica sem atalho"]
+    );
+    assert_eq!(bound_to(&loaded.config, "Super+Shift+B"), Some(Bound::Custom(0)));
 }
 
 /// Show-desktop has Mod+D in both modes, and a file from before it that

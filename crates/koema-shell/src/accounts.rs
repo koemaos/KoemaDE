@@ -11,9 +11,12 @@ use crate::notifications::cut;
 
 pub mod dbus;
 pub mod hash;
+pub mod parental;
 pub mod passwd;
 pub mod users;
 
+/// The Painel de Configurações' page of the accounts, which the Menu Iniciar's user opens.
+pub const PAGE: &str = "usuarios";
 /// The most letters of an error shown: it comes from the service.
 pub const MAX_ERROR: usize = 200;
 /// The most letters of a real name.

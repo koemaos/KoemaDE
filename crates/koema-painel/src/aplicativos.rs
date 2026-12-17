@@ -10,16 +10,16 @@
 //! gio only parses each app file ([`gio_unix::DesktopAppInfo::from_filename`]).
 //!
 //! Two kinds are not only the file's. There is no MIME type for the terminal: it is the
-//! `[shortcuts] terminal` of `koemawm.toml`, the same option the Atalhos page shows. The browser
+//! `[shortcuts] terminal` of `koema-comp.toml`, the same option the Atalhos page shows. The browser
 //! the shortcut opens is the system's, unless the `[shortcuts] browser` of an older
-//! `koemawm.toml` names one: it is still shown as the choice until a browser is chosen here, which
+//! `koema-comp.toml` names one: it is still shown as the choice until a browser is chosen here, which
 //! writes the file and takes that key out, so there is one choice, not two.
 
 use std::path::{Path, PathBuf};
 
 use gettextrs::gettext;
 use gtk4::{gio, glib, prelude::*};
-use koema_config::{Model, koemawm::Koemawm, toml_edit::value};
+use koema_config::{Model, koema_comp::KoemaComp, toml_edit::value};
 
 use crate::{App, Page};
 
@@ -75,6 +75,7 @@ pub fn page() -> Page {
         group: gettext("Sistema"),
         icon: "preferences-desktop-apps-symbolic",
         name: gettext("Aplicativos padrão"),
+        about: gettext("Qual aplicativo abre cada tipo de coisa: navegador, e-mail, arquivos e mais."),
         settings: Vec::new(),
         preview: None,
         tiling: None,
@@ -209,7 +210,7 @@ pub struct Row {
 /// The rows, in the page's order, as `dir` (the Koema configuration) and `env` have them.
 pub fn rows(dir: &Path, env: &Env) -> Vec<Row> {
     let installed = installed(env);
-    let shortcuts = koema_config::load(dir, &Koemawm::default()).config.shortcuts;
+    let shortcuts = koema_config::load(dir, &KoemaComp::default()).config.shortcuts;
     let present = |id: &str| installed.iter().any(|one| one.app.id == id);
     KINDS
         .iter()
@@ -241,7 +242,7 @@ pub fn rows(dir: &Path, env: &Env) -> Vec<Row> {
                     .flat_map(|list| defaults_in(list, mimes[0]))
                     .find(|id| present(id));
                 if kind == "navegador" && !shortcuts.browser.is_empty() {
-                    // the older choice of the shortcuts, which koemaWM still follows
+                    // the older choice of the shortcuts, which Koema Comp still follows
                     if present(&shortcuts.browser) {
                         chosen = Some(shortcuts.browser.clone());
                         missing = None;
@@ -271,14 +272,14 @@ pub fn rows(dir: &Path, env: &Env) -> Vec<Row> {
         .collect()
 }
 
-/// Makes `id` the app of `kind`, at once: the terminal in `koemawm.toml`, the rest in the
+/// Makes `id` the app of `kind`, at once: the terminal in `koema-comp.toml`, the rest in the
 /// user's `mimeapps.list`, for every type the kind stands for and, for the file kinds, every other
 /// type of the same subject (`image/*`...) the app declares.
 pub fn choose(dir: &Path, env: &Env, kind: &str, id: &str) -> Result<(), String> {
     let Some(&(_, _, mimes)) = KINDS.iter().find(|(one, ..)| *one == kind) else {
         return Err(format!("{kind}: not a kind"));
     };
-    let file = dir.join(Koemawm::FILE);
+    let file = koema_config::file_in(dir, KoemaComp::FILE);
     if kind == "terminal" {
         let item = (!id.is_empty()).then(|| value(id));
         return koema_config::set(&file, &["shortcuts", "terminal"], item).map_err(|e| e.to_string());

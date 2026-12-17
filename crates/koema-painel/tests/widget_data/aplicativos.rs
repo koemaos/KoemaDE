@@ -174,7 +174,7 @@ fn the_terminal_is_the_shortcuts_terminal_and_the_browser_clears_the_shortcuts_b
     );
     app(&case, "alfa.desktop", "Alfa", "MimeType=x-scheme-handler/https;");
     app(&case, "beta.desktop", "Beta", "MimeType=x-scheme-handler/https;");
-    let file = case.dir.join("koemawm.toml");
+    let file = case.dir.join("koema-comp.toml");
     write(
         &file,
         "[shortcuts]\nterminal = \"kitty.desktop\"\nbrowser = \"beta.desktop\"\nopen_terminal = \"Mod+T\"\n",

@@ -83,7 +83,7 @@ fn main() -> ExitCode {
     // for the tests, to read a saved tree, and to try the path of a card the machine does not have
     let var = |name: &str, default: &str| std::env::var(name).unwrap_or_else(|_| default.to_owned());
     let root = Path::new("/");
-    // the unit koema-hw-inicio-ok.service, when koemaWM says a frame reached the screen
+    // the unit koema-hw-inicio-ok.service, when Koema Comp says a frame reached the screen
     if args == ["inicio-ok"] {
         let command_line = std::fs::read_to_string("/proc/cmdline").unwrap_or_default();
         koema_hw::apply::screen_came_up(root, &Real, &command_line);
@@ -97,6 +97,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let mut notice = None;
     let outcome = match args.as_slice() {
         [] => {
             let names = Names::read(Path::new(&var("KOEMA_HW_IDS", "/usr/share/hwdata")));
@@ -140,18 +141,28 @@ fn main() -> ExitCode {
             // SAFETY: no other thread exists. pacman's hook, a child of this process, reads it.
             unsafe { std::env::set_var("KOEMA_HW_INSTALANDO", "1") };
             let folder = args.get(2).map(Path::new);
-            koema_hw::apply::install(root, &Real, &items, folder)
+            let outcome = koema_hw::apply::install(root, &Real, &items, folder)
                 .err()
-                .map(|error| vec![error])
+                .map(|error| vec![error]);
+            if outcome.is_none() {
+                notice = koema_hw::apply::without_32_notice(root, &Real, &items);
+            }
+            outcome
         }
         _ => return usage(),
     };
     match outcome {
         None => {
+            // on the live system the all-clear would promise a boot image that does not exist
             println!(
                 "{}",
-                gettext("Tudo certo: o próximo boot tem o driver de cada dispositivo.")
+                koema_hw::apply::without_boot_notice(root).unwrap_or_else(|| gettext(
+                    "Tudo certo: o próximo boot tem o driver de cada dispositivo."
+                ))
             );
+            if let Some(notice) = notice {
+                println!("{notice}");
+            }
             ExitCode::SUCCESS
         }
         Some(problems) => {

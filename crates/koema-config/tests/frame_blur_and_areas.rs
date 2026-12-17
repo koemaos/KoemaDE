@@ -1,11 +1,11 @@
 //! "Configuração e Temas": the Moldura's corners and shadow and the
-//! initial Áreas de Trabalho in `koemawm.toml`, and the general strength of the Desfoque in
+//! initial Áreas de Trabalho in `koema-comp.toml`, and the general strength of the Desfoque in
 //! `shell.toml`.
 
 use std::path::PathBuf;
 
 use koema_config::{
-    koemawm::{Frame, Koemawm, Workspaces},
+    koema_comp::{Frame, KoemaComp, Workspaces},
     load,
     shell::Shell,
 };
@@ -19,7 +19,7 @@ fn config_dir(name: &str) -> PathBuf {
 
 #[test]
 fn without_the_keys_the_moldura_and_the_areas_are_as_before() {
-    let config = Koemawm::default();
+    let config = KoemaComp::default();
     assert_eq!(
         config.frame,
         Frame {
@@ -34,11 +34,11 @@ fn without_the_keys_the_moldura_and_the_areas_are_as_before() {
 fn the_file_sets_the_corners_the_shadow_and_the_initial_areas() {
     let dir = config_dir("frame-and-areas");
     std::fs::write(
-        dir.join("koemawm.toml"),
+        dir.join("koema-comp.toml"),
         "[frame]\ncorner_radius = 0\nshadow = false\n\n[workspaces]\ninitial = 4\n",
     )
     .unwrap();
-    let loaded = load(&dir, &Koemawm::default());
+    let loaded = load(&dir, &KoemaComp::default());
     assert_eq!(loaded.errors, vec![]);
     assert_eq!(
         loaded.config.frame,
@@ -53,14 +53,14 @@ fn the_file_sets_the_corners_the_shadow_and_the_initial_areas() {
 #[test]
 fn a_value_out_of_range_is_an_error_of_its_key_which_keeps_the_value_in_force() {
     let dir = config_dir("frame-and-areas-invalid");
-    let file = dir.join("koemawm.toml");
-    let in_force = Koemawm {
+    let file = dir.join("koema-comp.toml");
+    let in_force = KoemaComp {
         frame: Frame {
             corner_radius: 4,
             shadow: false,
         },
         workspaces: Workspaces { initial: 3 },
-        ..Koemawm::default()
+        ..KoemaComp::default()
     };
     std::fs::write(
         &file,

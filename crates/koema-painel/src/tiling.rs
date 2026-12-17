@@ -1,15 +1,15 @@
 //! The Tiling page: the layout an Área de Trabalho starts with, the room between the windows and
 //! their borders, the colours of a Pilha's tab bar and the rules by app, from `[tiling]` of
-//! `koemawm.toml`, under windows drawn with them.
+//! `koema-comp.toml`, under windows drawn with them.
 
 use std::path::Path;
 
 use gettextrs::gettext;
 use koema_config::{
     FileError,
-    koemawm::{
-        Koemawm, RuleAction, RuleChange, RuleDraft, Tiling, TilingLayout, change_rules, read_tiling_layouts,
-        written_rules,
+    koema_comp::{
+        KoemaComp, RuleAction, RuleChange, RuleDraft, Tiling, TilingLayout, change_rules,
+        read_tiling_layouts, written_rules,
     },
 };
 
@@ -18,7 +18,7 @@ use crate::{Control, File, Page, Setting, list_in_error};
 pub const ID: &str = "tiling";
 
 pub fn page(dir: &Path) -> Page {
-    let file = File::<Koemawm>::read(dir);
+    let file = File::<KoemaComp>::read(dir);
     let tiling = file.loaded.config.tiling.clone();
     let pixels = |path, icon, name, description, max| {
         let (min, step) = (0.0, 1.0);
@@ -36,6 +36,9 @@ pub fn page(dir: &Path) -> Page {
         group: gettext("Janelas"),
         icon: "view-grid-symbolic",
         name: gettext("Tiling"),
+        about: gettext(
+            "Arruma as janelas lado a lado, sozinho. Escolha o layout, o espaço entre elas e as regras por aplicativo.",
+        ),
         settings: vec![
             default_layout(dir, &file),
             section(
@@ -121,7 +124,7 @@ pub fn page(dir: &Path) -> Page {
                 gettext("Mouse segue o foco"),
                 gettext(
                     "O ponteiro vai para o meio da janela que um atalho pôs em foco ou mudou de lugar, em \
-                     Tiling e em Flutuante. Não vale com o koemaWM aberto como janela.",
+                     Tiling e em Flutuante. Não vale com o Koema Comp aberto como janela.",
                 ),
                 Control::Switch,
             ),
@@ -154,11 +157,12 @@ pub fn page(dir: &Path) -> Page {
         preview: None,
         tiling: Some(tiling),
     }
+    .in_sections(vec![(0, gettext("Para as Áreas novas"))])
 }
 
 /// The layouts to choose from: the seven, then those of `layouts/`. A name in the file that is
-/// none of them is listed as it is, with koemaWM's reason on the card.
-fn default_layout(dir: &Path, file: &File<Koemawm>) -> Setting {
+/// none of them is listed as it is, with Koema Comp's reason on the card.
+fn default_layout(dir: &Path, file: &File<KoemaComp>) -> Setting {
     let chosen = file.loaded.config.tiling.default_layout.name();
     let (folder, _) = read_tiling_layouts(dir);
     let mut names: Vec<&str> = TilingLayout::VALUES.iter().map(|(_, name)| *name).collect();
@@ -179,8 +183,8 @@ fn default_layout(dir: &Path, file: &File<Koemawm>) -> Setting {
         "view-grid-symbolic",
         gettext("Layout padrão"),
         gettext(
-            "O layout de uma Área de Trabalho na primeira vez que o Tiling é ligado nela. Uma Área que já tem \
-             layout fica com ele.",
+            "Vale para as Áreas novas: o layout que elas têm na primeira vez que o Tiling é ligado nelas. Uma \
+             Área que já tem layout fica com ele.",
         ),
         Control::Names(choices.collect()),
     );
@@ -196,11 +200,11 @@ pub struct RuleRow {
     pub draft: RuleDraft,
     /// What it matches and what it does, in words.
     pub shown: String,
-    /// Why koemaWM leaves it out, as the Faixa de erros says.
+    /// Why Koema Comp leaves it out, as the Faixa de erros says.
     pub error: Option<String>,
 }
 
-/// Each comparison of a rule as the file writes it ([`koema_config::koemawm::COMPARISONS`], in
+/// Each comparison of a rule as the file writes it ([`koema_config::koema_comp::COMPARISONS`], in
 /// their order) and as the user reads it.
 pub fn comparisons() -> [(&'static str, String); 5] {
     [
@@ -258,9 +262,9 @@ pub fn describe(draft: &RuleDraft) -> String {
     )
 }
 
-/// The rules of the file, each with its error on its own row: one koemaWM leaves out is still
+/// The rules of the file, each with its error on its own row: one Koema Comp leaves out is still
 /// the user's to put right or take out.
-fn rules(file: &File<Koemawm>) -> Setting {
+fn rules(file: &File<KoemaComp>) -> Setting {
     let written = (file.document.as_ref().ok()).map(written_rules);
     let rows = written
         .clone()
@@ -292,7 +296,7 @@ fn rules(file: &File<Koemawm>) -> Setting {
     setting
 }
 
-/// Makes `change` in the rules of `koemawm.toml` in `dir`; see [`change_rules`].
+/// Makes `change` in the rules of `koema-comp.toml` in `dir`; see [`change_rules`].
 pub fn change(dir: &Path, change: RuleChange) -> Result<(), FileError> {
-    change_rules(&dir.join("koemawm.toml"), change)
+    change_rules(&koema_config::file_in(dir, "koema-comp.toml"), change)
 }

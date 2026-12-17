@@ -11,7 +11,7 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use koema_config::FileError;
 use koema_shell::error_strip::{ErrorStrip, Line, Source};
 
-use crate::koemawm::Koemawm;
+use crate::koema_comp::KoemaComp;
 
 /// The Tema's name for the strip.
 const CLASS: &str = "config-errors";
@@ -31,7 +31,7 @@ thread_local! {
     static FALLBACK: gtk::CssProvider = {
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".config-errors { padding: 4px 8px; background: rgb(26, 31, 39); color: rgb(230, 233, 239); }",
+            ".config-errors { padding: 4px 8px; background: rgb(26, 31, 39); color: rgb(241, 244, 248); }",
         );
         if let Some(display) = gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -56,13 +56,19 @@ pub fn tell(source: Source, text: Option<String>) {
     show();
 }
 
-/// Reports the errors of koemaWM's files, as koemaWM tells them now and from now on.
-pub fn follow(koemawm: &Rc<Koemawm>) {
-    report(Source::Koemawm, koemawm.received.borrow().config_errors.clone());
-    let weak = Rc::downgrade(koemawm);
-    koemawm.on_dispatch(move |changed| {
-        if let Some(koemawm) = weak.upgrade().filter(|_| changed) {
-            report(Source::Koemawm, koemawm.received.borrow().config_errors.clone());
+/// Reports the errors of Koema Comp's files, as Koema Comp tells them now and from now on.
+pub fn follow(koema_comp: &Rc<KoemaComp>) {
+    report(
+        Source::KoemaComp,
+        koema_comp.received.borrow().config_errors.clone(),
+    );
+    let weak = Rc::downgrade(koema_comp);
+    koema_comp.on_dispatch(move |changed| {
+        if let Some(koema_comp) = weak.upgrade().filter(|_| changed) {
+            report(
+                Source::KoemaComp,
+                koema_comp.received.borrow().config_errors.clone(),
+            );
         }
     });
 }
@@ -178,6 +184,9 @@ fn open_in_editor(button: &gtk::Button, file: &Path) {
         eprintln!("{}", gettext("Koema Shell: não há editor de texto padrão"));
         return;
     };
+    if !koema_shell::accounts::parental::current().allows(&editor) {
+        return;
+    }
     let context = button.display().app_launch_context();
     if let Err(error) = editor.launch(&[gio::File::for_path(file)], Some(&context)) {
         eprintln!("{} {error}", gettext("Koema Shell: o editor de texto não abriu:"));

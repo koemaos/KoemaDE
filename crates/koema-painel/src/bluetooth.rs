@@ -13,9 +13,10 @@ pub const ID: &str = "bluetooth";
 pub fn page() -> Page {
     Page {
         id: ID,
-        group: gettext("Sistema"),
+        group: gettext("Rede"),
         icon: "bluetooth-symbolic",
         name: gettext("Bluetooth"),
+        about: gettext("Ligue o Bluetooth e conecte fones, teclado, mouse e outros aparelhos."),
         settings: Vec::new(),
         preview: None,
         tiling: None,

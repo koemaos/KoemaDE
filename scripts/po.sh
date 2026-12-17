@@ -25,15 +25,16 @@ cd "$root"
 # domain: the crates whose texts it holds (its own, then the ones it links)
 crates_of() {
     case $1 in
-        koemawm) echo "koemawm koema-config koema-protocol" ;;
+        koema-comp) echo "koema-comp koema-config koema-protocol" ;;
         koema-shell) echo "koema-shell koema-config koema-autologin koema-protocol" ;;
-        koema-painel) echo "koema-painel koema-shell koema-config koema-autologin koema-protocol" ;;
+        koema-painel) echo "koema-painel koema-appimage koema-aur koema-flatpak koema-shell koema-config koema-autologin koema-protocol" ;;
         koema-login) echo "koema-login koema-shell koema-config koema-autologin koema-protocol" ;;
         koema-lock) echo "koema-lock koema-login koema-shell koema-config koema-autologin koema-protocol" ;;
         koema-hw) echo "koema-hw koema-config" ;;
+        koema-loja) echo "koema-loja koema-appimage koema-aur koema-flatpak koema-painel koema-shell koema-config koema-autologin koema-protocol" ;;
     esac
 }
-domains="koemawm koema-shell koema-painel koema-login koema-lock koema-hw"
+domains="koema-comp koema-shell koema-painel koema-login koema-lock koema-hw koema-loja"
 
 pot_of() { # domain, output file
     sources=$(for crate in $(crates_of "$1"); do find "crates/$crate/src" -name '*.rs'; done | LC_ALL=C sort)

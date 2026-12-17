@@ -1,7 +1,7 @@
-//! What koemaWM tells of the keyboard and the monitors, kept for the keyboard layout widget and
+//! What Koema Comp tells of the keyboard and the monitors, kept for the keyboard layout widget and
 //! for the bars' `monitors`: monitors are plain numbers here.
 
-use koema_config::koemawm::MonitorId;
+use koema_config::koema_comp::MonitorId;
 use koema_shell::keyboard_and_monitors::{KeyboardLayout, Told};
 
 fn layout(layout: &str, variant: &str, name: &str) -> KeyboardLayout {
@@ -54,7 +54,7 @@ fn the_layouts_are_kept_whole_with_the_one_in_force_and_a_change_is_reported_onc
 }
 
 #[test]
-fn each_monitors_serial_makes_its_id_as_koemawm_toml_names_it() {
+fn each_monitors_serial_makes_its_id_as_koema_comp_toml_names_it() {
     let mut told = Told::<u32>::default();
     assert_eq!(
         told.monitor_id(&1, "DP-1", "Dell", "U2720Q"),

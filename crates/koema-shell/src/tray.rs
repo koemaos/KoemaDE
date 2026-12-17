@@ -12,6 +12,9 @@ const GENERIC_ICON: &str = "application-x-executable";
 /// What an item reports about itself: the StatusNotifierItem properties the tray shows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Item {
+    /// The app's own identifier (`Id`), the same in every session: what the order of the tray
+    /// goes by.
+    pub id: String,
     pub title: String,
     pub icon_name: String,
     /// A folder of the app's own icons, searched for `icon_name` besides the icon theme.
@@ -68,6 +71,8 @@ pub struct Shown {
     pub tooltip: String,
     /// A left click opens the menu instead of the item's main action.
     pub click_opens_menu: bool,
+    /// The item's app asks to be looked at.
+    pub attention: bool,
 }
 
 /// The item's menu that is open; one at a time.
@@ -78,7 +83,7 @@ pub struct OpenMenu {
     pub sections: Option<Vec<menu::Section>>,
 }
 
-/// The items on the tray, in the order they arrived.
+/// The items on the tray: [`Tray::shown`] puts them in order.
 #[derive(Default)]
 pub struct Tray {
     items: Vec<(String, Item)>,
@@ -155,14 +160,20 @@ impl Tray {
         self.menu.as_ref()
     }
 
+    /// The icons in order: by the app's `Id`, without regard to case, and by address for two
+    /// items of one app. So the order is the same in every session and does not depend on which
+    /// app registered first, and an item that changes does not move.
     pub fn shown(&self) -> Vec<Shown> {
-        self.items
-            .iter()
+        let mut items: Vec<_> = self.items.iter().collect();
+        items.sort_by_cached_key(|(address, item)| (item.id.to_lowercase(), address.clone()));
+        items
+            .into_iter()
             .map(|(address, item)| Shown {
                 address: address.clone(),
                 icon: icon(item),
                 tooltip: tooltip(item),
                 click_opens_menu: item.item_is_menu && menu_path(item).is_some(),
+                attention: item.status == "NeedsAttention",
             })
             .collect()
     }

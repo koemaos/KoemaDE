@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use koema_config::{
     FileError, Loaded,
     island::{Bar, Island, Position, Widget, Width, rename_bar, set_bars, set_widget},
-    koemawm::MonitorId,
+    koema_comp::MonitorId,
     load, set,
 };
 
@@ -48,6 +48,157 @@ fn other_island() -> Island {
     }
 }
 
+/// A file from before the Tiling Widget names the Widgets it wants and keeps exactly those: the
+/// default Ilha has the Tiling Widget, an Ilha somebody wrote does not get it.
+#[test]
+fn an_island_written_before_the_tiling_widget_keeps_the_widgets_it_names() {
+    let old = "[[bar]]\nname = \"main\"\nleft = [\"workspaces\"]\ncenter = [\"window_title\"]\n\
+               right = [\"media\", \"volume\", \"keyboard_layout\"]\n";
+    let (_, loaded) = read("before-tiling-widget", old, &other_island());
+    assert_eq!((loaded.errors, loaded.warnings), (vec![], vec![]));
+    assert_eq!(loaded.config.bars[0].left, names(&["workspaces"]));
+    // the title of the window left the default Ilha, not the file that asks for it
+    assert_eq!(loaded.config.bars[0].center, names(&["window_title"]));
+    assert!(Island::default().bars[0].left.contains(&"tiling".to_owned()));
+    // and the Widget is a type to name, with no option
+    assert_eq!(Island::default().widget("tiling"), Some(Widget::Tiling));
+}
+
+/// The Ilha that came from the factory before the Widgets of the status (the network, the
+/// battery, the notifications) joined it, as the page of the Painel de Configurações writes it.
+const THE_OLD_FACTORY_ILHA: &str = "[[bar]]\nname = \"main\"\nposition = \"top\"\nwidth = \"content\"\n\
+    left = [\"workspaces\", \"tiling\"]\ncenter = []\nright = [\"media\", \"volume\", \"keyboard_layout\"]\n";
+
+/// The Ilha that came from the factory before the weather joined it, as the page writes it.
+const THE_FACTORY_ILHA_BEFORE_THE_WEATHER: &str = "[[bar]]\nname = \"main\"\nposition = \"top\"\nwidth = \"content\"\n\
+    left = [\"workspaces\", \"tiling\"]\ncenter = [\"media\"]\n\
+    right = [\"network\", \"volume\", \"battery\", \"notifications\", \"keyboard_layout\"]\n";
+
+/// A person who saved their own Ilha keeps it, whole, whatever the factory's becomes: the Widgets
+/// that came after are theirs to switch on in the Galeria de Widgets.
+#[test]
+fn a_file_with_an_older_factory_ilha_keeps_it_whole() {
+    let (_, loaded) = read("older-factory", THE_OLD_FACTORY_ILHA, &Island::default());
+    assert_eq!((loaded.errors, loaded.warnings), (vec![], vec![]));
+    let bar = &loaded.config.bars[0];
+    assert_eq!(bar.left, names(&["workspaces", "tiling"]));
+    assert_eq!(bar.center, names(&[]));
+    assert_eq!(bar.right, names(&["media", "volume", "keyboard_layout"]));
+    for new in ["network", "battery", "notifications", "weather"] {
+        let all = || bar.left.iter().chain(&bar.center).chain(&bar.right);
+        assert!(!all().any(|name| name == new), "{new} is not in the file");
+    }
+    assert_ne!(
+        loaded.config,
+        Island::default(),
+        "the factory's Ilha is another one"
+    );
+    // the file, with the factory's lists put in it and taken out again, is still that Ilha
+    let (file, _) = read("older-factory-written", THE_OLD_FACTORY_ILHA, &other_island());
+    set_bars(&file, &loaded.config.bars).unwrap();
+    assert_eq!(island_of(&file), loaded.config);
+}
+
+/// The factory's Ilha from before the weather came to it, saved by the page, loads whole and
+/// without the weather: the weather is on for whoever never saved an Ilha, and for nobody else.
+#[test]
+fn a_file_with_the_factory_ilha_from_before_the_weather_keeps_it_whole_and_without_the_weather() {
+    let (_, loaded) = read(
+        "before-the-weather",
+        THE_FACTORY_ILHA_BEFORE_THE_WEATHER,
+        &Island::default(),
+    );
+    assert_eq!((loaded.errors, loaded.warnings), (vec![], vec![]));
+    let bar = &loaded.config.bars[0];
+    assert_eq!(bar.left, names(&["workspaces", "tiling"]));
+    assert_eq!(bar.center, names(&["media"]));
+    assert_eq!(
+        bar.right,
+        names(&["network", "volume", "battery", "notifications", "keyboard_layout"])
+    );
+    assert_ne!(
+        loaded.config,
+        Island::default(),
+        "the factory's Ilha has the weather and the file does not"
+    );
+    // the factory's Ilha is that one with the weather and the privacy in front, and the keyboard
+    // before the bell
+    let mut with_the_weather = loaded.config.clone();
+    with_the_weather.bars[0].right = names(&[
+        "weather",
+        "privacy",
+        "network",
+        "volume",
+        "battery",
+        "keyboard_layout",
+        "notifications",
+    ]);
+    assert_eq!(with_the_weather, Island::default());
+    // the file, with the factory's lists put in it and taken out again, is still that Ilha
+    let (file, _) = read(
+        "before-the-weather-written",
+        THE_FACTORY_ILHA_BEFORE_THE_WEATHER,
+        &other_island(),
+    );
+    set_bars(&file, &loaded.config.bars).unwrap();
+    assert_eq!(island_of(&file), loaded.config);
+}
+
+/// Every type a file could name before the factory's Ilha changed.
+const EVERY_TYPE_THAT_WAS_VALID: [&str; 22] = [
+    "workspaces",
+    "window_title",
+    "media",
+    "volume",
+    "keyboard_layout",
+    "clock",
+    "tiling_layout",
+    "stack",
+    "tiling_control",
+    "notifications",
+    "do_not_disturb",
+    "quick_settings",
+    "bluetooth",
+    "network",
+    "cpu_memory",
+    "network_speed",
+    "timer",
+    "calendar",
+    "tiling",
+    "privacy",
+    "battery",
+    "brightness",
+];
+
+/// No name of a Widget goes away with a new factory's Ilha: a file that cites one still loads, and a
+/// name nobody ever had is still an error.
+#[test]
+fn every_name_that_was_valid_stays_valid_and_an_unknown_one_is_still_an_error() {
+    for name in EVERY_TYPE_THAT_WAS_VALID {
+        assert!(Widget::of_type(name).is_some(), "{name} is no type any more");
+        let text = format!("[[bar]]\nname = \"a\"\nleft = [\"{name}\"]\n");
+        let (_, loaded) = read(&format!("valid-{name}"), &text, &other_island());
+        assert_eq!((loaded.errors, loaded.warnings), (vec![], vec![]), "{name}");
+        assert_eq!(loaded.config.bars[0].left, names(&[name]), "{name}");
+    }
+    // the factory's Ilha cites only what is a type
+    let factory = Island::default();
+    let bar = &factory.bars[0];
+    for name in bar.left.iter().chain(&bar.center).chain(&bar.right) {
+        assert!(factory.widget(name).is_some(), "the factory's {name} is no type");
+    }
+    // each citing is by the name the file writes, and a typo is still an error, on its line
+    let (file, loaded) = read(
+        "typo",
+        "[[bar]]\nname = \"a\"\nright = [\"batery\"]\n",
+        &other_island(),
+    );
+    assert_eq!(
+        loaded.errors,
+        vec![error(&file, 3, "bar: right: Widget desconhecido: batery")]
+    );
+}
+
 #[test]
 fn without_the_file_the_ilha_is_one_bar_at_the_top() {
     let loaded = load::<Island>(&config_dir("none"), &other_island());
@@ -59,9 +210,22 @@ fn without_the_file_the_ilha_is_one_bar_at_the_top() {
     assert_eq!(bar.position, Position::Top);
     assert_eq!(bar.width, Width::Content);
     assert_eq!(bar.monitors, None);
-    assert_eq!(bar.left, names(&["workspaces"]));
-    assert_eq!(bar.center, names(&["window_title"]));
-    assert_eq!(bar.right, names(&["media", "volume", "keyboard_layout"]));
+    assert_eq!(bar.left, names(&["workspaces", "tiling"]));
+    // the title of the window repeats the window's own title bar: a Widget to ask for
+    assert_eq!(bar.center, names(&["media"]));
+    // the weather goes first, the privacy between it and the network, the keyboard before the bell
+    assert_eq!(
+        bar.right,
+        names(&[
+            "weather",
+            "privacy",
+            "network",
+            "volume",
+            "battery",
+            "keyboard_layout",
+            "notifications"
+        ])
+    );
     assert!(island.widgets.is_empty());
 
     // a file without the bars' key is the default Ilha too
@@ -130,7 +294,7 @@ fn a_bar_has_a_name_a_position_a_width_monitors_and_three_zones() {
     );
     assert_eq!(
         island.widget("window_title"),
-        Some(Widget::WindowTitle { max_length: 50 })
+        Some(Widget::WindowTitle { max_length: 30 })
     );
     assert_eq!(island.widget("clock"), Some(Widget::Clock));
     assert_eq!(island.widget("tittle"), None);
@@ -151,9 +315,32 @@ fn a_bar_has_a_name_a_position_a_width_monitors_and_three_zones() {
             "do_not_disturb",
             "quick_settings",
             "bluetooth",
-            "network"
+            "network",
+            "cpu_memory",
+            "network_speed",
+            "timer",
+            "calendar",
+            "tiling",
+            "weather",
+            "privacy",
+            "battery",
+            "brightness"
         ]
     );
+    assert_eq!(island.widget("calendar"), Some(Widget::Calendar));
+    assert_eq!(island.widget("battery"), Some(Widget::Battery));
+    assert_eq!(island.widget("brightness"), Some(Widget::Brightness));
+    // the weather and the privacy are types, and are on the Ilha it comes with
+    assert_eq!(island.widget("weather"), Some(Widget::Weather));
+    let on_the_default = |widget: &str| {
+        Island::default().bars.iter().any(|bar| {
+            [&bar.left, &bar.center, &bar.right]
+                .iter()
+                .any(|zone| zone.iter().any(|name| name == widget))
+        })
+    };
+    assert!(on_the_default("weather"));
+    assert!(on_the_default("privacy"));
 }
 
 #[test]
@@ -292,7 +479,7 @@ max_length = 0
 max_length = 10
 
 [widget.what]
-type = "weather"
+type = "forecast"
 
 [widget.clock]
 type = "clock"
@@ -313,9 +500,9 @@ name = "a"
             error(
                 &file,
                 9,
-                "widget: type: tipo de Widget desconhecido: weather; os tipos são workspaces, window_title, \
+                "widget: type: tipo de Widget desconhecido: forecast; os tipos são workspaces, window_title, \
                  media, volume, keyboard_layout, clock, tiling_layout, stack, tiling_control, notifications, \
-                 do_not_disturb, quick_settings, bluetooth e network"
+                 do_not_disturb, quick_settings, bluetooth, network, cpu_memory, network_speed, timer, calendar, tiling, weather, privacy, battery e brightness"
             ),
             error(
                 &file,
@@ -328,7 +515,7 @@ name = "a"
     assert_eq!(loaded.config, other_island());
 
     // a zone citing a Widget in error is an error too, on its line
-    let text = "[widget.short]\ntype = \"weather\"\n\n[[bar]]\nname = \"a\"\ncenter = [\"short\"]\n";
+    let text = "[widget.short]\ntype = \"forecast\"\n\n[[bar]]\nname = \"a\"\ncenter = [\"short\"]\n";
     let (file, loaded) = read("cited", text, &other_island());
     let lines: Vec<Option<usize>> = loaded.errors.iter().map(|error| error.line).collect();
     assert_eq!(lines, [Some(2), Some(6)]);
@@ -511,8 +698,8 @@ fn the_bars_written_over_the_default_ilha_or_no_ilha_are_all_written() {
         ..Bar::new("second")
     });
     set_bars(&file, &bars).unwrap();
-    let main = "\n[[bar]]\nname = \"main\"\nleft = [\"workspaces\"]\ncenter = [\"window_title\"]\n\
-                right = [\"media\", \"volume\", \"keyboard_layout\"]\n";
+    let main = "\n[[bar]]\nname = \"main\"\nleft = [\"workspaces\", \"tiling\"]\ncenter = [\"media\"]\n\
+                right = [\"weather\", \"privacy\", \"network\", \"volume\", \"battery\", \"keyboard_layout\", \"notifications\"]\n";
     assert_eq!(
         text_of(&file),
         format!("{widget}{main}\n[[bar]]\nname = \"second\"\nleft = [\"short\"]\n")
@@ -532,22 +719,22 @@ fn a_widget_of_its_own_is_written_with_its_type_and_options() {
     let file = config_dir("widget").join("island.toml");
     let bar = "[[bar]]\nname = \"a\"\ncenter = [\"window_title\"]\n";
     std::fs::write(&file, bar).unwrap();
-    set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 30 })).unwrap();
+    set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 20 })).unwrap();
     // no empty [widget] above it
-    let short = "\n[widget.short]\ntype = \"window_title\"\nmax_length = 30\n";
+    let short = "\n[widget.short]\ntype = \"window_title\"\nmax_length = 20\n";
     assert_eq!(text_of(&file), format!("{bar}{short}"));
     assert_eq!(
         island_of(&file).widget("short"),
-        Some(Widget::WindowTitle { max_length: 30 })
+        Some(Widget::WindowTitle { max_length: 20 })
     );
 
     // changed in place, its comments kept
-    let commented = "[widget.short]\n# short title\ntype = \"window_title\"\nmax_length = 30 # thirty\n";
+    let commented = "[widget.short]\n# short title\ntype = \"window_title\"\nmax_length = 20 # twenty\n";
     std::fs::write(&file, format!("{bar}{commented}")).unwrap();
     set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 40 })).unwrap();
-    assert_eq!(text_of(&file), format!("{bar}{}", commented.replace("30", "40")));
+    assert_eq!(text_of(&file), format!("{bar}{}", commented.replace("20", "40")));
     // back at its default, the option is taken out
-    set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 50 })).unwrap();
+    set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 30 })).unwrap();
     assert_eq!(
         text_of(&file),
         format!("{bar}[widget.short]\n# short title\ntype = \"window_title\"\n")
@@ -584,10 +771,10 @@ fn a_widget_of_its_own_no_zone_cites_is_taken_out() {
 #[test]
 fn the_first_write_makes_the_file() {
     let file = config_dir("fresh").join("koema").join("island.toml");
-    set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 30 })).unwrap();
+    set_widget(&file, "short", Some(&Widget::WindowTitle { max_length: 20 })).unwrap();
     assert_eq!(
         text_of(&file),
-        "[widget.short]\ntype = \"window_title\"\nmax_length = 30\n"
+        "[widget.short]\ntype = \"window_title\"\nmax_length = 20\n"
     );
     std::fs::remove_file(&file).unwrap();
     set_bars(&file, &Island::default().bars).unwrap();

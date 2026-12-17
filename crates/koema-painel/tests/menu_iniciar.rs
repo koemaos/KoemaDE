@@ -30,7 +30,7 @@ fn the_menu_iniciar_lists_the_painel_by_its_app_file_with_its_name_and_icon() {
         std::env::set_var("XDG_DATA_HOME", root.join("data"));
         // none of this machine's apps
         std::env::set_var("XDG_DATA_DIRS", &system);
-        // as koemaWM sets it for what it starts
+        // as Koema Comp sets it for what it starts
         std::env::set_var("XDG_CURRENT_DESKTOP", "Koema");
         std::env::set_var("PATH", installed_at);
         // the app file's Name[pt_BR] and Keywords[pt_BR]: GLib takes the language from the
@@ -48,7 +48,7 @@ fn the_menu_iniciar_lists_the_painel_by_its_app_file_with_its_name_and_icon() {
             .icon()
             .and_then(|icon| IconExt::to_string(&icon))
             .as_deref(),
-        Some("preferences-system")
+        Some("org.koema.PainelDeConfiguracoes")
     );
     assert_eq!(infos[0].executable(), Some(PathBuf::from("koema-painel")));
     for text in ["painel", "configuracoes", "preferências", "papel de parede"] {
@@ -74,7 +74,7 @@ fn the_menu_iniciar_lists_the_painel_by_its_app_file_with_its_name_and_icon() {
         App {
             id: file.clone(),
             name: "Painel de Configurações".into(),
-            icon: Some("preferences-system".into()),
+            icon: Some("org.koema.PainelDeConfiguracoes".into()),
         },
     ];
     assert_eq!(page.settings[0].control, Control::Apps(shown.clone()));

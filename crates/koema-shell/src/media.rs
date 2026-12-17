@@ -24,6 +24,8 @@ pub struct Player {
     pub can_pause: bool,
     pub can_go_previous: bool,
     pub can_go_next: bool,
+    /// Its `mpris:artUrl`, whatever it holds: [`cover_path`] says if it is one that is shown.
+    pub art_url: String,
 }
 
 /// A button of the Widget.
@@ -40,6 +42,11 @@ pub enum Button {
 pub struct Shown {
     /// "Title – Artist, Artist", cut; whole for the tooltip.
     pub text: Title,
+    /// The title and the artists apart, whole, for the Painel, which has the room.
+    pub title: String,
+    pub artists: String,
+    /// The picture of the song, when the player names a file of this computer for it.
+    pub cover: Option<std::path::PathBuf>,
     pub playing: bool,
     /// Whether each button can be pressed; one that cannot is dimmed.
     pub previous: bool,
@@ -52,6 +59,31 @@ pub struct Shown {
 pub struct Media {
     players: Vec<(String, Player)>,
     chosen: Option<String>,
+}
+
+/// The file `art_url` names, if it is a file of this computer. The Shell does not go to the
+/// network for a player's picture, and the URL comes from whatever is on the bus: any other kind
+/// is no cover.
+pub fn cover_path(art_url: &str) -> Option<std::path::PathBuf> {
+    let (path, host) = glib::filename_from_uri(art_url).ok()?;
+    host.is_none_or(|host| host.is_empty() || host == "localhost")
+        .then_some(path)
+}
+
+impl Shown {
+    /// What a Painel de mídia has with no player: nothing, and every button dimmed.
+    pub fn nothing() -> Self {
+        Self {
+            text: cut("", MAX_LENGTH),
+            title: String::new(),
+            artists: String::new(),
+            cover: None,
+            playing: false,
+            previous: false,
+            play_pause: false,
+            next: false,
+        }
+    }
 }
 
 impl Player {
@@ -92,6 +124,9 @@ impl Media {
         let can = |flag: bool| player.can_control && flag;
         Some(Shown {
             text: cut(&whole, MAX_LENGTH),
+            title: player.title.clone(),
+            artists,
+            cover: cover_path(&player.art_url),
             playing: player.playing,
             previous: can(player.can_go_previous),
             play_pause: can(if player.playing {

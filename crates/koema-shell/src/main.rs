@@ -1,4 +1,4 @@
-//! Koema Shell: the KoemaOS desktop interface, a Wayland client of koemaWM. For now it shows
+//! Koema Shell: the KoemaOS desktop interface, a Wayland client of Koema Comp. For now it shows
 //! a Barra de Tarefas with the open apps and a clock, anchored to the bottom edge of each monitor, with a Desfoque
 //! behind it, and the Ilha at the top edge, drawn by the Tema in force. The models are in the library (`lib.rs`); this is the
 //! GTK interface over them.
@@ -16,7 +16,7 @@ mod blur;
 mod desktop;
 mod errors;
 mod island_bars;
-mod koemawm;
+mod koema_comp;
 mod password_window;
 mod scripted_helper;
 
@@ -25,7 +25,7 @@ use std::{cell::RefCell, rc::Rc};
 use gettextrs::gettext;
 use gtk4::{self as gtk, gdk, gio, glib, prelude::*};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
-use koema_config::appearance::{Accessibility, ColorScheme};
+use koema_config::appearance::{Accessibility, ColorScheme, Motion};
 use koema_shell::accessibility::settings_of;
 use koema_shell::{
     error_strip::Source,
@@ -46,12 +46,12 @@ fn main() -> glib::ExitCode {
     // SAFETY: first thing in `main`, before any thread exists.
     unsafe { koema_config::language::init(TEXT_DOMAIN, LOCALE_DIR) };
 
-    // Never fall back to X11: the shell only makes sense as a client of koemaWM.
+    // Never fall back to X11: the shell only makes sense as a client of Koema Comp.
     gdk::set_allowed_backends("wayland");
 
     let app = gtk::Application::builder()
         .application_id("org.koemaos.KoemaShell")
-        // one shell per koemaWM, even when several share a D-Bus session
+        // one shell per Koema Comp, even when several share a D-Bus session
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
     app.connect_activate(build_taskbars);
@@ -59,18 +59,18 @@ fn main() -> glib::ExitCode {
 }
 
 /// A bar, the Ilha and a papel de parede on each monitor there is and on each one plugged in
-/// later. They go away with their monitor, when koemaWM closes them.
+/// later. They go away with their monitor, when Koema Comp closes them.
 fn build_taskbars(app: &gtk::Application) {
     // the shell outlives its last bar: with no monitor left, it waits for one to come
     std::mem::forget(app.hold());
 
     let display = gdk::Display::default().expect("GTK is initialised");
     follow_themes(&display);
-    let koemawm = koemawm::Koemawm::start(&display);
-    if let Some(koemawm) = &koemawm {
-        errors::follow(koemawm);
+    let koema_comp = koema_comp::KoemaComp::start(&display);
+    if let Some(koema_comp) = &koema_comp {
+        errors::follow(koema_comp);
     }
-    blur::start(koemawm.as_deref());
+    blur::start(koema_comp.as_deref());
     // the system's services (BlueZ, NetworkManager) are read from its bus; a machine without
     // one has none
     let system_bus = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok();
@@ -90,13 +90,13 @@ fn build_taskbars(app: &gtk::Application) {
         errors::tell(Source::Polkit, text)
     });
     std::mem::forget(polkit);
-    // the session bus: GApplication's connection has exit-on-close on, so the Shell ends (SIGTERM) when that bus closes and koemaWM starts it again (accepted)
-    let sources = bar::Sources::start(koemawm, app.dbus_connection(), system_bus);
+    // the session bus: GApplication's connection has exit-on-close on, so the Shell ends (SIGTERM) when that bus closes and Koema Comp starts it again (accepted)
+    let sources = bar::Sources::start(koema_comp, app.dbus_connection(), system_bus);
     if app.dbus_connection().is_none() {
         restart_when_the_session_bus_returns(app);
     }
     if let Some(notifications) = &sources.notifications {
-        avisos::follow(app, notifications, sources.koemawm.clone());
+        avisos::follow(app, notifications, sources.koema_comp.clone());
     }
     island_bars::follow(app, &sources);
 
@@ -122,7 +122,7 @@ fn build_taskbars(app: &gtk::Application) {
 }
 
 /// A shell born with no session bus has no Avisos and no tray, and GLib never connects it later:
-/// it asks every 2 s whether the bus is back and, once it is, ends cleanly so koemaWM starts it
+/// it asks every 2 s whether the bus is back and, once it is, ends cleanly so Koema Comp starts it
 /// again (it does for any end), now with a bus. Meanwhile it stays up: no restart loop.
 fn restart_when_the_session_bus_returns(app: &gtk::Application) {
     eprintln!(
@@ -158,7 +158,9 @@ fn restart_when_the_session_bus_returns(app: &gtk::Application) {
                 }
                 eprintln!(
                     "{}",
-                    gettext("Koema Shell: o barramento de sessão voltou; saio para o koemaWM me reiniciar.")
+                    gettext(
+                        "Koema Shell: o barramento de sessão voltou; saio para o Koema Comp me reiniciar."
+                    )
                 );
                 app.quit();
                 glib::ControlFlow::Break
@@ -189,14 +191,14 @@ fn build_taskbar(app: &gtk::Application, monitor: &gdk::Monitor, sources: &bar::
         window,
         move |_| window.destroy()
     ));
-    // and with koemaWM closing it, as for a bar asked for on a monitor already gone
+    // and with Koema Comp closing it, as for a bar asked for on a monitor already gone
     window.set_respect_close(true);
     window.set_layer(Layer::Top);
     window.set_namespace(Some("koema-taskbar"));
     for edge in [Edge::Bottom, Edge::Left, Edge::Right] {
         window.set_anchor(edge, true);
     }
-    // width 0: koemaWM gives the full width; height 0: the bar's, from the Tema
+    // width 0: Koema Comp gives the full width; height 0: the bar's, from the Tema
     window.set_default_size(0, 0);
     follow_height(&window);
     bar::keys::follow(&window);
@@ -257,7 +259,7 @@ fn follow_themes(display: &gdk::Display) {
     report(Source::Themes, themes.reload());
     provider.load_from_string(themes.css());
     announce(themes.color_scheme());
-    announce_accessibility(&themes.accessibility());
+    announce_accessibility(&themes.accessibility(), &themes.motion());
     blur::follow(&themes);
     bar::follow_symbol(&themes);
     bar::follow_clock(themes.clock());
@@ -289,7 +291,7 @@ fn announce(scheme: ColorScheme) {
     if let Some(settings) = gtk::Settings::default() {
         settings.set_gtk_interface_color_scheme(gtk_scheme);
     }
-    // koemaWM sets it only in the real session
+    // Koema Comp sets it only in the real session
     let in_koema = std::env::var("XDG_CURRENT_DESKTOP")
         .is_ok_and(|desktops| desktops.split(':').any(|desktop| desktop == "Koema"));
     // gio::Settings aborts on a schema or key that is not installed
@@ -313,16 +315,16 @@ fn announce(scheme: ColorScheme) {
 /// Acessibilidade for GTK's own parts of the shell and, in Koema's own session, for the apps:
 /// `text-scaling-factor`, `enable-animations` and `high-contrast`, as [`announce`] does with
 /// `color-scheme`, and in the window mode never.
-fn announce_accessibility(accessibility: &Accessibility) {
+fn announce_accessibility(accessibility: &Accessibility, motion: &Motion) {
     if let Some(settings) = gtk::Settings::default() {
-        koema_shell::accessibility::apply_to_gtk(&settings, accessibility);
+        koema_shell::accessibility::apply_to_gtk_with(&settings, accessibility, motion);
     }
     let in_koema = std::env::var("XDG_CURRENT_DESKTOP")
         .is_ok_and(|desktops| desktops.split(':').any(|desktop| desktop == "Koema"));
     let interface = settings_of("org.gnome.desktop.interface", "text-scaling-factor", None);
     let a11y = settings_of("org.gnome.desktop.a11y.interface", "high-contrast", None);
     if let (true, Some(interface), Some(a11y)) = (in_koema, interface, a11y) {
-        for error in koema_shell::accessibility::publish(&interface, &a11y, accessibility) {
+        for error in koema_shell::accessibility::publish(&interface, &a11y, accessibility, motion) {
             eprintln!(
                 "{} {error}",
                 gettext("Koema Shell: acessibilidade não foi anunciada aos aplicativos:")
@@ -389,6 +391,7 @@ fn reload(theming: &Rc<RefCell<Theming>>) {
         };
         let (before, scheme) = (drawn(&theming.themes), theming.themes.color_scheme());
         let accessibility = theming.themes.accessibility();
+        let motion = theming.themes.motion();
         let clock = theming.themes.clock();
         let switcher = theming.themes.workspace_switcher();
         let layout = theming.themes.taskbar_layout();
@@ -412,8 +415,8 @@ fn reload(theming: &Rc<RefCell<Theming>>) {
         if theming.themes.color_scheme() != scheme {
             announce(theming.themes.color_scheme());
         }
-        if theming.themes.accessibility() != accessibility {
-            announce_accessibility(&theming.themes.accessibility());
+        if theming.themes.accessibility() != accessibility || theming.themes.motion() != motion {
+            announce_accessibility(&theming.themes.accessibility(), &theming.themes.motion());
         }
         report(Source::Themes, result);
         // also when it did not change: an image that did not open is tried again, and its

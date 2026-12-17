@@ -7,6 +7,12 @@ use gettextrs::gettext;
 use crate::notifications::cut;
 
 pub mod dbus;
+pub mod view;
+pub mod widget;
+
+/// The Painel de Configurações' page of the battery and the power plan, which the Ilha's battery
+/// Painel leads to.
+pub const PAGE: &str = "energia";
 
 /// The most letters of an error or of a reason shown: it comes from the service.
 pub const MAX_ERROR: usize = 200;

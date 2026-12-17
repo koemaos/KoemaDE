@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- The Loja's AUR: `pkexec` runs the root helper, which installs the package files the person's own
+     build made (checked by their hash, and only if pacman's plan is exactly them). The password is
+     asked every time: the three defaults are auth_admin, never auth_admin_keep, because what runs as
+     root here is a package nobody at the KoemaOS or the Arch Linux has looked at. -->
+<policyconfig>
+  <vendor>Koema Project</vendor>
+  <vendor_url>https://github.com/koemaos/KoemaDE</vendor_url>
+  <action id="org.koema.loja.aur">
+    <description>Install a package built from the AUR</description>
+    <description xml:lang="pt_BR">Instalar um pacote montado a partir do AUR</description>
+    <description xml:lang="es">Instalar un paquete construido desde el AUR</description>
+    <message>Authentication is required to install a package built from the AUR</message>
+    <message xml:lang="pt_BR">É preciso se autenticar para instalar um pacote montado a partir do AUR</message>
+    <message xml:lang="es">Se requiere autenticación para instalar un paquete construido desde el AUR</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/koema/koema-aur-instalar</annotate>
+  </action>
+</policyconfig>

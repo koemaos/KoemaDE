@@ -24,6 +24,7 @@ pub fn page() -> Page {
         group: gettext("Sistema"),
         icon: "system-users-symbolic",
         name: gettext("Usuários"),
+        about: gettext("A sua conta, a sua senha e as outras contas deste computador."),
         settings: Vec::new(),
         preview: None,
         tiling: None,
@@ -100,4 +101,20 @@ pub fn autologin_failure_text(code: Option<i32>) -> String {
         Some(6) => gettext("O arquivo de configuração do greetd não é um arquivo comum e não foi mudado."),
         _ => gettext("Não foi possível gravar a configuração do login automático."),
     }
+}
+
+/// The sentence the page always says.
+pub fn limit_text() -> String {
+    gettext(
+        "Isto não é uma barreira contra o terminal nem contra o navegador: quem sabe usá-los ainda consegue abrir ou instalar programas por eles. O controle serve para o dia a dia, não para impedir quem está decidido a dar a volta.",
+    )
+}
+
+/// What the page says when the files of malcontent are not installed.
+pub fn missing_text() -> String {
+    gettext("O controle parental precisa do pacote malcontent, que não está instalado neste computador.")
+}
+
+pub fn unreadable_text() -> String {
+    gettext("Não foi possível ler o controle parental desta conta. Por segurança, ela fica com o limite mais forte.")
 }

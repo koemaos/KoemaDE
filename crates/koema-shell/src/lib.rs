@@ -7,15 +7,15 @@
 //!   widget shows: plain data in (a narrow trait or input type, one per source), plain data out;
 //! - the real data source (the system clock, the window list protocol, D-Bus...) and the GTK
 //!   view, a thin layer in the binary under `src/bar/`, which feeds the model and shows its output;
-//!   koemaWM's protocols are one source for the whole binary, `src/koemawm.rs`, on GTK's
+//!   Koema Comp's protocols are one source for the whole binary, `src/koema_comp.rs`, on GTK's
 //!   connection;
 //! - the "Dados dos widgets" tests, `tests/widget_data/<widget>.rs`, which feed the model a
 //!   simulated source instead.
 //!
 //! [`clock`] is the first one; [`apps`], the pinned and open apps, the second, narrowed to the visible Área
 //! de Trabalho by [`workspaces`]. [`panel`] is what every Painel does, whichever widget opens it;
-//! [`start_menu`], the Menu Iniciar's search; [`error_strip`], the faixa de erros above the bar;
-//! [`keyboard_and_monitors`], what koemaWM tells of the keyboard's layouts and each monitor's serial;
+//! [`start_menu`], what the Menu Iniciar shows and where it goes; [`error_strip`], the faixa de erros above the bar;
+//! [`keyboard_and_monitors`], what Koema Comp tells of the keyboard's layouts and each monitor's serial;
 //! [`island`], which bars of the Ilha go on a monitor and when they are made anew;
 //! [`window_title`], the Ilha's title of the active window.
 //! [`keyboard_layout`] is what the Ilha's Widget of the keyboard layout shows and switches to.
@@ -45,13 +45,18 @@ pub mod accessibility;
 pub mod accounts;
 pub mod apps;
 pub mod bluetooth;
+pub mod boottime;
 pub mod brightness;
+pub mod calendar;
 pub mod clock;
 pub mod disks;
 pub mod error_strip;
+pub mod events;
 pub mod island;
 pub mod keyboard_and_monitors;
 pub mod keyboard_layout;
+pub mod layout_picker;
+pub mod loja_index;
 pub mod media;
 pub mod network;
 pub mod notifications;
@@ -62,15 +67,20 @@ pub mod polkit;
 pub mod power;
 pub mod power_menu;
 pub mod printers;
+pub mod privacy;
 pub mod start_menu;
 pub mod system_objects;
 pub mod theme;
 pub mod tiling;
+pub mod tiling_words;
 pub mod timedate;
+pub mod timer;
 pub mod tray;
 pub mod updates;
+pub mod usage;
 pub mod volume;
 pub mod wallpaper;
+pub mod weather;
 pub mod window_title;
 pub mod workspaces;
 pub mod zones;

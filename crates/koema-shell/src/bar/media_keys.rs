@@ -1,4 +1,4 @@
-//! The volume, microphone, brightness and media keys: koemaWM takes them as shortcuts and tells
+//! The volume, microphone, brightness and media keys: Koema Comp takes them as shortcuts and tells
 //! the Shell, which changes the same volume, brightness and players as the Ajustes rápidos and
 //! the media Widget, and shows what changed in an indicator ([`koema_shell::osd`]) at the bottom
 //! of the monitor the user is on. The indicator is its own layer surface, above everything, that
@@ -14,7 +14,7 @@ use koema_shell::{media::Button, osd::Indicator};
 
 use crate::{
     bar::{brightness::Brightnesses, media::Media, volume::Volumes},
-    koemawm::Koemawm,
+    koema_comp::KoemaComp,
 };
 
 /// The Tema's name for the indicator, its bar and its words.
@@ -29,7 +29,7 @@ thread_local! {
     static FALLBACK: gtk::CssProvider = {
         let provider = gtk::CssProvider::new();
         provider.load_from_string(
-            ".key-indicator { padding: 14px 18px; border-radius: 14px; background: rgb(26, 31, 39); color: rgb(230, 233, 239); }",
+            ".key-indicator { padding: 14px 18px; border-radius: 14px; background: rgb(26, 31, 39); color: rgb(241, 244, 248); }",
         );
         if let Some(display) = gdk::Display::default() {
             gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_FALLBACK);
@@ -49,15 +49,15 @@ struct Shown {
     timer: Option<glib::SourceId>,
 }
 
-/// Does what koemaWM tells of the keys, now and from now on.
-pub fn follow(koemawm: &Rc<Koemawm>, volumes: Volumes, brightnesses: Brightnesses, media: Media) {
+/// Does what Koema Comp tells of the keys, now and from now on.
+pub fn follow(koema_comp: &Rc<KoemaComp>, volumes: Volumes, brightnesses: Brightnesses, media: Media) {
     let shown: Rc<RefCell<Shown>> = Rc::default();
-    let weak = Rc::downgrade(koemawm);
-    koemawm.on_dispatch(move |_| {
-        let Some(koemawm) = weak.upgrade() else {
+    let weak = Rc::downgrade(koema_comp);
+    koema_comp.on_dispatch(move |_| {
+        let Some(koema_comp) = weak.upgrade() else {
             return;
         };
-        let keys = std::mem::take(&mut koemawm.received.borrow_mut().media_keys);
+        let keys = std::mem::take(&mut koema_comp.received.borrow_mut().media_keys);
         for key in keys {
             let indicator = match key {
                 MediaKey::VolumeUp => Some(volumes.key(true)),
@@ -73,16 +73,16 @@ pub fn follow(koemawm: &Rc<Koemawm>, volumes: Volumes, brightnesses: Brightnesse
                 _ => None,
             };
             if let Some(indicator) = indicator {
-                show(&shown, &monitor_of(&koemawm), &indicator);
+                show(&shown, &monitor_of(&koema_comp), &indicator);
             }
         }
     });
 }
 
-/// The monitor koemaWM says the user is on; the first one if it says none.
-fn monitor_of(koemawm: &Koemawm) -> Option<gdk::Monitor> {
+/// The monitor Koema Comp says the user is on; the first one if it says none.
+pub(super) fn monitor_of(koema_comp: &KoemaComp) -> Option<gdk::Monitor> {
     let monitors = gdk::Display::default()?.monitors();
-    let active = koemawm.received.borrow().active_output.clone();
+    let active = koema_comp.received.borrow().active_output.clone();
     let found = active.and_then(|output| {
         monitors.iter::<gdk::Monitor>().flatten().find(|monitor| {
             monitor

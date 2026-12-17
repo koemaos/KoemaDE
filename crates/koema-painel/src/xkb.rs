@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use gettextrs::dgettext;
 use koema_config::{
     fold,
-    koemawm::{Layout, layouts_item},
+    koema_comp::{Layout, layouts_item},
     toml_edit::{Array, Item, value},
 };
 use quick_xml::{Reader, escape::unescape, events::Event};

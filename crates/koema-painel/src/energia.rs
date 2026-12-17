@@ -1,17 +1,17 @@
 //! The Energia page, in the Sistema group after Som: the battery and the power plan, which are
 //! UPower's and power-profiles-daemon's (the view of its own, `src/energia_view.rs`, over
-//! [`koema_shell::power`]), and the two times of `[idle]` in `koemawm.toml`, which are options
+//! [`koema_shell::power`]), and the two times of `[idle]` in `koema-comp.toml`, which are options
 //! like any other of the Painel (ADR 0008): the card for a time is a [`Setting`] here, drawn by
 //! the one view, and searchable.
 
 use std::path::Path;
 
 use gettextrs::gettext;
-use koema_config::koemawm::Koemawm;
+use koema_config::koema_comp::KoemaComp;
 
 use crate::{Control, File, Page, Setting};
 
-pub const ID: &str = "energia";
+pub const ID: &str = koema_shell::power::PAGE;
 /// The key of the time until the session locks and the screen goes off.
 pub const LOCK: &[&str] = &["idle", "lock_after"];
 /// The key of the time until the computer suspends, on battery.
@@ -22,7 +22,7 @@ const LOCK_STEPS: [i64; 8] = [0, 60, 120, 300, 600, 900, 1800, 3600];
 const SUSPEND_STEPS: [i64; 6] = [0, 300, 600, 900, 1800, 3600];
 
 pub fn page(dir: &Path) -> Page {
-    let file = File::<Koemawm>::read(dir);
+    let file = File::<KoemaComp>::read(dir);
     let idle = file.loaded.config.idle;
     let mut settings = vec![
         file.setting(
@@ -43,12 +43,13 @@ pub fn page(dir: &Path) -> Page {
             Control::Seconds(choices(&SUSPEND_STEPS, i64::from(idle.suspend_on_battery_after))),
         ),
     ];
-    settings[0].section = Some(gettext("Tempos"));
+    settings[0].section = Some(gettext("Quando ninguém mexe"));
     Page {
         id: ID,
         group: gettext("Sistema"),
         icon: "battery-full-symbolic",
         name: gettext("Energia"),
+        about: gettext("A bateria, o plano de energia e quando a tela bloqueia ou o computador suspende."),
         settings,
         preview: None,
         tiling: None,

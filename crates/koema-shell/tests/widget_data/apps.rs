@@ -2,7 +2,7 @@
 //! on monitors named by a letter), apps as the system's app files would describe them, and the
 //! pinned apps as the pinned file lists them.
 
-use koema_shell::apps::{Action, App, Click, Icon, Window, actions, click, icons};
+use koema_shell::apps::{Action, App, Click, Icon, Marker, Window, actions, click, icons, marker};
 
 /// A window open on monitor `"A"`, neither active nor minimised.
 fn window(handle: u32, app_id: &str, title: &str) -> Window<u32, &'static str> {
@@ -13,6 +13,7 @@ fn window(handle: u32, app_id: &str, title: &str) -> Window<u32, &'static str> {
         monitors: vec!["A"],
         active: false,
         minimized: false,
+        attention: false,
     }
 }
 
@@ -59,6 +60,7 @@ fn icon(app: Option<&str>, name: &str, windows: &[u32], active: bool) -> Icon<u3
         name: name.into(),
         windows: windows.to_vec(),
         active,
+        attention: false,
         pinned: false,
     }
 }
@@ -359,4 +361,63 @@ fn the_menu_of_an_app_offers_a_new_window_pinning_or_unpinning_and_closing_its_w
 fn a_window_of_no_known_app_cannot_be_pinned_nor_launched_again() {
     let unknown = icon(None, "~", &[2], false);
     assert_eq!(actions(&unknown), [Action::CloseAll]);
+}
+
+#[test]
+fn only_an_icon_with_a_window_has_a_marker_and_the_focused_one_and_the_one_of_several_windows_say_so() {
+    let marked = |focused, several| Some(Marker { focused, several });
+    // a pinned app with no window: nothing marks it
+    assert_eq!(
+        marker(&pinned(icon(Some("firefox.desktop"), "Firefox", &[], false))),
+        None
+    );
+    assert_eq!(marker(&open(&[1])), marked(false, false));
+    assert_eq!(
+        marker(&icon(Some("firefox.desktop"), "Firefox", &[1], true)),
+        marked(true, false)
+    );
+    assert_eq!(marker(&open(&[1, 2, 3])), marked(false, true));
+    // the window list's own icons: the active window's app has the focus
+    let windows = [window(1, "firefox", "a"), active(window(2, "firefox", "b"))];
+    assert_eq!(
+        marker(&icons(&windows, &installed(), &[], &"A")[0]),
+        marked(true, true)
+    );
+}
+
+fn asking(window: Window<u32, &'static str>) -> Window<u32, &'static str> {
+    Window {
+        attention: true,
+        ..window
+    }
+}
+
+#[test]
+fn an_icon_asks_for_attention_when_one_of_its_windows_does() {
+    let windows = [
+        window(1, "firefox", "a"),
+        asking(window(2, "firefox", "b")),
+        window(3, "org.gnome.Nautilus", "c"),
+    ];
+    let shown = icons(&windows, &installed(), &[], &"A");
+    assert!(shown[0].attention, "one of Firefox's two windows asks");
+    assert!(!shown[1].attention);
+    // a pinned app without a window has nothing to ask with
+    let none: [Window<u32, &str>; 0] = [];
+    let pinned = icons(&none, &installed(), &["firefox.desktop".to_owned()], &"A");
+    assert!(!pinned[0].attention);
+}
+
+#[test]
+fn a_koema_comp_that_does_not_tell_of_attention_leaves_every_icon_as_it_was() {
+    // the windows of a Koema Comp older than the event never have the flag
+    let windows = [
+        window(1, "firefox", "a"),
+        active(window(2, "org.gnome.Nautilus", "b")),
+    ];
+    assert!(
+        icons(&windows, &installed(), &[], &"A")
+            .iter()
+            .all(|icon| !icon.attention)
+    );
 }

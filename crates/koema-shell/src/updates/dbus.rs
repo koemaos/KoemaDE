@@ -27,7 +27,7 @@ use glib::{Variant, variant::ToVariant};
 
 use super::{
     Activity, Outcome, Running, Update, call_failure_text, error_text, exit, exit_text, package_name,
-    restarts_computer,
+    restarts_computer, unread_text,
 };
 
 const PACKAGEKIT: &str = "org.freedesktop.PackageKit";
@@ -270,6 +270,7 @@ impl Source {
                 }
                 match source.said_or_text(result) {
                     Ok(_) => source.read_list(),
+                    Err(text) if text == error_text(0) => source.failed(unread_text()),
                     Err(text) => source.failed(text),
                 }
             },

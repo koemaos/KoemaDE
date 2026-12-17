@@ -21,7 +21,7 @@ glib = "0.22.11"
 gio = "0.22.11"
 
 [dev-dependencies]
-koemawm = { path = "../koemawm" }
+koema-comp = { path = "../koema-comp" }
 smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }
-# The picture tests' PNGs (the shell's tests/camera), the version koemaWM's tests already use.
+# The picture tests' PNGs (the shell's tests/camera), the version Koema Comp's tests already use.
 png = "0.18"

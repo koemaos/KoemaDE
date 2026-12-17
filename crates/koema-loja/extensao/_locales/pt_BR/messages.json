@@ -1,0 +1,75 @@
+{
+  "nome": {
+    "message": "Loja do KoemaOS"
+  },
+  "descricao": {
+    "message": "Passa à Loja do KoemaOS os downloads de AppImage, para instalar e manter atualizados. Não lê as páginas."
+  },
+  "acao_titulo": {
+    "message": "Loja do KoemaOS"
+  },
+  "popup_titulo": {
+    "message": "Loja do KoemaOS"
+  },
+  "interruptor": {
+    "message": "Segurar os downloads de AppImage"
+  },
+  "ajuda_ligado": {
+    "message": "Ligado: o download de um AppImage é interrompido e o link vai para a Loja."
+  },
+  "ajuda_desligado": {
+    "message": "Desligado: os downloads de AppImage seguem normalmente."
+  },
+  "lista_titulo": {
+    "message": "Últimos links segurados"
+  },
+  "vazio": {
+    "message": "Nenhum link segurado nesta sessão."
+  },
+  "abrir": {
+    "message": "Abrir na Loja"
+  },
+  "baixar": {
+    "message": "Baixar normalmente"
+  },
+  "status_abrindo": {
+    "message": "Abrindo a Loja…"
+  },
+  "status_baixando": {
+    "message": "O download começou."
+  },
+  "ocupado": {
+    "message": "Já há um link sendo aberto. Espere um instante."
+  },
+  "aviso_loja": {
+    "message": "Nada abriu? Esta extensão é para o KoemaOS, com a Loja instalada. Em outro sistema, desligue a chave acima e use Baixar normalmente."
+  },
+  "menu": {
+    "message": "Instalar com a Loja do KoemaOS"
+  },
+  "abrindo_titulo": {
+    "message": "Abrindo a Loja"
+  },
+  "abrindo_texto": {
+    "message": "O link foi passado à Loja do KoemaOS. Se o navegador perguntar, escolha abrir e marque para lembrar."
+  },
+  "fechar": {
+    "message": "Fechar esta aba"
+  },
+  "abrir_item": {
+    "message": "Abrir $nome$ na Loja",
+    "placeholders": {
+      "nome": {
+        "content": "$1"
+      }
+    }
+  },
+  "baixar_item": {
+    "message": "Baixar $nome$ normalmente",
+    "placeholders": {
+      "nome": {
+        "content": "$1"
+      }
+    }
+  }
+}
