@@ -5468,10 +5468,6 @@ msgid "A lista de dependências é grande demais para a Loja seguir."
 msgstr "La lista de dependencias es demasiado grande para que la Tienda la siga."
 
 #, rust-format
-msgid "Mais de um pacote serve para {}: {}. A Loja vai perguntar qual você quer."
-msgstr "Más de un paquete sirve para {}: {}. La Tienda preguntará cuál quiere."
-
-#, rust-format
 msgid "Não consegui guardar o que você aceitou: {} Nada foi instalado."
 msgstr "No pude guardar lo que aceptó: {} No se instaló nada."
 
@@ -5487,10 +5483,6 @@ msgstr "No pude ver lo que necesita: {} No se instaló nada."
 
 msgid "Nada foi instalado."
 msgstr "No se instaló nada."
-
-#, rust-format
-msgid "Mais de um pacote serve para {}. A Loja não escolhe sozinha: qual você quer?"
-msgstr "Más de un paquete sirve para {}. La Tienda no elige sola: ¿cuál quiere?"
 
 msgid "o serviço de pacotes disse:"
 msgstr "el servicio de paquetes dijo:"
@@ -9213,3 +9205,37 @@ msgstr "Con cuántos empieza cada pantalla; se aplica al iniciar sesión y a una
 
 msgid "Aparência das janelas"
 msgstr "Aspecto de las ventanas"
+
+#, rust-format
+msgid "Para {}: {} ({})"
+msgstr "Para {}: {} ({})"
+
+msgid "do AUR"
+msgstr "del AUR"
+
+msgid "dos repositórios"
+msgstr "de los repositorios"
+
+#, rust-format
+msgid "{}, dos repositórios"
+msgstr "{}, de los repositorios"
+
+#, rust-format
+msgid "{}, do AUR, {} voto"
+msgid_plural "{}, do AUR, {} votos"
+msgstr[0] "{}, del AUR, {} voto"
+msgstr[1] "{}, del AUR, {} votos"
+
+msgid "marcado como desatualizado"
+msgstr "marcado como desactualizado"
+
+msgid "Mais de um pacote serve para o que este programa precisa. A Loja escolheu um de cada; você pode trocar."
+msgstr "Más de un paquete sirve para lo que este programa necesita. La Tienda eligió uno de cada; puede cambiarlo."
+
+#, rust-format
+msgid "Trocar o pacote para {}"
+msgstr "Cambiar el paquete para {}"
+
+#, rust-format
+msgid "Pacotes que servem para {}"
+msgstr "Paquetes que sirven para {}"

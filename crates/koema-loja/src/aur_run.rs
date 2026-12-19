@@ -16,10 +16,11 @@ use std::{
 use gettextrs::{gettext, ngettext};
 use gio::prelude::{CancellableExt, DataInputStreamExtManual, OutputStreamExt, OutputStreamExtManual};
 use glib::thread_guard::ThreadGuard;
-use koema_aur::{Aur, Built, Error, Installed, Needs, Network, Options, Recipe, Step, recipe::dep_name};
+use koema_aur::{Aur, Built, Error, Installed, Needs, Network, Options, Recipe, Step, deps::ANY_VERSION, recipe::dep_name};
 
 use crate::{
     install::{Kind, Protection, Verdict},
+    pacman::Pacman,
     packagekit::{Client, Control, Progress, Trouble},
     queue::{Ask, End, Handle, Run},
     repo::{self, Request},
@@ -468,46 +469,60 @@ pub fn only_to_build(recipe: &Recipe, among: &[String]) -> Vec<String> {
     among.iter().filter(|name| building.contains(name.as_str()) && !runtime.contains(name.as_str())).cloned().collect()
 }
 
-/// What `recipe` needs, asked with what PackageKit says is installed and available: repository
-/// packages are found by their exact name only (a name that only a `provides` answers goes to the
-/// AUR's search, which may say "missing"). Walks the recipes already accepted too.
+/// What `recipe` needs, asked of pacman itself (`Pacman::resolve`): a dependency that the installed
+/// packages satisfy (`pacman -T`, with its version constraint) is neither picked nor installed; for
+/// the others the repository packages that answer it are the candidates, pacman's own pick first,
+/// the rest in the databases' order. Only a name nothing installed or in the repositories answers
+/// goes to the AUR. Walks the recipes already accepted too.
 pub async fn needs(
     aur: &Aur,
-    client: &Client,
+    pacman: &Pacman,
     recipe: &Recipe,
     have: &HashMap<String, crate::packagekit::Package>,
     answers: &[(String, String)],
     cancel: &gio::Cancellable,
 ) -> Result<Needs, Error> {
-    let installed: Vec<Installed> = have.values().map(|p| Installed { name: p.name.clone(), version: p.version.clone() }).collect();
+    let mut installed: Vec<Installed> = have.values().map(|p| Installed { name: p.name.clone(), version: p.version.clone() }).collect();
     let mut known: HashMap<String, Vec<String>> = HashMap::new();
+    let mut satisfied: HashSet<String> = HashSet::new();
     let mut recipes = vec![recipe.clone()];
     let mut done = 0;
     let mut round = 0;
     loop {
         round += 1;
-        // the names the recipes ask for that nothing installed answers: are they in the repositories?
+        // the dependencies the recipes ask for that no installed package of that name answers: ask pacman
         let mut asked: Vec<String> = Vec::new();
         for recipe in &recipes[done..] {
             let info = &recipe.srcinfo;
             let all = info.makedepends.iter().chain(info.packages.iter().flat_map(|p| p.depends.iter()));
-            asked.extend(all.map(|d| dep_name(d).to_owned()).filter(|n| !have.contains_key(n) && !known.contains_key(n)));
+            asked.extend(all.filter(|d| !have.contains_key(dep_name(d))).map(|d| d.split(": ").next().unwrap_or(d).to_owned()).filter(|d| !known.contains_key(d)));
         }
         done = recipes.len();
         asked.sort();
         asked.dedup();
-        for name in asked {
-            if cancel.is_cancelled() {
-                return Err(Error::Cancelled);
+        if cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        let (pacman2, asked2) = (pacman.clone(), asked.clone());
+        let said = gio::spawn_blocking(move || pacman2.resolve(&asked2)).await.map_err(|_| Error::Cancelled)?;
+        satisfied.extend(said.satisfied);
+        for dep in asked {
+            known.insert(dep.clone(), said.providers.get(&dep).cloned().unwrap_or_default());
+        }
+        // a name counts as installed only when pacman said so of every way the recipes wrote it
+        let names: HashSet<&str> = known.keys().chain(&satisfied).map(|d| dep_name(d)).collect();
+        for name in names {
+            let written: Vec<&String> = known.keys().chain(&satisfied).filter(|d| dep_name(d) == name).collect();
+            let all_satisfied = written.iter().all(|d| satisfied.contains(*d));
+            if all_satisfied && !installed.iter().any(|i| i.name == name && i.version == ANY_VERSION) {
+                installed.push(Installed { name: name.to_owned(), version: ANY_VERSION.to_owned() });
             }
-            let found = client.search_names(&name).await.unwrap_or_default();
-            known.insert(name.clone(), found.into_iter().filter(|p| p.name == name).map(|p| p.name).collect());
         }
         let (aur2, root, installed2, known_now, answers) = (aur.clone(), recipe.clone(), installed.clone(), known.clone(), answers.to_vec());
         let cancel2 = cancel.clone();
         let needs = gio::spawn_blocking(move || {
             let answers: Vec<(&str, &str)> = answers.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-            aur2.dependencies(&root, &installed2, &|name| known_now.get(name).cloned().unwrap_or_default(), &answers, &cancel2)
+            aur2.dependencies(&root, &installed2, &|dep| known_now.get(dep).cloned().unwrap_or_default(), &answers, &cancel2)
         })
         .await
         .map_err(|_| Error::Cancelled)??;

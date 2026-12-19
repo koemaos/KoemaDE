@@ -113,13 +113,58 @@ fn pacman_of_the_tests() -> String {
     .clone()
 }
 
-pub fn setup(server: &Server) -> Setup {
-    Setup {
-        files: vec![("store.toml", "[sources]\naur = true\n")],
-        extra_env: vec![("KOEMA_LOJA_AUR", server.host(1)), ("KOEMA_PACMAN", pacman_of_the_tests())],
-        packages: Some(packages(true)),
-        ..Setup::default()
+/// A made-up `pacman` and `pacman-conf` with sync databases, in a folder of their own: the Loja asks
+/// them (never the machine's) which dependencies the installed packages satisfy (`-T`) and which
+/// repository packages answer the others (`-Sp`, and `extra.db`). What the packages `list` say is
+/// installed satisfies; the others are in `extra`, and `provides` says which names they provide (the
+/// first is pacman's pick). Every call is logged in `log`. Returns the environment that names it.
+pub fn pacman_dir(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pacman-{name}-{}", std::process::id()))
+}
+
+pub fn pacman_env(name: &str, list: &[private_packagekit::Package], provides: &[(&str, &[&str])]) -> Vec<(&'static str, String)> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = pacman_dir(name);
+    let stage = dir.join("stage");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sync")).unwrap();
+    let (mut installed, mut names, mut picks) = (String::new(), String::new(), String::new());
+    for package in list {
+        let pkg = package.id.split(';').next().unwrap().to_owned();
+        let gives: Vec<&str> = provides.iter().filter(|(_, who)| who.contains(&pkg.as_str())).map(|(what, _)| *what).collect();
+        if package.info == 1 {
+            installed += &format!("{pkg}\n{}", gives.iter().map(|g| format!("{g}\n")).collect::<String>());
+            continue;
+        }
+        names += &format!("{pkg}\n");
+        let desc = format!("%NAME%\n{pkg}\n\n%VERSION%\n1-1\n\n%PROVIDES%\n{}\n", gives.iter().map(|g| format!("{g}=27")).collect::<Vec<_>>().join("\n"));
+        std::fs::create_dir_all(stage.join(format!("{pkg}-1-1"))).unwrap();
+        std::fs::write(stage.join(format!("{pkg}-1-1/desc")), desc).unwrap();
     }
+    for (what, who) in provides {
+        picks += &format!("{what} {}\n", who[0]);
+    }
+    for (file, text) in [("installed", installed), ("names", names), ("picks", picks)] {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    std::fs::create_dir_all(&stage).unwrap();
+    let packed = std::process::Command::new("tar").args(["--sort=name", "-czf"]).arg(dir.join("sync/extra.db")).arg("-C").arg(&stage).arg(".").status().unwrap();
+    assert!(packed.success());
+    let script = "#!/bin/sh\nd=$(dirname \"$0\")\necho \"$@\" >> \"$d/log\"\ncase \"$1\" in\n-T) shift; [ \"$1\" = -- ] && shift; rc=0\n  for a in \"$@\"; do n=${a%%[<>=]*}; grep -qx -- \"$n\" \"$d/installed\" || { echo \"$a\"; rc=127; }; done; exit $rc;;\n-Sp) for a in \"$@\"; do :; done; n=${a%%[<>=]*}\n  p=$(grep \"^$n \" \"$d/picks\" | cut -d' ' -f2); [ -n \"$p\" ] && { echo \"$p\"; exit 0; }\n  grep -qx -- \"$n\" \"$d/names\" && { echo \"$n\"; exit 0; }; exit 1;;\n--repo-list) echo extra; exit 0;;\nesac\nexit 1\n";
+    for program in ["pacman", "pacman-conf"] {
+        std::fs::write(dir.join(program), script).unwrap();
+        std::fs::set_permissions(dir.join(program), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    vec![("KOEMA_LOJA_PACMAN_DIR", dir.display().to_string()), ("KOEMA_LOJA_PACMAN_SYNC", dir.join("sync").display().to_string())]
+}
+
+pub fn setup(server: &Server) -> Setup {
+    let list = packages(true);
+    let mut extra_env = vec![("KOEMA_LOJA_AUR", server.host(1)), ("KOEMA_PACMAN", pacman_of_the_tests())];
+    // one for all the tests of the process: they run in parallel
+    static DEFAULT: std::sync::OnceLock<Vec<(&'static str, String)>> = std::sync::OnceLock::new();
+    extra_env.extend(DEFAULT.get_or_init(|| pacman_env("padrao", &list, &[])).clone());
+    Setup { files: vec![("store.toml", "[sources]\naur = true\n")], extra_env, packages: Some(list), ..Setup::default() }
 }
 
 /// Types `query` in the search and waits for the AUR's group.
@@ -756,6 +801,141 @@ fn the_dependencies_recipes_are_seen_one_by_one_then_built_in_order_and_what_onl
     koema_comp.until(&mut loja, &world.seen, "installed", installed_here);
     assert!(leftovers(&world).is_empty(), "{:?}", leftovers(&world));
     assert!(record_of(&world, "toyroot").exists() && record_of(&world, "gzip").exists());
+}
+
+/// A made-up root recipe that needs `java-runtime`, a name only a `provides` answers, and a system
+/// with the repository packages `names` (installed or not, as `installed` says).
+pub fn provides_world(server: &Server, name: &str, names: &[&str], installed: &[&str]) -> (KoemaComp, Loja, World) {
+    use private_packagekit::Package;
+    serve(server, "toyroot", &toy("toyroot", "depends=(java-runtime)\n", ""), "\tdepends = java-runtime");
+    let mut list = packages(true);
+    list.extend(names.iter().map(|n| Package::listed(n, "1-1", 3_000_000, installed.contains(n))));
+    let mut tools = Setup { packages: Some(list.clone()), ..setup(server) };
+    tools.extra_env.retain(|(key, _)| !key.starts_with("KOEMA_LOJA_PACMAN"));
+    tools.extra_env.extend(pacman_env(name, &list, &[("java-runtime", names)]));
+    open(name, &tools)
+}
+
+/// The pick's button (its description says which package it is for).
+const TROCAR: &str = "Trocar";
+
+fn radio_of(screen: &seen::Screen, start: &str) -> Option<seen::Node> {
+    screen.nodes().iter().find(|n| n.role != "label" && n.name.starts_with(start)).cloned()
+}
+
+#[test]
+fn a_name_only_a_provides_answers_is_picked_by_the_loja_with_trocar_and_changing_it_changes_what_is_installed() {
+    let server = Server::start();
+    let (mut koema_comp, mut loja, world) = provides_world(&server, "aur-provides", &["jre-a", "jre-b"], &[]);
+    open_page(&mut koema_comp, &mut loja, &world, "toyroot");
+    // the page says the pick in one line, and there is no question, no list page, no AUR search
+    let page = koema_comp.until(&mut loja, &world.seen, "the pick", |s| has(s, "Para java-runtime: jre-a (dos repositórios)"));
+    assert!(page.find("button", TROCAR).is_some() && !has(&page, "não escolhe sozinha") && !has(&page, "qual você quer"), "{}", page.dump());
+    assert!(has(&page, "Dos repositórios, a Loja vai instalar antes: jre-a"), "{}", page.dump());
+    let log = std::fs::read_to_string(pacman_dir("aur-provides").join("log")).unwrap();
+    assert!(log.contains("-T -- java-runtime") && log.contains("-Sp -dd --noconfirm --print-format %n -- java-runtime"), "{log}");
+    assert!(fake(&world).asked_of("WhatProvides").is_empty());
+    assert!(server.hits().iter().all(|h| !h.contains("by=provides")), "{:?}", server.hits());
+    // the window has the same line and the button; changing it says so at once and the keyboard stays on the button
+    let page = open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    let window = window_of(&page);
+    assert!(has(&window, "Para java-runtime: jre-a (dos repositórios)") && window.find("button", TROCAR).is_some(), "{}", page.dump());
+    assert!(radio_of(&window, "jre-b, ").is_none(), "the list is closed: {}", page.dump());
+    seen_click(&world, &window, "button", TROCAR);
+    let page = koema_comp.until(&mut loja, &world.seen, "the list", |s| radio_of(s, "jre-b, dos repositórios").is_some());
+    assert!(radio_of(&page, "jre-a, dos repositórios").is_some_and(|r| r.chosen && !radio_of(&page, "jre-b, ").unwrap().chosen), "the current one is marked: {}", page.dump());
+    world.seen.click(&radio_of(&page, "jre-b, dos repositórios").unwrap());
+    let page = koema_comp.until(&mut loja, &world.seen, "the new pick", |s| has(&window_of(s), "Para java-runtime: jre-b (dos repositórios)"));
+    assert!(radio_of(&page, "jre-b, ").is_none(), "the list closed: {}", page.dump());
+    assert!(window_of(&page).find("button", TROCAR).is_some_and(|b| b.focused), "{}", page.dump());
+    say_yes(&mut koema_comp, &mut loja, &world, "Instalar");
+    koema_comp.run_until(&mut loja, "the repository package installs", |_| fake(&world).updating());
+    let call = fake(&world).asked_of("InstallPackages").into_iter().find(|c| c.flags & SIMULATE == 0).unwrap();
+    assert_eq!(call.ids, ["jre-b;1-1;x86_64;extra"], "{call:?}");
+    assert!(server.hits().iter().all(|h| !h.contains("by=provides")), "{:?}", server.hits());
+}
+
+#[test]
+fn the_list_of_trocar_works_with_the_keyboard_tab_enter_and_esc() {
+    let server = Server::start();
+    let (mut koema_comp, mut loja, world) = provides_world(&server, "aur-provides-teclado", &["jre-a", "jre-b"], &[]);
+    open_page(&mut koema_comp, &mut loja, &world, "toyroot");
+    koema_comp.until(&mut loja, &world.seen, "the pick", |s| has(s, "Para java-runtime: jre-a (dos repositórios)"));
+    open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    // Enter opens the list; Esc closes the list and not the window; the keyboard is on the button again
+    let reach = |koema_comp: &mut KoemaComp, loja: &mut Loja, start: &str| {
+        for _ in 0..60 {
+            let screen = koema_comp.read(loja, &world.seen);
+            if screen.nodes().iter().any(|n| n.focused && n.role != "label" && n.name.starts_with(start)) {
+                return;
+            }
+            koema_comp.type_key(loja, TAB);
+        }
+        panic!("the keyboard never reached {start}");
+    };
+    reach(&mut koema_comp, &mut loja, TROCAR);
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "the list", |s| radio_of(s, "jre-b, ").is_some());
+    koema_comp.type_key(&mut loja, ESC);
+    let page = koema_comp.until(&mut loja, &world.seen, "the list closed", |s| radio_of(s, "jre-b, ").is_none());
+    assert!(window_of(&page).find("button", TROCAR).is_some_and(|b| b.focused), "Esc leaves the window up: {}", page.dump());
+    // open again, Tab to the other package, Enter takes it
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "the list", |s| radio_of(s, "jre-b, ").is_some());
+    reach(&mut koema_comp, &mut loja, "jre-b, ");
+    koema_comp.type_key(&mut loja, ENTER);
+    let page = koema_comp.until(&mut loja, &world.seen, "the new pick", |s| has(&window_of(s), "Para java-runtime: jre-b (dos repositórios)"));
+    assert!(window_of(&page).find("button", TROCAR).is_some_and(|b| b.focused), "{}", page.dump());
+}
+
+#[test]
+fn an_installed_provider_satisfies_the_name_and_nothing_is_picked_nor_installed() {
+    let server = Server::start();
+    let (mut koema_comp, mut loja, world) = provides_world(&server, "aur-provides-instalado", &["jre-a", "jre-b"], &["jre-b"]);
+    open_page(&mut koema_comp, &mut loja, &world, "toyroot");
+    let page = koema_comp.until(&mut loja, &world.seen, "the needs", |s| has(s, "Não precisa de nada de outras receitas do AUR."));
+    assert!(!has(&page, "Para java-runtime") && !has(&page, "Dos repositórios, a Loja vai instalar") && !has(&page, "Não achei em lugar nenhum") && !has(&page, "Trocar"), "{}", page.dump());
+    assert!(server.hits().iter().all(|h| !h.contains("by=provides")), "{:?}", server.hits());
+}
+
+#[test]
+fn a_picked_aur_dependency_still_has_its_own_recipe_window_and_changing_the_pick_changes_which() {
+    let server = Server::start();
+    serve(&server, "toyroot", &toy("toyroot", "depends=(java-runtime)\n", ""), "\tdepends = java-runtime");
+    // two packages of the AUR provide it; the one with more votes and not out of date is picked
+    let voted = |name: &str, votes: u32, out_of_date: bool| {
+        let mut p = pkg(name, name, "1-1", json!("someone"), 1_700_000_000);
+        p["NumVotes"] = json!(votes);
+        p["OutOfDate"] = if out_of_date { json!(5) } else { json!(null) };
+        p
+    };
+    server.set("/rpc/v5/info?arg%5B%5D=java-runtime", Resp::json(json!({"version": 5, "type": "multiinfo", "resultcount": 0, "results": []})));
+    let found = vec![voted("jre-few", 3, false), voted("jre-many", 90, false), voted("jre-old", 500, true)];
+    server.set("/rpc/v5/search/java-runtime?by=provides", Resp::json(json!({"version": 5, "type": "search", "resultcount": 3, "results": found})));
+    for name in ["jre-few", "jre-many"] {
+        serve_recipe(&server, name, &toy(name, "", ""), "");
+        server.set(&format!("/rpc/v5/info?arg%5B%5D={name}"), Resp::json(json!({"version": 5, "type": "multiinfo", "resultcount": 1, "results": [voted(name, if name == "jre-few" { 3 } else { 90 }, false)]})));
+    }
+    let (mut koema_comp, mut loja, world) = open("aur-provides-aur", &setup(&server));
+    open_page(&mut koema_comp, &mut loja, &world, "toyroot");
+    let page = koema_comp.until(&mut loja, &world.seen, "the pick", |s| has(s, "Para java-runtime: jre-many (do AUR)"));
+    assert!(has(&page, "Precisa de 1 pacote do AUR além deste: jre-many") && !has(&page, "não escolhe sozinha"), "{}", page.dump());
+    // the list says where each comes from, the votes, and the out-of-date one
+    let page = open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    seen_click(&world, &window_of(&page), "button", TROCAR);
+    let page = koema_comp.until(&mut loja, &world.seen, "the list", |s| radio_of(s, "jre-few, ").is_some());
+    for part in ["jre-many, do AUR, 90 votos", "jre-few, do AUR, 3 votos", "jre-old, do AUR, 500 votos, marcado como desatualizado"] {
+        assert!(radio_of(&page, part).is_some(), "{part}: {}", page.dump());
+    }
+    world.seen.click(&radio_of(&page, "jre-few, ").unwrap());
+    koema_comp.until(&mut loja, &world.seen, "the new pick", |s| has(&window_of(s), "Para java-runtime: jre-few (do AUR)"));
+    say_yes(&mut koema_comp, &mut loja, &world, "Instalar");
+    // the pick is an AUR need like any other: its recipe is shown, nothing is built before it is accepted
+    let page = koema_comp.until(&mut loja, &world.seen, "the dependency", |s| s.find("heading", "jre-few").is_some() && ready(s));
+    assert!(has(&page, "dependência de toyroot") && !has(&page, "não escolhe sozinha"), "{}", page.dump());
+    assert!(real_calls(&world).is_empty() && helper_calls(&world).is_empty() && !record_of(&world, "jre-few").exists());
+    open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    assert!(record_of(&world, "toyroot").exists() && !record_of(&world, "jre-many").exists());
 }
 
 /// What the person accepted before: written by the library into the test's own data folder.

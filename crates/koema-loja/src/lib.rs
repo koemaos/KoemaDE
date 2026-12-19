@@ -10,6 +10,7 @@ pub mod flatpak_source;
 pub mod install;
 pub mod join;
 pub mod odrs;
+pub mod pacman;
 pub mod packagekit;
 pub mod policy;
 pub mod queue;

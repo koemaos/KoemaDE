@@ -214,3 +214,26 @@ fn pictures_of_the_recipe_window() {
         all(&mut koema_comp, &mut loja, &world, &mut camera, "", shots[1], two);
     }
 }
+
+/// The pictures of the 402: the window with the Loja's pick and "Trocar", and the list open (both themes).
+#[test]
+#[ignore = "pictures"]
+fn pictures_of_the_pick() {
+    let two = &LOOKS[..2];
+    let mut camera = camera();
+    let server = Server::start();
+    let (mut koema_comp, mut loja, world) = provides_world(&server, "foto-402", &["jre-a", "jre-b"], &[]);
+    open_page(&mut koema_comp, &mut loja, &world, "toyroot");
+    koema_comp.until(&mut loja, &world.seen, "the pick", |s| has(s, "Para java-runtime: jre-a (dos repositórios)"));
+    open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    all(&mut koema_comp, &mut loja, &world, &mut camera, "", "janela-com-escolha", two);
+    for _ in 0..40 {
+        if window_of(&koema_comp.read(&mut loja, &world.seen)).find("button", "Trocar").is_some_and(|b| b.focused) {
+            break;
+        }
+        koema_comp.type_key(&mut loja, TAB);
+    }
+    koema_comp.type_key(&mut loja, ENTER);
+    koema_comp.until(&mut loja, &world.seen, "the list", |s| radio_of(s, "jre-b, ").is_some());
+    all(&mut koema_comp, &mut loja, &world, &mut camera, "", "janela-lista-aberta", two);
+}

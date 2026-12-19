@@ -82,6 +82,10 @@ const XML: &str = r#"<node>
     <arg type="t" name="filter" direction="in"/>
     <arg type="as" name="values" direction="in"/>
   </method>
+  <method name="WhatProvides">
+    <arg type="t" name="filter" direction="in"/>
+    <arg type="as" name="values" direction="in"/>
+  </method>
   <method name="RefreshCache"><arg type="b" name="force" direction="in"/></method>
   <method name="UpdatePackages">
     <arg type="t" name="transaction_flags" direction="in"/>
@@ -547,7 +551,7 @@ impl Packagekit {
                             asked.ids = argument(1).and_then(|v| v.get()).unwrap_or_default();
                             asked.allow_deps = argument(2).and_then(|v| v.get()).unwrap_or_default();
                         }
-                        "SearchFiles" => {
+                        "SearchFiles" | "WhatProvides" => {
                             asked.flags = argument(0).and_then(|v| v.get()).unwrap_or_default();
                             asked.values = argument(1).and_then(|v| v.get()).unwrap_or_default();
                         }

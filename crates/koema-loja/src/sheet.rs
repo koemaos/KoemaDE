@@ -170,6 +170,15 @@ impl Loja {
                 return glib::Propagation::Proceed;
             }
             if let Some(loja) = weak_loja.upgrade() {
+                // an open list inside the card (the AUR's "Trocar") closes first, and the card stays
+                let mut focus = gtk::prelude::GtkWindowExt::focus(&loja.window);
+                while let Some(widget) = focus {
+                    if widget.has_css_class("closes-on-esc") && widget.is_visible() {
+                        let _ = widget.activate_action("pick.close", None);
+                        return glib::Propagation::Stop;
+                    }
+                    focus = widget.parent();
+                }
                 let card = loja.sheets.current.borrow().clone();
                 loja.close_card();
                 if let Some(card) = card {

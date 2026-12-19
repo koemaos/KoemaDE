@@ -4,7 +4,7 @@ mod common;
 use common::*;
 use koema_aur::{
     Installed,
-    deps::Where,
+    deps::{ANY_VERSION, Where},
     updates::UpdateKind,
 };
 use serde_json::json;
@@ -52,19 +52,20 @@ fn repo_aur_missing_and_the_questions() {
     provides_route(&server, "glibc-old", vec![]);
     let installed = [inst("glibc", "2.40-1")];
     let n = aur.dependencies(&r, &installed, &repo, &[], &cancel()).unwrap();
-    assert_eq!(n.repo, ["cmake", "zlib"]);
+    assert_eq!(n.repo, ["cmake", "zlib", "pipewire-pulse"]);
     assert_eq!(n.aur.len(), 1);
     assert_eq!((n.aur[0].base.as_str(), n.aur[0].accepted), ("libfoo", false));
     assert_eq!(n.missing.len(), 2, "{:?}", n.missing);
-    // several repository providers: a question, nothing decided
+    // several repository providers: the first, as given, and the pick is recorded
     assert_eq!(n.choices.len(), 1);
-    assert_eq!(n.choices[0].need, "sound");
+    assert_eq!((n.choices[0].need.as_str(), n.choices[0].picked.as_str()), ("sound", "pipewire-pulse"));
     assert_eq!(n.choices[0].options.len(), 2);
     assert!(n.choices[0].options.iter().all(|c| c.from == Where::Repo));
-    assert!(!n.repo.contains(&"pipewire-pulse".to_string()) && !n.repo.contains(&"pulseaudio".to_string()));
-    // answered
-    let n = aur.dependencies(&r, &installed, &repo, &[("sound", "pipewire-pulse")], &cancel()).unwrap();
-    assert!(n.choices.is_empty() && n.repo.contains(&"pipewire-pulse".to_string()));
+    assert!(n.repo.contains(&"pipewire-pulse".to_string()) && !n.repo.contains(&"pulseaudio".to_string()));
+    // answered: the answer wins
+    let n = aur.dependencies(&r, &installed, &repo, &[("sound", "pulseaudio")], &cancel()).unwrap();
+    assert_eq!(n.choices[0].picked, "pulseaudio");
+    assert!(n.repo.contains(&"pulseaudio".to_string()) && !n.repo.contains(&"pipewire-pulse".to_string()));
 }
 
 #[test]
@@ -89,20 +90,86 @@ fn an_aur_dependency_walks_through_what_was_accepted_and_cycles_stop() {
     assert!(!n.truncated);
 }
 
+fn aur_voted(name: &str, votes: u32, popularity: f64, out_of_date: bool) -> serde_json::Value {
+    let mut p = aur_pkg(name, name, "1-1");
+    p["NumVotes"] = json!(votes);
+    p["Popularity"] = json!(popularity);
+    p["OutOfDate"] = if out_of_date { json!(5) } else { json!(null) };
+    p
+}
+
+fn picked_among(found: Vec<serde_json::Value>, answers: &[(&str, &str)]) -> (String, Vec<String>, String) {
+    let (server, dir) = (Server::start(), scratch("needs-pick"));
+    let aur = aur(&server, &dir);
+    let none = |_: &str| -> Vec<String> { vec![] };
+    info_route(&server, "java-runtime", vec![]);
+    provides_route(&server, "java-runtime", found);
+    let n = aur.dependencies(&root("\tdepends = java-runtime\n"), &[], &none, answers, &cancel()).unwrap();
+    let c = &n.choices[0];
+    (c.picked.clone(), c.options.iter().map(|o| o.name.clone()).collect(), n.aur[0].name.clone())
+}
+
 #[test]
-fn a_provider_in_the_aur_is_a_question_when_there_are_several() {
+fn several_aur_providers_are_picked_by_votes_skipping_those_out_of_date_and_the_pick_is_recorded() {
     let (server, dir) = (Server::start(), scratch("needs-provider"));
     let aur = aur(&server, &dir);
     let none = |_: &str| -> Vec<String> { vec![] };
     info_route(&server, "java-runtime", vec![]);
-    provides_route(&server, "java-runtime", vec![aur_pkg("jre-a", "jre-a", "1-1"), aur_pkg("jre-b", "jre-b", "1-1")]);
+    provides_route(&server, "java-runtime", vec![aur_voted("jre-a", 3, 1.0, false), aur_voted("jre-b", 90, 1.0, true), aur_voted("jre-c", 20, 1.0, false)]);
     let r = root("\tdepends = java-runtime\n");
     let n = aur.dependencies(&r, &[], &none, &[], &cancel()).unwrap();
-    assert!(n.aur.is_empty());
-    assert_eq!(n.choices[0].options.len(), 2);
-    assert!(matches!(&n.choices[0].options[0].from, Where::Aur { base } if base == "jre-a"));
+    // a pick, not a stop: it is an AUR need like any other
+    assert_eq!((n.aur[0].name.as_str(), n.aur[0].accepted), ("jre-c", false));
+    let c = &n.choices[0];
+    assert_eq!((c.need.as_str(), c.picked.as_str()), ("java-runtime", "jre-c"));
+    // the options: the rule's order, each with where it comes from
+    assert_eq!(c.options.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), ["jre-c", "jre-a", "jre-b"]);
+    assert!(matches!(&c.options[2].from, Where::Aur { base, votes: 90, out_of_date: true } if base == "jre-b"));
+    assert!(matches!(&c.options[0].from, Where::Aur { votes: 20, out_of_date: false, .. }));
+    // an answer wins, even over an out-of-date one
     let n = aur.dependencies(&r, &[], &none, &[("java-runtime", "jre-b")], &cancel()).unwrap();
-    assert_eq!(n.aur[0].base, "jre-b");
+    assert_eq!((n.aur[0].base.as_str(), n.choices[0].picked.as_str()), ("jre-b", "jre-b"));
+}
+
+#[test]
+fn the_aur_pick_breaks_ties_by_popularity_then_name_and_when_all_are_out_of_date_takes_the_most_voted() {
+    let tie = picked_among(vec![aur_voted("jre-b", 5, 1.0, false), aur_voted("jre-a", 5, 2.0, false), aur_voted("jre-c", 5, 2.0, false)], &[]);
+    assert_eq!((tie.0.as_str(), tie.2.as_str()), ("jre-a", "jre-a"));
+    assert_eq!(tie.1, ["jre-a", "jre-c", "jre-b"]);
+    let all = picked_among(vec![aur_voted("jre-a", 3, 9.0, true), aur_voted("jre-b", 40, 1.0, true)], &[]);
+    assert_eq!(all.0, "jre-b");
+    // an answer that is not among the options is ignored: the rule decides
+    let stale = picked_among(vec![aur_voted("jre-a", 3, 9.0, false), aur_voted("jre-b", 40, 1.0, false)], &[("java-runtime", "gone")]);
+    assert_eq!(stale.0, "jre-b");
+}
+
+#[test]
+fn a_name_only_a_provides_answers_is_satisfied_by_an_installed_provider_and_repository_providers_come_in_order_with_no_aur_search() {
+    let (server, dir) = (Server::start(), scratch("needs-provides"));
+    // no route is set: any search of the AUR fails the walk
+    let aur = aur(&server, &dir);
+    let r = root("\tdepends = sh\n\tdepends = java-runtime>=11\n\tdepends = libgl\n");
+    // `repo` is asked with the dependency as written
+    let repo = |dep: &str| -> Vec<String> {
+        match koema_aur::recipe::dep_name(dep) {
+            "java-runtime" => vec!["jre-z".into(), "jre-a".into()],
+            "libgl" => vec!["mesa".into()],
+            _ => vec![],
+        }
+    };
+    // `sh` is provided by an installed package, version not known: satisfied; with a version
+    // constraint the same kind of provider is not enough (the safe side), and the repositories answer
+    let installed = [inst("sh", ""), inst("java-runtime", "")];
+    let n = aur.dependencies(&r, &installed, &repo, &[], &cancel()).unwrap();
+    assert_eq!(n.repo, ["jre-z", "mesa"]);
+    assert_eq!((n.choices.len(), n.choices[0].picked.as_str()), (1, "jre-z"));
+    assert!(n.missing.is_empty() && n.aur.is_empty());
+    // a provider that states its version is compared as any other
+    let n = aur.dependencies(&r, &[inst("sh", ""), inst("java-runtime", "17"), inst("libgl", "")], &repo, &[], &cancel()).unwrap();
+    assert!(n.repo.is_empty() && n.choices.is_empty());
+    // pacman itself said the installed packages satisfy the need as written, whatever its constraint
+    let n = aur.dependencies(&r, &[inst("sh", ANY_VERSION), inst("java-runtime", ANY_VERSION), inst("libgl", ANY_VERSION)], &repo, &[], &cancel()).unwrap();
+    assert!(n.repo.is_empty() && n.choices.is_empty() && n.missing.is_empty());
 }
 
 #[test]
