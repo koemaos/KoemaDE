@@ -9,10 +9,11 @@ use smithay::wayland::{
 
 use crate::{State, window::WindowElement};
 
-/// The app id and the tag of the window that starts kept on top. Any program can claim them; the
-/// most it gains is a window in front that the person can turn off, and that takes no input it is
-/// not given.
-const STARTS_ON_TOP: (&str, Option<&str>) = ("org.koema.Onda", Some("mini-player"));
+/// The windows that start kept on top: an app id and, when it is set, the tag the window must carry.
+/// Onda's small window, by the tag, or by an app id of its own (GTK gives a program no way to set the
+/// tag). Any program can claim them; the most it gains is a window in front that the person can turn
+/// off, and that takes no input it is not given.
+const STARTS_ON_TOP: [(&str, Option<&str>); 2] = [("org.koema.Onda", Some("mini-player")), ("org.koema.Onda.MiniPlayer", None)];
 
 /// What [`WindowElement::is_kept_on_top`] reads, kept with the window.
 #[derive(Default)]
@@ -93,7 +94,9 @@ impl State {
             states.data_map.get::<XdgToplevelTagSurfaceData>().and_then(|data| data.tag())
         });
         let on_top = window.on_top();
-        if on_top.decided.get() || (window.class().as_str(), tag.as_deref()) != STARTS_ON_TOP {
+        let class = window.class();
+        let starts = STARTS_ON_TOP.iter().any(|(app_id, wanted)| class == *app_id && (wanted.is_none() || tag.as_deref() == *wanted));
+        if on_top.decided.get() || !starts {
             return;
         }
         on_top.decided.set(true);

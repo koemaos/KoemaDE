@@ -18,6 +18,9 @@ mod private_sound;
 // a fake media player on the test's private bus, on a thread of its own
 #[allow(dead_code)]
 mod fake_player;
+// and Onda's side of the exclusive mode's contract
+#[allow(dead_code)]
+mod fake_onda;
 #[allow(dead_code)]
 mod stand_in;
 // a fake app with a tray icon and its menu
@@ -11610,4 +11613,74 @@ fn an_aviso_handled_before_the_lock_news_is_read_is_not_said() {
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
     orca.join().unwrap();
     assert!(heard_all.is_empty(), "{heard_all:?}");
+}
+
+/// While a player says it holds a device in the exclusive mode, the volume keys move the device's
+/// volume and the indicator says so; a device with no control is said to have its own volume and
+/// nothing changes; without that, and once the player is gone, they are the system volume's (no
+/// sound server here: the indicator then says there is no output).
+#[test]
+fn the_volume_keys_move_the_device_a_player_holds_and_go_back_to_the_system_when_it_is_gone() {
+    use fake_onda::{FakeOnda, holding};
+    let runtime_dir = runtime_dir("teclas-volume-aparelho");
+    pin(&runtime_dir, &[]);
+    island(&runtime_dir, "[[bar]]\nname = \"main\"\nright = [\"volume\"]\n");
+    std::fs::write(runtime_dir.join("key-indicator-ms"), "8000").unwrap();
+    let bus = Bus::start("with-koema-comp-teclas-volume-aparelho");
+    let seen = Seen::start("shell-teclas-volume-aparelho");
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", (1280, 720));
+    let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
+    let indicator = || seen.screen().window(INDICATOR);
+
+    // no player: the system volume's, which here has no output
+    press_until(&mut koema_comp, &mut shell, KEY_VOLUME_UP, || {
+        indicator().says("Nenhuma saída de som")
+    });
+
+    let onda = FakeOnda::start(&bus.address, holding("DAC de mentira", Some(0.5)));
+    // the shell reads the player once the name is there: a key before it is the system's
+    press_until(&mut koema_comp, &mut shell, KEY_VOLUME_UP, || {
+        onda.calls().iter().any(|call| call == "VolumeUp")
+    });
+    koema_comp.run_until(&mut shell, "the device's indicator", |_, _| {
+        indicator().says("Volume do aparelho (DAC de mentira): 55%").then_some(())
+    });
+    koema_comp.type_key(KEY_VOLUME_DOWN);
+    koema_comp.run_until(&mut shell, "the device's level, down", |_, _| {
+        onda.calls().iter().any(|call| call == "VolumeDown").then_some(())
+    });
+    koema_comp.run_until(&mut shell, "the indicator after the step down", |_, _| {
+        let level = onda.volume();
+        indicator()
+            .says(&format!("Volume do aparelho (DAC de mentira): {}%", (level * 100.0).round()))
+            .then_some(())
+    });
+
+    // the mute key stays the system's, even while a device is held
+    koema_comp.type_key(KEY_MUTE);
+    koema_comp.run_until(&mut shell, "the system's indicator for the mute key", |_, _| {
+        indicator().says("Nenhuma saída de som").then_some(())
+    });
+
+    // a device with no control: said, nothing asked
+    onda.set(|state| *state = holding("DAC sem controle", None));
+    // the shell reads what the player said (nothing to wait on from outside: it has no signal of its own)
+    let until = Instant::now() + Duration::from_millis(700);
+    while Instant::now() < until {
+        koema_comp.turn(&mut shell);
+        thread::sleep(Duration::from_millis(5));
+    }
+    let asked = onda.calls().len();
+    koema_comp.type_key(KEY_VOLUME_UP);
+    koema_comp.run_until(&mut shell, "the device's own volume", |_, _| {
+        indicator().says("O volume é o do aparelho (DAC sem controle)").then_some(())
+    });
+    assert_eq!(onda.calls().len(), asked, "nothing asked of a device with no control");
+
+    // the player goes: the keys are the system's again
+    onda.quit();
+    press_until(&mut koema_comp, &mut shell, KEY_VOLUME_UP, || {
+        indicator().says("Nenhuma saída de som")
+    });
 }

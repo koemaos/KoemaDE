@@ -33,6 +33,7 @@ mod tema;
 mod tiling;
 mod timer;
 mod usage;
+mod volume_aparelho;
 mod volume_panel;
 mod weather;
 mod widget_painels;

@@ -151,6 +151,42 @@ fn check_folder(dir: &std::path::Path, digest: &str) -> Result<(), Error> {
     }
 }
 
+/// What tools print (the build runs with `LC_ALL=C`) when they could not reach the network, lowercase:
+/// name resolution, routing, refused or timed-out connections, and git, curl, wget, cargo, npm, pip and go.
+const NETWORK_FAILURES: &[&str] = &[
+    "could not resolve host",
+    "temporary failure in name resolution",
+    "name or service not known",
+    "no address associated with hostname",
+    "unable to resolve host address",
+    "network is unreachable",
+    "no route to host",
+    "connection refused",
+    "connection timed out",
+    "operation timed out",
+    "failed to connect to",
+    "couldn't connect to server",
+    "could not read from remote repository",
+    "unable to access 'http",
+    "unable to update registry",
+    "spurious network error",
+    "eai_again",
+    "enotfound",
+    "econnrefused",
+    "etimedout",
+    "enetunreach",
+    "failed to establish a new connection",
+    "no matching distribution found",
+    "no such host",
+    "dial tcp",
+];
+
+/// Whether the build's own output shows that it could not reach the network.
+pub fn prints_network_failure(output: &str) -> bool {
+    let output = output.to_lowercase();
+    NETWORK_FAILURES.iter().any(|n| output.contains(n))
+}
+
 fn hex_key(k: &str) -> bool {
     [8, 16, 40, 64].contains(&k.len()) && k.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -191,9 +227,10 @@ impl Aur {
             build_env: Some(etc.clone()),
             binds: ["recipe", "build", "srcdest", "out", "home"].iter().map(|d| (work.dir.join(d), format!("/work/{d}"), true)).collect(),
             chdir: "/work/recipe".into(),
+            // inside the box only the person's uid exists: fakeroot's `0:0` makes `cp -a` get EINVAL from chown
             env: [
                 ("HOME", "/work/home"), ("GNUPGHOME", "/work/home/gnupg"), ("PATH", "/usr/bin"), ("LC_ALL", "C"),
-                ("TMPDIR", "/tmp"), ("USER", "build"), ("LOGNAME", "build"), ("SHELL", "/bin/bash"),
+                ("TMPDIR", "/tmp"), ("FAKEROOTDONTTRYCHOWN", "1"), ("USER", "build"), ("LOGNAME", "build"), ("SHELL", "/bin/bash"),
             ]
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .to_vec(),
@@ -246,8 +283,8 @@ done"#;
             progress(Progress { step: Step::Build, line: l.to_string() })
         })?;
         if !said.ok() {
-            // makepkg's 4 is a function of the recipe that failed: the only failure the network may explain
-            let maybe_network = !allowed && said.code == Some(4);
+            // makepkg's 4 is a function of the recipe that failed; the network may be the cause only if the output says so
+            let maybe_network = !allowed && said.code == Some(4) && prints_network_failure(&said.tail);
             return Err(if maybe_network { Error::BuildFailedOffline(said.tail) } else { Error::BuildFailed(said.tail) });
         }
         let log = said.tail;

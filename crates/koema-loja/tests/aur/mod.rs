@@ -586,7 +586,7 @@ fn a_package_that_would_take_an_installed_one_away_is_refused_and_what_came_befo
 fn a_recipe_that_needs_the_internet_to_build_has_it_only_after_a_yes() {
     let server = Server::start();
     // the build works only where there is a network interface besides the loopback
-    serve(&server, "toyaur", &toy("toyaur", "", "build() { tail -n +3 /proc/net/dev | grep -qv ' lo:'; }"), "");
+    serve(&server, "toyaur", &toy("toyaur", "", "build() { tail -n +3 /proc/net/dev | grep -qv ' lo:' || { echo 'curl: (6) Could not resolve host: example.org'; false; }; }"), "");
     let (mut koema_comp, mut loja, world) = open("aur-internet", &setup(&server));
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
     koema_comp.until(&mut loja, &world.seen, "the review", ready);

@@ -3,7 +3,10 @@
 
 use gettextrs::gettext;
 
-use crate::volume::{self, Output};
+use crate::{
+    exclusive::Held,
+    volume::{self, Output},
+};
 
 /// What the indicator shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +35,32 @@ pub fn volume(output: Option<&Output>) -> Indicator {
         icon: shown.icon,
         text,
         level,
+    }
+}
+
+/// The volume of the device a player holds in the exclusive mode, after a key: its level, or the
+/// sentence that says the volume is the device's own where it has no control.
+pub fn device_volume(held: &Held) -> Indicator {
+    match held.volume {
+        Some(level) => {
+            let percent = (level * 100.0).round() as u32;
+            Indicator {
+                icon: volume::level_icon(percent, false, false),
+                // TRANSLATORS: the indicator of the volume keys while a player holds a device in the
+                // exclusive mode, {device} as its name, {volume} as "40%"
+                text: gettext("Volume do aparelho ({device}): {volume}")
+                    .replace("{device}", &held.device)
+                    .replace("{volume}", &volume::percent_text(percent)),
+                level: Some(level),
+            }
+        }
+        None => Indicator {
+            icon: "audio-card-symbolic",
+            // TRANSLATORS: the indicator of the volume keys while a player holds a device in the
+            // exclusive mode and the device has no volume control, {device} as its name
+            text: gettext("O volume é o do aparelho ({device})").replace("{device}", &held.device),
+            level: None,
+        },
     }
 }
 

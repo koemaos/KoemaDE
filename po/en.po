@@ -9239,3 +9239,15 @@ msgstr "Change the package for {}"
 #, rust-format
 msgid "Pacotes que servem para {}"
 msgstr "Packages that can provide {}"
+
+#. TRANSLATORS: the indicator of the volume keys while a player holds a device in the
+#. exclusive mode, {device} as its name, {volume} as "40%"
+#, rust-format
+msgid "Volume do aparelho ({device}): {volume}"
+msgstr "Volume of the device ({device}): {volume}"
+
+#. TRANSLATORS: the indicator of the volume keys while a player holds a device in the
+#. exclusive mode and the device has no volume control, {device} as its name
+#, rust-format
+msgid "O volume é o do aparelho ({device})"
+msgstr "The volume is the device's own ({device})"

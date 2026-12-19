@@ -125,11 +125,24 @@ fn a_real_build_gives_the_package_with_the_right_contents() {
 }
 
 #[test]
+fn a_package_function_that_copies_with_cp_a_builds_and_the_files_belong_to_root() {
+    let c = case("build-cp-a");
+    // `cp -a` inside fakeroot in the box: the owner 0 does not exist in the user namespace
+    let package = "package() { mkdir -p tree/sub; echo x > tree/sub/f; install -d \"$pkgdir/usr/share/toy\"; cp -a tree \"$pkgdir/usr/share/toy/\"; }";
+    let (built, _) = c.build(&c.pkgbuild("", package), "", &Options::default());
+    let built = built.unwrap_or_else(|e| panic!("{e}: {:?}", e.log()));
+    let out = Command::new("/usr/bin/bsdtar").arg("-tvf").arg(&built.files[0].path).output().unwrap();
+    let listing = String::from_utf8(out.stdout).unwrap();
+    let line = listing.lines().find(|l| l.ends_with("usr/share/toy/tree/sub/f")).unwrap_or_else(|| panic!("{listing}"));
+    assert!(line.contains(" 0 0 ") || line.contains(" root root "), "{line}");
+}
+
+#[test]
 fn a_recipe_that_downloads_in_build_fails_with_its_own_error_until_the_person_allows_it() {
     let c = case("build-network");
     let url = inside(&c.server.url(1, "/extra"));
     c.server.set("/extra", Resp::ok("x"));
-    let pkgbuild = c.pkgbuild("", &format!("build() {{ curl -sf {url} -o extra; echo GOT-EXTRA; }}\n{PACKAGE}"));
+    let pkgbuild = c.pkgbuild("", &format!("build() {{ curl -sSf {url} -o extra; echo GOT-EXTRA; }}\n{PACKAGE}"));
     let (r, _) = c.build(&pkgbuild, "", &Options::default());
     let e = r.err().expect("step b has no network");
     assert!(matches!(e, Error::BuildFailedOffline(_)), "{e:?}");
@@ -139,6 +152,44 @@ fn a_recipe_that_downloads_in_build_fails_with_its_own_error_until_the_person_al
     let (r, lines) = c.build(&pkgbuild, "", &Options { network: Network::AllowedInBuild, ..Options::default() });
     r.unwrap_or_else(|e| panic!("{e}: {:?}", e.log()));
     assert!(said(&lines).contains("GOT-EXTRA") && c.server.count("/extra") == 1);
+    assert_eq!(leftovers(&c), 0);
+}
+
+#[test]
+fn the_network_question_is_for_failures_that_print_a_network_error() {
+    let network = [
+        "curl: (6) Could not resolve host: example.org",
+        "fatal: unable to access 'https://example.org/x.git/': Could not resolve host: example.org",
+        "ping: Temporary failure in name resolution",
+        "wget: unable to resolve host address 'example.org'",
+        "curl: (7) Failed to connect to example.org port 443 after 0 ms: Couldn't connect to server",
+        "connect: Network is unreachable",
+        "ssh: connect to host x port 22: No route to host",
+        "curl: (7) Failed to connect to 127.0.0.1 port 9: Connection refused",
+        "curl: (28) Connection timed out after 5000 milliseconds",
+        "fatal: Could not read from remote repository.",
+        "error: failed to get `serde` as a dependency: unable to update registry `crates-io`",
+        "warning: spurious network error (3 tries remaining): [6] Could not resolve host",
+        "npm ERR! code ENOTFOUND\nnpm ERR! errno EAI_AGAIN",
+        "npm ERR! code ECONNREFUSED",
+        "npm ERR! code ETIMEDOUT",
+        "WARNING: Retrying: Failed to establish a new connection: [Errno -3]",
+        "ERROR: No matching distribution found for requests",
+        "dial tcp: lookup proxy.golang.org: no such host",
+    ];
+    for line in network {
+        assert!(koema_aur::build::prints_network_failure(&format!("==> ERROR: A failure occurred in build().\n{line}\n")), "{line}");
+    }
+    for line in ["cp: failed to preserve ownership of 'x': Invalid argument", "make: *** [all] Error 2", "error: expected `;`, found `}`", ""] {
+        assert!(!koema_aur::build::prints_network_failure(line), "{line}");
+    }
+    // in the real box: a resolution error asks the question, a `cp` failure does not
+    let c = case("build-network-question");
+    let fails = |body: &str| c.build(&c.pkgbuild("", &format!("build() {{ {body}; }}\n{PACKAGE}")), "", &Options::default()).0.err().expect("fails");
+    let e = fails("curl -sS https://nonexistent.invalid/x -o x");
+    assert!(matches!(e, Error::BuildFailedOffline(_)), "{e:?}");
+    let e = fails("cp /nonexistent-file-of-the-test \"$srcdir/y\"");
+    assert!(matches!(e, Error::BuildFailed(_)), "{e:?}");
     assert_eq!(leftovers(&c), 0);
 }
 

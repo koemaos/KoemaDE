@@ -10,7 +10,11 @@ use gettextrs::gettext;
 use gtk4::{self as gtk, gdk, glib, prelude::*};
 use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use koema_protocol::client::koema_shell_v1::MediaKey;
-use koema_shell::{media::Button, osd::Indicator};
+use koema_shell::{
+    exclusive::{Exclusive, Step},
+    media::Button,
+    osd::{self, Indicator},
+};
 
 use crate::{
     bar::{brightness::Brightnesses, media::Media, volume::Volumes},
@@ -61,7 +65,13 @@ struct Shown {
 }
 
 /// Does what Koema Comp tells of the keys, now and from now on.
-pub fn follow(koema_comp: &Rc<KoemaComp>, volumes: Volumes, brightnesses: Brightnesses, media: Media) {
+pub fn follow(
+    koema_comp: &Rc<KoemaComp>,
+    volumes: Volumes,
+    brightnesses: Brightnesses,
+    media: Media,
+    exclusive: Option<Exclusive>,
+) {
     let shown: Rc<RefCell<Shown>> = Rc::default();
     let weak = Rc::downgrade(koema_comp);
     koema_comp.on_dispatch(move |_| {
@@ -71,8 +81,8 @@ pub fn follow(koema_comp: &Rc<KoemaComp>, volumes: Volumes, brightnesses: Bright
         let keys = std::mem::take(&mut koema_comp.received.borrow_mut().media_keys);
         for key in keys {
             let indicator = match key {
-                MediaKey::VolumeUp => Some(volumes.key(true)),
-                MediaKey::VolumeDown => Some(volumes.key(false)),
+                MediaKey::VolumeUp => volume_key(&exclusive, &volumes, true, &shown, &monitor_of(&koema_comp)),
+                MediaKey::VolumeDown => volume_key(&exclusive, &volumes, false, &shown, &monitor_of(&koema_comp)),
                 MediaKey::VolumeMute => Some(volumes.key_mute()),
                 MediaKey::MicrophoneMute => Some(volumes.key_microphone()),
                 MediaKey::BrightnessUp => brightnesses.key(true),
@@ -88,6 +98,34 @@ pub fn follow(koema_comp: &Rc<KoemaComp>, volumes: Volumes, brightnesses: Bright
             }
         }
     });
+}
+
+/// A volume key: the device a player holds in the exclusive mode takes the step; with no such
+/// player, or one that does not answer in time, it is the system volume's. The first is shown when
+/// the player has answered, so nothing is returned for it.
+fn volume_key(
+    exclusive: &Option<Exclusive>,
+    volumes: &Volumes,
+    up: bool,
+    shown: &Rc<RefCell<Shown>>,
+    monitor: &Option<gdk::Monitor>,
+) -> Option<Indicator> {
+    let Some(exclusive) = exclusive.as_ref().filter(|exclusive| exclusive.held().is_some()) else {
+        return Some(volumes.key(up));
+    };
+    let (volumes, shown, monitor) = (volumes.clone(), shown.clone(), monitor.clone());
+    exclusive.step(up, move |step| {
+        let indicator = match step {
+            Step::Moved(held) | Step::NoControl(held) => {
+                let indicator = osd::device_volume(&held);
+                koema_shell::accessibility::say(&indicator.text);
+                indicator
+            }
+            Step::NotHeld => volumes.key(up),
+        };
+        show(&shown, &monitor, &indicator);
+    });
+    None
 }
 
 /// The monitor Koema Comp says the user is on; the first one if it says none.
@@ -185,6 +223,9 @@ fn build(monitor: Option<&gdk::Monitor>) -> (gtk::Window, gtk::Image, gtk::Progr
     let label = gtk::Label::new(None);
     label.add_css_class("key-indicator-label");
     label.set_xalign(0.0);
+    // a device name as long as some cards give is cut, not allowed to widen the indicator off the screen
+    label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+    label.set_max_width_chars(40);
     let bar = gtk::ProgressBar::new();
     bar.add_css_class("key-indicator-bar");
     bar.set_size_request(220, -1);

@@ -51,6 +51,7 @@ pub mod calendar;
 pub mod clock;
 pub mod disks;
 pub mod error_strip;
+pub mod exclusive;
 pub mod events;
 pub mod island;
 pub mod keyboard_and_monitors;

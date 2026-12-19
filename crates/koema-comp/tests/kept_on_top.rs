@@ -231,6 +231,17 @@ fn onda_with_the_mini_player_tag_starts_kept_on_top_and_the_person_can_turn_it_o
 }
 
 #[test]
+fn onda_small_window_by_its_own_app_id_starts_kept_on_top_with_no_tag() {
+    let mut koema_comp = Headless::new();
+    let other = open_at(&mut koema_comp, 100, 100);
+    let mini = open_tagged(&mut koema_comp, "org.koema.Onda.MiniPlayer", None);
+    let (wo, wm) = (koema_comp.window(&other), koema_comp.window(&mini));
+    assert!(wm.is_kept_on_top());
+    click_on(&mut koema_comp, 100, 100);
+    assert!(in_front_of(&koema_comp, &wm, &wo), "in front although the other one has the focus");
+}
+
+#[test]
 fn another_tag_or_another_program_with_the_tag_gets_nothing() {
     let mut koema_comp = Headless::new();
     for (app_id, tag) in [
@@ -238,6 +249,8 @@ fn another_tag_or_another_program_with_the_tag_gets_nothing() {
         ("org.koema.Onda", None),
         ("org.example.Player", Some("mini-player")),
         ("", Some("mini-player")),
+        ("org.koema.Onda.MiniPlayerX", None),
+        ("org.koema.onda.miniplayer", None),
     ] {
         let app = open_tagged(&mut koema_comp, app_id, tag);
         assert!(!koema_comp.window(&app).is_kept_on_top(), "{app_id} {tag:?}");

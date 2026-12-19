@@ -285,7 +285,8 @@ impl Sources {
         let privacies = privacy::Privacies::start(&volumes, koema_comp.clone());
         // the volume, microphone, brightness and media keys Koema Comp takes as shortcuts
         if let Some(koema_comp) = &koema_comp {
-            media_keys::follow(koema_comp, volumes.clone(), brightnesses.clone(), media.clone());
+            let exclusive = bus.as_ref().map(koema_shell::exclusive::Exclusive::start);
+            media_keys::follow(koema_comp, volumes.clone(), brightnesses.clone(), media.clone(), exclusive);
             // the window switcher Koema Comp runs, drawn
             switcher::follow(koema_comp);
             // what the screen says when the Tiling turns on or off

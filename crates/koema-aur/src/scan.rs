@@ -834,11 +834,33 @@ pub fn scan(recipe: &Recipe) -> Scan {
     scan
 }
 
+/// A `.desktop` line `Name[xx]=`, `GenericName[xx]=`, `Comment[xx]=` or `Keywords[xx]=`: human text.
+fn translated_desktop_key(file: &str, line: &str) -> bool {
+    let Some((key, _)) = line.split_once('=') else { return false };
+    let Some((name, locale)) = key.split_once('[') else { return false };
+    file.ends_with(".desktop") && ["Name", "GenericName", "Comment", "Keywords"].contains(&name) && locale.ends_with(']')
+}
+
+/// U+200C and U+200D that follow a letter or sign of a script (Malayalam, Telugu, Persian, emoji...):
+/// those scripts need them. Used only inside translated `.desktop` keys; after ASCII, a space or at the
+/// start of the text they stay a trick.
+fn joiner_after_script(chars: &[char], i: usize, c: char) -> bool {
+    let joiner = |c: char| matches!(c, '\u{200C}' | '\u{200D}');
+    // a joiner may follow another (Malayalam writes ZWJ then ZWNJ); that one is judged by what it follows
+    let mut j = i;
+    while j > 0 && joiner(chars[j - 1]) {
+        j -= 1;
+    }
+    joiner(c) && j > 0 && !chars[j - 1].is_ascii() && !chars[j - 1].is_whitespace() && trick(chars[j - 1]).is_none()
+}
+
 /// The text tricks of `marks`, each one a finding of the gravest kind, in every file.
 fn tricks(file: &str, text: &str, r: &mut Report) {
     for (n, line) in text.split('\n').enumerate() {
         let mut seen: Vec<Trick> = Vec::new();
-        for t in line.chars().filter_map(trick) {
+        let chars: Vec<char> = line.chars().collect();
+        let translated = translated_desktop_key(file, line);
+        for t in chars.iter().enumerate().filter(|(i, c)| !(translated && joiner_after_script(&chars, *i, **c))).filter_map(|(_, c)| trick(*c)) {
             if !seen.contains(&t) {
                 seen.push(t);
             }

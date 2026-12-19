@@ -297,3 +297,27 @@ fn a_file_that_is_not_text_is_said_so() {
     let f = scan(&r).findings;
     assert_eq!(f.iter().find(|f| f.id == "binary-file").unwrap().severity, Severity::Warning);
 }
+
+#[test]
+fn joiners_are_text_only_in_translated_desktop_keys() {
+    let invisible = |name: &str, text: &str| {
+        let r = recipe("x", &[("PKGBUILD", "pkgname=x\npkgver=1\npkgrel=1\n"), (".SRCINFO", &srcinfo("x", "1-1", "")), (name, text)]);
+        scan(&r).findings.iter().any(|f| f.id == "trick-invisible")
+    };
+    // real lines of brave-origin.desktop: ZWNJ and ZWJ in Malayalam and Telugu
+    assert!(!invisible("brave-origin.desktop", "Name[ml]=ബ്രേവ് ഒറിജിൻ\u{200D}\n"));
+    assert!(!invisible("brave-origin.desktop", "Comment[te]=బ్రౌజర్\u{200C}ను ఉపయోగించండి\n"));
+    assert!(!invisible("brave-origin.desktop", "Keywords[fa]=مرورگر\u{200C}وب;\n"));
+    assert!(!invisible("brave-origin.desktop", "Comment[ml]=ഇന്ര\u{200D}\u{200C}നെറ്റ്\n"));
+    assert!(invisible("x.desktop", "Name[ml]=a\u{200D}\u{200C}ബ\n"));
+    assert!(!invisible("x.desktop", "Name[xx]=👩\u{200D}💻\n"));
+    // made-up cases that stay a trick
+    assert!(invisible("x.desktop", "Name[ml]=cu\u{200D}rl\n"));
+    assert!(invisible("x.desktop", "Name[ml]=\u{200D}ബ\n"));
+    assert!(invisible("x.desktop", "Name[ml]=ബ \u{200D}\n"));
+    assert!(invisible("x.desktop", "Exec=sh\u{200D}ബ -c x\n"));
+    assert!(invisible("x.desktop", "Name=ബ\u{200D}\n"));
+    assert!(invisible("fix.sh", "echo ബ\u{200D}ബ\n"));
+    assert!(invisible("x.desktop", "Name[ml]=ബ\u{200B}ബ\n"));
+    assert!(invisible("x.desktop", "Name[ml]=ബ\u{2060}ബ\n"));
+}
