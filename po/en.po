@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: koema\n"
 "Report-Msgid-Bugs-To: koema@localhost\n"
-"POT-Creation-Date: 2026-12-18 03:05-0300\n"
+"POT-Creation-Date: 2026-12-19 02:47-0300\n"
 "PO-Revision-Date: 2026-12-11 12:00+0000\n"
 "Last-Translator: Koema Project\n"
 "Language-Team: English\n"
@@ -715,6 +715,9 @@ msgstr "Restores the active window."
 
 msgid "Traz de volta a última janela minimizada do monitor."
 msgstr "Brings back the last minimized window of the monitor."
+
+msgid "Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela."
+msgstr "Turns Keep on top on or off for the active window: it stays in front of ordinary windows even when another one gets the focus; a fullscreen window that has the focus stays in front of it."
 
 msgid "Envia a janela ativa ao monitor da esquerda."
 msgstr "Sends the active window to the monitor on the left."
@@ -3672,12 +3675,6 @@ msgstr "Asks for attention"
 msgid "Devolver as janelas"
 msgstr "Restore the windows"
 
-msgid "Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela."
-msgstr "Turns Keep on top on or off for the active window: it stays in front of ordinary windows even when another one gets the focus; a fullscreen window that has the focus stays in front of it."
-
-msgid "Manter a janela por cima"
-msgstr "Keep the window on top"
-
 msgid "Mostrar a área de trabalho"
 msgstr "Show desktop"
 
@@ -5302,22 +5299,20 @@ msgstr "{} is already in the system's repositories. An AUR recipe cannot take it
 msgid "A receita mudou enquanto você lia. Esta é a nova: leia outra vez antes de aceitar."
 msgstr "The recipe changed while you were reading. This is the new one: read it again before accepting."
 
-msgid "Uma receita do AUR é um conjunto de arquivos que qualquer pessoa pode enviar. Ela vai ser executada neste computador para montar o programa, com o seu acesso. Leia antes de aceitar."
-msgstr "An AUR recipe is a set of files that anybody can send. It will be run on this computer to build the program, with your access. Read it before accepting."
-
-msgid "Os arquivos da receita"
-msgstr "The recipe's files"
-
-#, rust-format
-msgid "Estes arquivos rodam no computador: {}."
-msgstr "These files run on the computer: {}."
-
-#, rust-format
-msgid "Os arquivos do programa vêm de: {}."
-msgstr "The program's files come from: {}."
-
 msgid "AUR, receita da comunidade"
 msgstr "AUR, community recipe"
+
+msgid "Ao aceitar, você diz que quer montar este programa neste computador. A senha de administrador será pedida na hora de instalar."
+msgstr "By accepting, you say you want to build this program on this computer. The administrator password will be asked at install time."
+
+msgid "Ver a receita"
+msgstr "See the recipe"
+
+msgid "Mostra os arquivos da receita, um por um."
+msgstr "Shows the recipe's files, one by one."
+
+msgid "Receita da comunidade (AUR)"
+msgstr "Community recipe (AUR)"
 
 #, rust-format
 msgid "Este pacote é uma dependência de {name}. Falta ver só esta receita. Depois de aceitar, a Loja segue."
@@ -5346,6 +5341,17 @@ msgstr "Out of date"
 #, rust-format
 msgid "Marcado em {}"
 msgstr "Marked on {}"
+
+msgid "Os arquivos da receita"
+msgstr "The recipe's files"
+
+#, rust-format
+msgid "Estes arquivos rodam no computador: {}."
+msgstr "These files run on the computer: {}."
+
+#, rust-format
+msgid "Os arquivos do programa vêm de: {}."
+msgstr "The program's files come from: {}."
 
 msgid "O que a leitura automática achou"
 msgstr "What the automatic reading found"
@@ -5425,21 +5431,8 @@ msgid "Não consegui ver do que ele precisa: {}"
 msgstr "I could not check what it needs: {}"
 
 #, rust-format
-msgid "{} está instalado."
-msgstr "{} is installed."
-
-msgid "Aceitar a receita e instalar"
-msgstr "Accept the recipe and install"
-
-msgid "Ao aceitar, você diz que leu estes arquivos e que quer montar este programa neste computador. A senha de administrador será pedida na hora de instalar."
-msgstr "By accepting, you say you read these files and that you want to build this program on this computer. The administrator password will be asked at install time."
-
-#, rust-format
-msgid "Há uma versão nova no AUR: a instalada é {old} e a receita é {new}. Leia acima o que mudou na receita e, se concordar, aceite para atualizar."
-msgstr "There is a new version in the AUR: the installed one is {old} and the recipe is {new}. Read above what changed in the recipe and, if you agree, accept to update."
-
-msgid "Aceitar a receita e atualizar"
-msgstr "Accept the recipe and update"
+msgid "Há uma versão nova no AUR: a instalada é {old} e a receita é {new}."
+msgstr "There is a new version in the AUR: the installed one is {old} and the recipe is {new}."
 
 msgid "AUR"
 msgstr "AUR"
@@ -8200,6 +8193,9 @@ msgstr "Restore the window"
 
 msgid "Trazer de volta a janela minimizada"
 msgstr "Bring back the minimized window"
+
+msgid "Manter a janela por cima"
+msgstr "Keep the window on top"
 
 msgid "Alternar entre as janelas"
 msgstr "Switch between windows"

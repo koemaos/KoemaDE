@@ -317,39 +317,111 @@ fn file_text(world: &World, screen: &seen::Screen, name: &str) -> String {
     world.seen.text(screen.find("text box", &format!("Arquivo {name}")).unwrap_or_else(|| panic!("{name}: {}", screen.dump())))
 }
 
+/// The title of the window of the recipe.
+pub const WINDOW: &str = "Receita da comunidade (AUR)";
+
+/// The page's own button is there and within reach: the page is ready to be read.
+pub fn ready(screen: &seen::Screen) -> bool {
+    screen.find("button", "Instalar").is_some_and(|b| b.sensitive)
+}
+
+/// What is inside the window of the recipe (nothing, while it is not up).
+pub fn window_of(screen: &seen::Screen) -> seen::Screen {
+    screen.named("dialog", WINDOW)
+}
+
+/// The page's button `button` opens the window; its yes is out of reach for a moment, which passes.
+/// The page of a package that is installed here: Remover is there.
+pub fn installed_here(screen: &seen::Screen) -> bool {
+    screen.find("button", "Remover").is_some()
+}
+
+pub fn open_window(koema_comp: &mut KoemaComp, loja: &mut Loja, world: &World, button: &str) -> seen::Screen {
+    click(koema_comp, loja, world, "button", button);
+    koema_comp.until(loja, &world.seen, "the window", |s| s.find("dialog", WINDOW).is_some());
+    koema_comp.wait(loja, Duration::from_millis(900));
+    koema_comp.read(loja, &world.seen)
+}
+
+/// The yes of the window (`Instalar` or `Atualizar`).
+pub fn say_yes(koema_comp: &mut KoemaComp, loja: &mut Loja, world: &World, yes: &str) {
+    let screen = koema_comp.until(loja, &world.seen, "the yes", |s| window_of(s).find("button", yes).is_some_and(|b| b.sensitive));
+    seen_click(world, &window_of(&screen), "button", yes);
+}
+
 fn accept(koema_comp: &mut KoemaComp, loja: &mut Loja, world: &World) {
-    click(koema_comp, loja, world, "button", "Aceitar a receita e instalar");
+    open_window(koema_comp, loja, world, "Instalar");
+    say_yes(koema_comp, loja, world, "Instalar");
 }
 
 #[test]
-fn the_page_shows_the_recipe_as_plain_text_with_the_marks_the_findings_and_the_caveat() {
+fn the_page_has_the_button_at_the_top_and_the_window_shows_the_recipe_as_plain_text_with_the_marks_the_findings_and_the_caveat() {
     let server = Server::start();
     serve(&server, "toyaur", &toy("toyaur", "# hidden: \u{202E}x\u{200b}y\n", ""), "");
     let (mut koema_comp, mut loja, world) = open("aur-pagina", &setup(&server));
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    let page = koema_comp.until(&mut loja, &world.seen, "the files", |s| s.find("text box", "Arquivo PKGBUILD").is_some());
-    for part in ["Mantenedor", "someone", "Votos", "42", "Última mudança", "AUR, receita da comunidade", "1-1", "Uma receita do AUR", "Aceitar a receita e instalar"] {
+    let page = koema_comp.until(&mut loja, &world.seen, "the button", ready);
+    for part in ["Mantenedor", "someone", "Votos", "42", "Última mudança", "AUR, receita da comunidade", "1-1"] {
         assert!(has(&page, part), "{part}: {}", page.dump());
     }
-    // the hidden characters are marks, never characters
-    let text = file_text(&world, &page, "PKGBUILD");
-    assert!(text.contains("pkgname=toyaur") && text.contains("⟨U+202E⟩") && text.contains("⟨U+200B⟩"), "{text}");
-    assert!(!text.contains('\u{202E}') && !text.contains('\u{200b}'));
-    // the findings, by severity, in the library's words, and the caveat that none is not safe
-    assert!(has(&page, "A leitura achou") && has(&page, "Não ver nada não quer dizer que a receita seja segura"), "{}", page.dump());
+    // the recipe is not on the page: the button is, at the top, before what the AUR says
+    assert!(page.find("text box", "Arquivo PKGBUILD").is_none() && !has(&page, "A leitura achou") && !has(&page, "Os arquivos da receita"), "{}", page.dump());
+    let at = |role: &str, name: &str| page.nodes().iter().position(|n| n.role == role && n.name == name).unwrap_or_else(|| panic!("{name}: {}", page.dump()));
+    assert!(at("heading", "toyaur") < at("button", "Instalar") && at("button", "Instalar") < at("label", "O que o AUR diz"), "{}", page.dump());
+    // one window: its sentence, the reading's result with the caveat, the link to the recipe, the two buttons
+    let page = open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    let window = window_of(&page);
+    for part in ["Ao aceitar, você diz", "A leitura achou", "Não ver nada não quer dizer que a receita seja segura"] {
+        assert!(has(&window, part), "{part}: {}", page.dump());
+    }
+    for button in ["Ver a receita", "Cancelar", "Instalar"] {
+        assert!(window.find("button", button).is_some(), "{button}: {}", page.dump());
+    }
+    // the files wait behind "Ver a receita"
+    assert!(page.find("text box", "Arquivo PKGBUILD").is_none(), "{}", page.dump());
     // a screen reader enters a finding and hears its severity and title, then the explanation
-    let groups: Vec<_> = page.all("panel").into_iter().chain(page.all("grouping")).chain(page.all("group")).filter(|g| g.name.starts_with("Perigo: ") || g.name.starts_with("Atenção: ") || g.name.starts_with("Aviso: ")).collect();
+    let groups: Vec<_> = window.all("panel").into_iter().chain(window.all("grouping")).chain(window.all("group")).filter(|g| g.name.starts_with("Perigo: ") || g.name.starts_with("Atenção: ") || g.name.starts_with("Aviso: ")).collect();
     assert!(!groups.is_empty(), "{}", page.dump());
     for group in &groups {
         assert!(!world.seen.description(group).is_empty(), "{}", group.name);
     }
-    // each leads to its line: the file's text has the keyboard
-    let go = page.all("button").into_iter().find(|b| b.name.starts_with("Ver a linha")).unwrap_or_else(|| panic!("{}", page.dump()));
+    // each finding leads to its line: the recipe opens and the file's text has the keyboard
+    let go = window.all("button").into_iter().find(|b| b.name.starts_with("Ver a linha")).unwrap_or_else(|| panic!("{}", page.dump()));
     world.seen.click(go);
-    koema_comp.until(&mut loja, &world.seen, "the line", |s| s.find("text box", "Arquivo PKGBUILD").is_some_and(|t| t.focused));
+    let page = koema_comp.until(&mut loja, &world.seen, "the line", |s| s.find("text box", "Arquivo PKGBUILD").is_some_and(|t| t.focused));
+    // the hidden characters are marks, never characters
+    let text = file_text(&world, &page, "PKGBUILD");
+    assert!(text.contains("pkgname=toyaur") && text.contains("⟨U+202E⟩") && text.contains("⟨U+200B⟩"), "{text}");
+    assert!(!text.contains('\u{202E}') && !text.contains('\u{200b}'));
     // nothing was accepted by looking, and the AUR was asked only for this page's package
     assert!(!record_of(&world, "toyaur").exists());
     assert!(server.hits().iter().all(|h| h.contains("toyaur")), "{:?}", server.hits());
+}
+
+#[test]
+fn cancelar_in_the_window_touches_nothing_and_the_keyboard_goes_back_to_the_button() {
+    let server = Server::start();
+    serve(&server, "toyaur", &toy("toyaur", "", ""), "");
+    let (mut koema_comp, mut loja, world) = open("aur-janela-cancelar", &setup(&server));
+    open_page(&mut koema_comp, &mut loja, &world, "toyaur");
+    koema_comp.until(&mut loja, &world.seen, "the button", ready);
+    // by the button: the keyboard starts on Cancelar, and Enter on it closes
+    let page = open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    assert!(window_of(&page).find("button", "Cancelar").is_some_and(|b| b.focused), "{}", page.dump());
+    // a clean recipe: the reading says it found nothing, and the files are still behind the link
+    assert!(has(&window_of(&page), "A leitura não achou nada") && !has(&window_of(&page), "Ver a linha"), "{}", page.dump());
+    koema_comp.type_key(&mut loja, ENTER);
+    let page = koema_comp.until(&mut loja, &world.seen, "closed", |s| s.find("dialog", WINDOW).is_none());
+    // the focus is where it was: on the page's button
+    assert!(page.find("button", "Instalar").is_some_and(|b| b.focused), "{}", page.dump());
+    // by Esc
+    open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    koema_comp.type_key(&mut loja, ESC);
+    koema_comp.until(&mut loja, &world.seen, "closed by Esc", |s| s.find("dialog", WINDOW).is_none());
+    // nothing was accepted, built, asked of the system or left behind
+    assert!(!record_of(&world, "toyaur").exists());
+    assert!(real_calls(&world).is_empty() && helper_calls(&world).is_empty() && leftovers(&world).is_empty());
+    assert!(fake(&world).asked().iter().all(|c| c.method != "InstallFiles" && c.method != "InstallPackages"));
 }
 
 #[test]
@@ -358,12 +430,17 @@ fn a_recipe_that_changes_while_it_is_read_is_shown_again_and_nothing_is_accepted
     serve(&server, "toyaur", &toy("toyaur", "", ""), "");
     let (mut koema_comp, mut loja, world) = open("aur-mudou", &setup(&server));
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    koema_comp.until(&mut loja, &world.seen, "the files", |s| has(s, "Aceitar a receita e instalar"));
+    koema_comp.until(&mut loja, &world.seen, "the button", ready);
+    open_window(&mut koema_comp, &mut loja, &world, "Instalar");
     // somebody pushes a new recipe while the person reads
     serve_recipe(&server, "toyaur", &toy("toyaur", "# a line that was not here\n", ""), "");
-    click(&mut koema_comp, &mut loja, &world, "button", "Aceitar a receita e instalar");
-    let page = koema_comp.until(&mut loja, &world.seen, "the new one", |s| has(s, "A receita mudou enquanto você lia"));
-    assert!(file_text(&world, &koema_comp.until(&mut loja, &world.seen, "files", |s| s.find("text box", "Arquivo PKGBUILD").is_some()), "PKGBUILD").contains("a line that was not here"), "{}", page.dump());
+    say_yes(&mut koema_comp, &mut loja, &world, "Instalar");
+    // the window comes back with the new recipe and says so
+    let page = koema_comp.until(&mut loja, &world.seen, "the new one", |s| has(&window_of(s), "A receita mudou enquanto você lia"));
+    assert!(window_of(&page).find("button", "Ver a receita").is_some(), "{}", page.dump());
+    world.seen.click(window_of(&page).find("button", "Ver a receita").unwrap());
+    let page = koema_comp.until(&mut loja, &world.seen, "files", |s| s.find("text box", "Arquivo PKGBUILD").is_some());
+    assert!(file_text(&world, &page, "PKGBUILD").contains("a line that was not here"), "{}", page.dump());
     assert!(!record_of(&world, "toyaur").exists(), "nothing is accepted that was not seen");
     assert!(fake(&world).asked().iter().all(|c| c.method != "InstallFiles" && c.method != "InstallPackages"));
     assert!(leftovers(&world).is_empty());
@@ -376,7 +453,7 @@ fn what_was_accepted_is_what_is_built_and_installed_and_the_build_leaves_nothing
     serve(&server, "toyaur", &pkgbuild, "");
     let (mut koema_comp, mut loja, world) = open("aur-instalar", &setup(&server));
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    koema_comp.until(&mut loja, &world.seen, "the review", ready);
     accept(&mut koema_comp, &mut loja, &world);
     // the real call for the file, after the simulation: the password is asked now
     koema_comp.run_until(&mut loja, "the files are installing", |_| running(&world));
@@ -401,7 +478,7 @@ fn what_was_accepted_is_what_is_built_and_installed_and_the_build_leaves_nothing
     assert!(real_calls(&world).is_empty());
     release(&world, &["toyaur"]);
     // the page now says it is installed, with Remover
-    koema_comp.until(&mut loja, &world.seen, "installed", |s| has(s, "toyaur está instalado") && s.find("button", "Remover").is_some());
+    koema_comp.until(&mut loja, &world.seen, "installed", installed_here);
     // the Fila says how it ended, and names no folder of the build
     open_the_fila(&mut koema_comp, &mut loja, &world);
     let page = koema_comp.until(&mut loja, &world.seen, "done", |s| has(s, "toyaur foi instalado"));
@@ -421,7 +498,7 @@ fn updates_that_wait_hold_what_was_built_and_it_goes_on_by_itself_when_they_are_
     fake(&world).change_updates(vec![private_packagekit::Package::new("cantiga", "2.0-1", None)]);
     std::fs::write(ajudante(&world).join("plan-extra"), "cantiga 2.0-1\n").unwrap();
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    koema_comp.until(&mut loja, &world.seen, "the review", ready);
     accept(&mut koema_comp, &mut loja, &world);
     koema_comp.until(&mut loja, &world.seen, "the wait", |s| has(s, "Há 1 atualização do sistema") && s.find("button", "Abrir Atualizações").is_some());
     assert!(real_calls(&world).is_empty() && helper_calls(&world).is_empty());
@@ -434,7 +511,7 @@ fn updates_that_wait_hold_what_was_built_and_it_goes_on_by_itself_when_they_are_
     assert_eq!(leftovers(&world), built);
     assert_eq!(helper_calls(&world).len(), 1);
     release(&world, &["toyaur"]);
-    koema_comp.until(&mut loja, &world.seen, "installed", |s| has(s, "toyaur está instalado"));
+    koema_comp.until(&mut loja, &world.seen, "installed", installed_here);
     assert!(leftovers(&world).is_empty(), "{:?}", leftovers(&world));
 }
 
@@ -444,7 +521,7 @@ fn a_package_that_would_take_an_installed_one_away_is_refused_and_what_came_befo
     serve(&server, "toyaur", &toy("toyaur", "makedepends=(coreutils)\nconflicts=(cantiga)\n", ""), "\tmakedepends = coreutils\n\tconflicts = cantiga");
     let (mut koema_comp, mut loja, world) = open("aur-recusa", &setup(&server));
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar") && has(s, "vai instalar antes: coreutils"));
+    koema_comp.until(&mut loja, &world.seen, "the review", |s| ready(s) && has(s, "vai instalar antes: coreutils"));
     accept(&mut koema_comp, &mut loja, &world);
     koema_comp.run_until(&mut loja, "the repository package installs", |_| fake(&world).updating());
     fake(&world).finish();
@@ -456,7 +533,7 @@ fn a_package_that_would_take_an_installed_one_away_is_refused_and_what_came_befo
     let record = std::fs::read_to_string(record_of(&world, "toyaur").join("record.json")).unwrap();
     assert!(record.contains("\"installed\": false"), "{record}");
     // ... and the request has ended: the button is back without closing its line
-    let page = koema_comp.until(&mut loja, &world.seen, "the button again", |s| s.find("button", "Aceitar a receita e instalar").is_some_and(|b| b.sensitive));
+    let page = koema_comp.until(&mut loja, &world.seen, "the button again", ready);
     assert!(has(&page, "toyaur diz que não convive com cantiga"), "the line stays: {}", page.dump());
 }
 
@@ -467,14 +544,14 @@ fn a_recipe_that_needs_the_internet_to_build_has_it_only_after_a_yes() {
     serve(&server, "toyaur", &toy("toyaur", "", "build() { tail -n +3 /proc/net/dev | grep -qv ' lo:'; }"), "");
     let (mut koema_comp, mut loja, world) = open("aur-internet", &setup(&server));
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    koema_comp.until(&mut loja, &world.seen, "the review", ready);
     accept(&mut koema_comp, &mut loja, &world);
     koema_comp.until(&mut loja, &world.seen, "the question", |s| has(s, "A montagem de toyaur não deu certo sem internet"));
     assert!(helper_calls(&world).is_empty() && leftovers(&world).is_empty());
     click(&mut koema_comp, &mut loja, &world, "button", "Montar com internet");
     koema_comp.run_until(&mut loja, "the file installs", |_| running(&world));
     release(&world, &["toyaur"]);
-    koema_comp.until(&mut loja, &world.seen, "installed", |s| has(s, "toyaur está instalado"));
+    koema_comp.until(&mut loja, &world.seen, "installed", installed_here);
 }
 
 #[test]
@@ -492,7 +569,7 @@ fn cancelar_works_in_each_step_and_nothing_stays_behind() {
         serve(&server, "toyaur", &toy("toyaur", "", function), "");
         let (mut koema_comp, mut loja, world) = open(&format!("aur-cancelar-{step}"), &setup(&server));
         open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-        koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+        koema_comp.until(&mut loja, &world.seen, "the review", ready);
         let asks = ["install", "checking"].contains(&step);
         if asks {
             hold_password(&world);
@@ -511,7 +588,7 @@ fn cancelar_works_in_each_step_and_nothing_stays_behind() {
             assert!(waiting(&world), "the helper is deaf: it is still there");
             let_password_go(&world);
         }
-        let page = koema_comp.until(&mut loja, &world.seen, "cancelled", |s| s.find("button", "Aceitar a receita e instalar").is_some() || has(s, "Foi cancelado"));
+        let page = koema_comp.until(&mut loja, &world.seen, "cancelled", |s| s.find("button", "Instalar").is_some() || has(s, "Foi cancelado"));
         koema_comp.wait(&mut loja, Duration::from_millis(500));
         assert!(!has(&page, "foi instalado"), "{step}: {}", page.dump());
         assert!(leftovers(&world).is_empty(), "{step}: {:?}", leftovers(&world));
@@ -538,7 +615,7 @@ fn closing_the_window_in_the_middle_of_a_build_lets_the_request_end_and_say_so()
     serve(&server, "toyaur", &toy("toyaur", "", "build() { sleep 3; }"), "");
     let (mut koema_comp, mut loja, world) = open("aur-fechar", &Setup { session: true, ..setup(&server) });
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    koema_comp.until(&mut loja, &world.seen, "the review", ready);
     accept(&mut koema_comp, &mut loja, &world);
     koema_comp.until(&mut loja, &world.seen, "building", |s| has(s, "Montando toyaur") || has(s, "Baixando e preparando"));
     close_window(&mut koema_comp, &mut loja);
@@ -571,10 +648,13 @@ fn a_hostile_recipe_is_plain_text_and_a_huge_one_does_not_freeze_the_window() {
     let (mut koema_comp, mut loja, world) = open("aur-hostil", &setup(&server));
     let started = Instant::now();
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    let page = koema_comp.until(&mut loja, &world.seen, "the review", |s| has(s, "Aceitar a receita e instalar"));
+    let page = koema_comp.until(&mut loja, &world.seen, "the review", ready);
     assert!(started.elapsed() < Duration::from_secs(30), "the page took {:?}", started.elapsed());
     // the markup is text everywhere: the maintainer, the file's name, the comment
     assert!(has(&page, "<i>mallory</i>"), "{}", page.dump());
+    open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    world.seen.click(window_of(&koema_comp.read(&mut loja, &world.seen)).find("button", "Ver a receita").unwrap());
+    let page = koema_comp.until(&mut loja, &world.seen, "the files", |s| s.find("text box", "Arquivo PKGBUILD").is_some());
     assert!(page.all("button").iter().any(|b| b.name.starts_with("a<b>b.patch")), "{}", page.dump());
     let text = file_text(&world, &page, "PKGBUILD");
     assert!(text.contains("<b>bold</b> &amp; <span foreground=\"red\">red</span>") && text.contains("⟨U+202E⟩") && text.contains("⟨U+200B⟩") && text.contains('␀') && !text.contains('\0'), "{text}");
@@ -584,6 +664,8 @@ fn a_hostile_recipe_is_plain_text_and_a_huge_one_does_not_freeze_the_window() {
     let page = koema_comp.until(&mut loja, &world.seen, "the huge file", |s| s.find("text box", "Arquivo huge.patch").is_some());
     let shown = world.seen.text(page.find("text box", "Arquivo huge.patch").unwrap());
     assert!(shown.contains("↪ AAAA") && shown.len() >= 1_900_000, "pieces of 300, {} bytes", shown.len());
+    koema_comp.type_key(&mut loja, ESC);
+    koema_comp.until(&mut loja, &world.seen, "the window closed", |s| s.find("dialog", WINDOW).is_none());
     koema_comp.chord(&mut loja, &[ALT, LEFT]);
     koema_comp.until(&mut loja, &world.seen, "back to the results", |s| has(s, "Resultados para"));
     assert_eq!(loja.ended, None);
@@ -607,7 +689,7 @@ fn a_recipe_over_the_limit_is_refused_in_a_line_and_the_window_goes_on() {
     }
     koema_comp.type_key(&mut loja, ENTER);
     let page = koema_comp.until(&mut loja, &world.seen, "the refusal", |s| has(s, "Não consegui abrir a receita"));
-    assert!(page.find("button", "Aceitar a receita e instalar").is_none(), "{}", page.dump());
+    assert!(page.find("button", "Instalar").is_none(), "{}", page.dump());
     assert!(record_of(&world, "toybig").exists().eq(&false));
     click(&mut koema_comp, &mut loja, &world, "button", "Voltar");
     koema_comp.until(&mut loja, &world.seen, "back", |s| has(s, "Resultados para"));
@@ -640,7 +722,7 @@ fn the_dependencies_recipes_are_seen_one_by_one_then_built_in_order_and_what_onl
     assert!(has(&page, "Só servem para montar: coreutils"), "{}", page.dump());
     accept(&mut koema_comp, &mut loja, &world);
     // the dependency's recipe is shown before anything is built or installed
-    let page = koema_comp.until(&mut loja, &world.seen, "the dependency", |s| s.find("heading", "gzip").is_some() && has(s, "Aceitar a receita e instalar"));
+    let page = koema_comp.until(&mut loja, &world.seen, "the dependency", |s| s.find("heading", "gzip").is_some() && ready(s));
     assert!(has(&page, "dependência de toyroot"), "{}", page.dump());
     assert!(real_calls(&world).is_empty() && leftovers(&world).is_empty());
     assert!(record_of(&world, "toyroot").exists() && !record_of(&world, "gzip").exists());
@@ -671,7 +753,7 @@ fn the_dependencies_recipes_are_seen_one_by_one_then_built_in_order_and_what_onl
     fake(&world).finish();
     assert_eq!(real_calls(&world), ["InstallPackages", "RemovePackages"]);
     assert_eq!(helper_calls(&world).len(), 2);
-    koema_comp.until(&mut loja, &world.seen, "installed", |s| has(s, "toyroot está instalado"));
+    koema_comp.until(&mut loja, &world.seen, "installed", installed_here);
     assert!(leftovers(&world).is_empty(), "{:?}", leftovers(&world));
     assert!(record_of(&world, "toyroot").exists() && record_of(&world, "gzip").exists());
 }
@@ -694,15 +776,24 @@ fn what_changed_since_the_recipe_that_was_accepted_is_shown_as_a_difference() {
     let (mut koema_comp, mut loja, world) = open("aur-diferenca", &setup(&server));
     accepted_before(&server, &world, "toyaur", &before);
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    let page = koema_comp.until(&mut loja, &world.seen, "the change", |s| has(s, "O que mudou desde a receita que você aceitou"));
+    koema_comp.until(&mut loja, &world.seen, "the button", ready);
+    // the difference is in the window, not on the page
+    assert!(!has(&koema_comp.read(&mut loja, &world.seen), "O que mudou desde a receita que você aceitou"));
+    let page = open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    assert!(has(&window_of(&page), "O que mudou desde a receita que você aceitou"), "{}", page.dump());
     assert!(has(&page, "A receita aceita era da versão 1-1; esta é da 1-1"), "{}", page.dump());
     let diff = world.seen.text(page.find("text box", "Diferença entre a receita aceita e esta").unwrap_or_else(|| panic!("{}", page.dump())));
     assert!(diff.contains("+# the new line") && diff.contains("--- old/PKGBUILD") && diff.contains("+++ new/PKGBUILD"), "{diff}");
     // the same recipe again: it says so, with no difference to read
+    click(&mut koema_comp, &mut loja, &world, "button", "Cancelar");
+    drop((koema_comp, loja, world));
     serve_recipe(&server, "toyaur", &before, "");
-    click(&mut koema_comp, &mut loja, &world, "button", "Voltar");
+    let (mut koema_comp, mut loja, world) = open("aur-diferenca-igual", &setup(&server));
+    accepted_before(&server, &world, "toyaur", &before);
     open_page(&mut koema_comp, &mut loja, &world, "toyaur");
-    let page = koema_comp.until(&mut loja, &world.seen, "the same", |s| has(s, "Os arquivos da receita são os mesmos"));
+    koema_comp.until(&mut loja, &world.seen, "the button", ready);
+    let page = open_window(&mut koema_comp, &mut loja, &world, "Instalar");
+    assert!(has(&window_of(&page), "Os arquivos da receita são os mesmos"), "{}", page.dump());
     assert!(page.find("text box", "Diferença entre a receita aceita e esta").is_none());
 }
 
@@ -727,7 +818,7 @@ fn an_installed_package_of_the_aur_is_recognised_in_instalados_and_removing_it_f
         koema_comp.type_key(&mut loja, TAB);
     }
     koema_comp.type_key(&mut loja, ENTER);
-    koema_comp.until(&mut loja, &world.seen, "its page", |s| s.find("heading", "toyaur").is_some() && has(s, "toyaur está instalado"));
+    koema_comp.until(&mut loja, &world.seen, "its page", |s| s.find("heading", "toyaur").is_some() && installed_here(s));
     press(&mut koema_comp, &mut loja, &world, "Remover");
     // the question of the repositories' removal, with Cancelar as the default
     let page = koema_comp.until(&mut loja, &world.seen, "the question", |s| has(s, "Remover toyaur?"));
@@ -749,7 +840,7 @@ fn the_option_aur_opens_the_page_with_nothing_accepted_and_with_the_source_off_a
     serve(&server, "toyaur", &toy("toyaur", "", ""), "");
     let args = vec!["--aur".to_owned(), "toyaur".to_owned()];
     let (mut koema_comp, mut loja, world) = open("aur-abrir", &Setup { args: args.clone(), ..setup(&server) });
-    let page = koema_comp.until(&mut loja, &world.seen, "the page", |s| s.find("button", "Aceitar a receita e instalar").is_some());
+    let page = koema_comp.until(&mut loja, &world.seen, "the page", |s| s.find("button", "Instalar").is_some());
     assert!(page.find("heading", "toyaur").is_some(), "{}", page.dump());
     koema_comp.wait(&mut loja, Duration::from_secs(1));
     only_reads(fake(&world));
@@ -758,7 +849,7 @@ fn the_option_aur_opens_the_page_with_nothing_accepted_and_with_the_source_off_a
     let (mut koema_comp, mut loja, world) = open("aur-abrir-desligado", &Setup { files: vec![], args, ..setup(&server) });
     let hits = server.hits().len();
     let card = koema_comp.until(&mut loja, &world.seen, "the card", |s| s.find("heading", "O AUR está desligado").is_some());
-    assert!(card.find("button", "Ver as configurações").is_some() && card.find("button", "Aceitar a receita e instalar").is_none(), "{}", card.dump());
+    assert!(card.find("button", "Ver as configurações").is_some() && card.find("button", "Instalar").is_none(), "{}", card.dump());
     assert_eq!(server.hits().len(), hits);
 }
 
@@ -779,17 +870,21 @@ fn the_page_of_an_installed_package_offers_the_update_after_what_changed_and_onl
         aurcommon::aur(&server, &world.runtime_dir).accept(&aurcommon::simple("toyaur", &toy("toyaur", "", "")), Some("someone"), 1_700_000_000).unwrap();
         aurcommon::aur(&server, &world.runtime_dir).mark_installed("toyaur").unwrap();
         crate::appimages::second_start(&mut koema_comp, &mut loja, &world, &["--aur".to_owned(), "toyaur".to_owned()]);
-        koema_comp.until(&mut loja, &world.seen, "the page", |s| has(s, "toyaur está instalado"));
+        koema_comp.until(&mut loja, &world.seen, "the page", installed_here);
         koema_comp.wait(&mut loja, Duration::from_millis(1500));
         let page = koema_comp.read(&mut loja, &world.seen);
-        assert_eq!(page.find("button", "Aceitar a receita e atualizar").is_some(), newer, "{installed}: {}", page.dump());
+        assert_eq!(page.find("button", "Atualizar").is_some(), newer, "{installed}: {}", page.dump());
         assert_eq!(has(&page, "Há uma versão nova no AUR"), newer, "{installed}");
-        assert!(page.find("button", "Aceitar a receita e instalar").is_none());
+        assert!(page.find("button", "Instalar").is_none());
         if newer {
-            // what changed in the recipe comes first, then the yes
+            // the button is at the top; what changed in the recipe is in the window, with the yes
             let at = |part: &str| page.nodes().iter().position(|n| n.name.contains(part)).unwrap_or_else(|| panic!("{part}: {}", page.dump()));
-            assert!(at("O que mudou desde a receita que você aceitou") < at("Aceitar a receita e atualizar"));
-            assert!(has(&page, "A receita aceita era da versão 1-1; esta é da 2-1."), "{}", page.dump());
+            assert!(at("Atualizar") < at("O que o AUR diz") && !has(&page, "O que mudou desde a receita que você aceitou"), "{}", page.dump());
+            let page = open_window(&mut koema_comp, &mut loja, &world, "Atualizar");
+            let window = window_of(&page);
+            assert!(has(&window, "O que mudou desde a receita que você aceitou") && has(&window, "A receita aceita era da versão 1-1; esta é da 2-1."), "{}", page.dump());
+            assert!(window.find("button", "Atualizar").is_some() && window.find("button", "Cancelar").is_some(), "{}", page.dump());
+            koema_comp.type_key(&mut loja, ESC);
         }
         only_reads(fake(&world));
     }
@@ -826,11 +921,11 @@ fn the_page_of_a_name_that_is_the_systems_says_so_at_the_top_and_has_no_button_t
         koema_comp.until(&mut loja, &world.seen, "the notice", |s| has(s, "bash já está nos repositórios do sistema"));
         koema_comp.wait(&mut loja, Duration::from_millis(1500));
         let page = koema_comp.read(&mut loja, &world.seen);
-        assert!(page.find("button", "Aceitar a receita e instalar").is_none() && page.find("button", "Aceitar a receita e atualizar").is_none(), "{}", page.dump());
+        assert!(page.find("button", "Instalar").is_none() && page.find("button", "Atualizar").is_none(), "{}", page.dump());
         assert!(!has(&page, "Há uma versão nova no AUR"), "{}", page.dump());
-        // the notice comes before the files of the recipe
+        // the notice comes before what the AUR says
         let at = |part: &str| page.nodes().iter().position(|n| n.name.contains(part)).unwrap_or_else(|| panic!("{part}: {}", page.dump()));
-        assert!(at("já está nos repositórios do sistema") < at("Os arquivos da receita"));
+        assert!(at("já está nos repositórios do sistema") < at("O que o AUR diz"));
     }
 }
 

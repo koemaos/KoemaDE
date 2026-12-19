@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: koema\n"
 "Report-Msgid-Bugs-To: koema@localhost\n"
-"POT-Creation-Date: 2026-12-18 03:05-0300\n"
+"POT-Creation-Date: 2026-12-19 02:47-0300\n"
 "PO-Revision-Date: 2026-12-11 12:00+0000\n"
 "Last-Translator: Koema Project\n"
 "Language-Team: Spanish (Latin America)\n"
@@ -715,6 +715,9 @@ msgstr "Restaura la ventana activa."
 
 msgid "Traz de volta a última janela minimizada do monitor."
 msgstr "Recupera la última ventana minimizada del monitor."
+
+msgid "Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela."
+msgstr "Activa o desactiva Mantener encima en la ventana activa: queda delante de las ventanas comunes aunque otra reciba el foco; una ventana en pantalla completa con el foco queda delante de ella."
 
 msgid "Envia a janela ativa ao monitor da esquerda."
 msgstr "Envía la ventana activa al monitor de la izquierda."
@@ -3672,12 +3675,6 @@ msgstr "Pide atención"
 msgid "Devolver as janelas"
 msgstr "Restaurar las ventanas"
 
-msgid "Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela."
-msgstr "Activa o desactiva Mantener encima en la ventana activa: queda delante de las ventanas comunes aunque otra reciba el foco; una ventana en pantalla completa con el foco queda delante de ella."
-
-msgid "Manter a janela por cima"
-msgstr "Mantener la ventana encima"
-
 msgid "Mostrar a área de trabalho"
 msgstr "Mostrar el escritorio"
 
@@ -5302,22 +5299,20 @@ msgstr "{} ya está en los repositorios del sistema. Una receta del AUR no puede
 msgid "A receita mudou enquanto você lia. Esta é a nova: leia outra vez antes de aceitar."
 msgstr "La receta cambió mientras la leía. Esta es la nueva: léala otra vez antes de aceptar."
 
-msgid "Uma receita do AUR é um conjunto de arquivos que qualquer pessoa pode enviar. Ela vai ser executada neste computador para montar o programa, com o seu acesso. Leia antes de aceitar."
-msgstr "Una receta del AUR es un conjunto de archivos que cualquiera puede enviar. Se ejecutará en este equipo para construir el programa, con su acceso. Léala antes de aceptar."
-
-msgid "Os arquivos da receita"
-msgstr "Los archivos de la receta"
-
-#, rust-format
-msgid "Estes arquivos rodam no computador: {}."
-msgstr "Estos archivos se ejecutan en el equipo: {}."
-
-#, rust-format
-msgid "Os arquivos do programa vêm de: {}."
-msgstr "Los archivos del programa vienen de: {}."
-
 msgid "AUR, receita da comunidade"
 msgstr "AUR, receta de la comunidad"
+
+msgid "Ao aceitar, você diz que quer montar este programa neste computador. A senha de administrador será pedida na hora de instalar."
+msgstr "Al aceptar, dices que quieres compilar este programa en este equipo. La contraseña de administrador se pedirá a la hora de instalar."
+
+msgid "Ver a receita"
+msgstr "Ver la receta"
+
+msgid "Mostra os arquivos da receita, um por um."
+msgstr "Muestra los archivos de la receta, uno por uno."
+
+msgid "Receita da comunidade (AUR)"
+msgstr "Receta de la comunidad (AUR)"
 
 #, rust-format
 msgid "Este pacote é uma dependência de {name}. Falta ver só esta receita. Depois de aceitar, a Loja segue."
@@ -5346,6 +5341,17 @@ msgstr "Desactualizado"
 #, rust-format
 msgid "Marcado em {}"
 msgstr "Marcado el {}"
+
+msgid "Os arquivos da receita"
+msgstr "Los archivos de la receta"
+
+#, rust-format
+msgid "Estes arquivos rodam no computador: {}."
+msgstr "Estos archivos se ejecutan en el equipo: {}."
+
+#, rust-format
+msgid "Os arquivos do programa vêm de: {}."
+msgstr "Los archivos del programa vienen de: {}."
 
 msgid "O que a leitura automática achou"
 msgstr "Lo que encontró la lectura automática"
@@ -5425,21 +5431,8 @@ msgid "Não consegui ver do que ele precisa: {}"
 msgstr "No pude ver lo que necesita: {}"
 
 #, rust-format
-msgid "{} está instalado."
-msgstr "{} está instalado."
-
-msgid "Aceitar a receita e instalar"
-msgstr "Aceptar la receta e instalar"
-
-msgid "Ao aceitar, você diz que leu estes arquivos e que quer montar este programa neste computador. A senha de administrador será pedida na hora de instalar."
-msgstr "Al aceptar, usted dice que leyó estos archivos y que quiere construir este programa en este equipo. La contraseña de administrador se pedirá al instalar."
-
-#, rust-format
-msgid "Há uma versão nova no AUR: a instalada é {old} e a receita é {new}. Leia acima o que mudou na receita e, se concordar, aceite para atualizar."
-msgstr "Hay una versión nueva en el AUR: la instalada es {old} y la receta es {new}. Lea arriba qué cambió en la receta y, si está de acuerdo, acepte para actualizar."
-
-msgid "Aceitar a receita e atualizar"
-msgstr "Aceptar la receta y actualizar"
+msgid "Há uma versão nova no AUR: a instalada é {old} e a receita é {new}."
+msgstr "Hay una versión nueva en el AUR: la instalada es {old} y la receta es {new}."
 
 msgid "AUR"
 msgstr "AUR"
@@ -8200,6 +8193,9 @@ msgstr "Restaurar la ventana"
 
 msgid "Trazer de volta a janela minimizada"
 msgstr "Traer de vuelta la ventana minimizada"
+
+msgid "Manter a janela por cima"
+msgstr "Mantener la ventana encima"
 
 msgid "Alternar entre as janelas"
 msgstr "Alternar entre las ventanas"

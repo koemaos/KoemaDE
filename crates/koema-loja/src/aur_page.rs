@@ -1,8 +1,9 @@
-//! The page of an AUR package: what the AUR says of it, the recipe in sight before anything is built
-//! (every file as plain text, the hidden characters shown by the library's marks and never
-//! interpreted), what the checker found, what changed since the recipe the person accepted, and the
-//! one button that accepts exactly what was seen. Then the dependencies' recipes are shown the same
-//! way, one by one, and only then the Fila builds and installs.
+//! The page of an AUR package: what the AUR says of it and, at the top where every package page has
+//! it, the one button. The button opens one window of the Loja ("Receita da comunidade (AUR)"): what
+//! the checker found, what changed since the recipe the person accepted, a "Ver a receita" that shows
+//! every file as plain text (the hidden characters shown by the library's marks and never
+//! interpreted), and the "Instalar" that accepts exactly what was seen. Then the dependencies' recipes
+//! are shown the same way, one by one, and only then the Fila builds and installs.
 
 use std::{cell::RefCell, collections::HashMap, rc::{Rc, Weak}};
 
@@ -57,6 +58,7 @@ struct Ctx {
     loja: Weak<Loja>,
     info: AurPackage,
     recipe: Rc<Recipe>,
+    review: Rc<Review>,
     system: bool,
     /// Where what went wrong, or what to choose, is said.
     alerts: gtk::Box,
@@ -114,11 +116,19 @@ impl Loja {
         let Reviewed { info, recipe, review, system } = reviewed;
         let system = system || self.protection.borrow().can_remove(&info.name) == Some(false);
         let recipe = Rc::new(recipe);
-        let ctx = Rc::new(Ctx { loja: Rc::downgrade(self), info: info.clone(), recipe: recipe.clone(), system, alerts: gtk::Box::new(gtk::Orientation::Vertical, 8) });
+        let ctx = Rc::new(Ctx {
+            loja: Rc::downgrade(self),
+            info: info.clone(),
+            recipe: recipe.clone(),
+            review: Rc::new(review),
+            system,
+            alerts: gtk::Box::new(gtk::Orientation::Vertical, 8),
+        });
         clear(&ctx);
-        body.append(&self.aur_head(&info));
-        // the Fila's line goes under the head, where it is seen without scrolling
-        let (accept, slot) = (gtk::Box::new(gtk::Orientation::Vertical, 8), gtk::Box::new(gtk::Orientation::Vertical, 0));
+        // the button is at the head, where every package page has it; the Fila's line goes under it
+        let (head, action) = self.aur_head(&info);
+        body.append(&head);
+        let slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
         if system {
             body.append(&text(
                 &gettext("{} já está nos repositórios do sistema. Uma receita do AUR não pode tomar o lugar dele, e por isso a Loja não oferece instalar esta.")
@@ -128,48 +138,32 @@ impl Loja {
         }
         body.append(&slot);
         body.append(&ctx.alerts);
-        if CHANGED.with(|changed| changed.borrow_mut().take()).is_some_and(|name| name == info.name) {
+        let changed = CHANGED.with(|changed| changed.borrow_mut().take()).is_some_and(|name| name == info.name);
+        if changed {
             alert(&ctx, &gettext("A receita mudou enquanto você lia. Esta é a nova: leia outra vez antes de aceitar."));
         }
         if let Some(banner) = banner(&info.name) {
             body.append(&banner);
         }
         body.append(&facts(&info));
-        body.append(&text(
-            &gettext(
-                "Uma receita do AUR é um conjunto de arquivos que qualquer pessoa pode enviar. Ela vai ser executada neste computador \
-                 para montar o programa, com o seu acesso. Leia antes de aceitar.",
-            ),
-            &["description-text"],
-        ));
-        let files = Rc::new(RefCell::new(HashMap::new()));
-        body.append(&findings(&review, &files));
-        if let Some(change) = changes(&review) {
-            body.append(&change);
-        }
-        let (section, group) = layout::section(&gettext("Os arquivos da receita"));
-        let runs: Vec<String> = review.runs.iter().map(|name| visible(name)).collect();
-        if !runs.is_empty() {
-            group.append(&paragraph(&gettext("Estes arquivos rodam no computador: {}.").replace("{}", &runs.join(", "))));
-        }
-        if !review.hosts.is_empty() {
-            let hosts: Vec<String> = review.hosts.iter().map(|host| visible(host)).collect();
-            group.append(&paragraph(&gettext("Os arquivos do programa vêm de: {}.").replace("{}", &hosts.join(", "))));
-        }
-        for (at, file) in recipe.files.iter().enumerate() {
-            group.append(&file_view(file, at < 2 || runs.contains(&visible(&file.name)), &files));
-        }
-        body.append(&section);
         let needs = gtk::Box::new(gtk::Orientation::Vertical, 8);
         body.append(&needs);
         self.fill_needs(&needs, &ctx);
-        body.append(&accept);
-        self.watch_actions(&ctx, &accept, &slot);
+        self.watch_actions(&ctx, &action, &slot);
+        // the recipe changed under the person's eyes: the window comes back, saying so
+        if changed && !system {
+            let said = gettext("A receita mudou enquanto você lia. Esta é a nova: leia outra vez antes de aceitar.");
+            self.open_recipe(&ctx, &gettext("Instalar"), Some(said));
+        }
     }
 
-    /// The top: the name and version, the badge of the Fonte and the state of the package.
-    fn aur_head(self: &Rc<Self>, info: &AurPackage) -> gtk::Widget {
+    /// The top: the name and version, the badge of the Fonte and the state of the package, and the
+    /// buttons (the second thing returned) at its right, as on the other pages.
+    fn aur_head(self: &Rc<Self>, info: &AurPackage) -> (gtk::Widget, gtk::Box) {
+        let head = gtk::Box::new(gtk::Orientation::Horizontal, 24);
         let words = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        words.set_hexpand(true);
+        words.set_valign(gtk::Align::Center);
         let title = text(&visible(&info.name), &["page-title"]);
         title.set_accessible_role(gtk::AccessibleRole::Heading);
         words.append(&title);
@@ -180,7 +174,80 @@ impl Loja {
         badges.append(&tag(&info.version, &["card-badge"]));
         badges.append(&self.badge(&info.name));
         words.append(&badges);
-        words.upcast()
+        head.append(&words);
+        let action = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        action.set_valign(gtk::Align::Center);
+        head.append(&action);
+        (head.upcast(), action)
+    }
+
+    /// The window of the recipe: the sentence of what accepting means, what the checker found, what
+    /// changed, "Ver a receita" with the files, and Cancelar or `yes`. `yes` goes on as the accept
+    /// button of the page did: the recipe is fetched again and must be exactly this one.
+    fn open_recipe(self: &Rc<Self>, ctx: &Rc<Ctx>, yes: &str, notice: Option<String>) {
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        if let Some(notice) = notice {
+            content.append(&text(&notice, &["page-notice"]));
+        }
+        content.append(&text(
+            &gettext("Ao aceitar, você diz que quer montar este programa neste computador. A senha de administrador será pedida na hora de instalar."),
+            &["description-text"],
+        ));
+        // the files are put together when first asked for, by the button or by a finding's line
+        let files = Rc::new(RefCell::new(HashMap::new()));
+        let recipe = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        recipe.set_visible(false);
+        let reveal: Rc<dyn Fn()> = {
+            let (recipe_box, files, ctx) = (recipe.clone(), files.clone(), ctx.clone());
+            Rc::new(move || {
+                if recipe_box.first_child().is_none() {
+                    recipe_box.append(&recipe_files(&ctx.review, &ctx.recipe, &files));
+                }
+                recipe_box.set_visible(true);
+            })
+        };
+        // an update: what changed comes first, it is what the person came to see
+        if let Some(change) = changes(&ctx.review) {
+            content.append(&change);
+        }
+        content.append(&findings(&ctx.review, &files, &reveal));
+        let see = gtk::Button::with_label(&gettext("Ver a receita"));
+        see.set_halign(gtk::Align::Start);
+        see.update_property(&[gtk::accessible::Property::Description(&gettext("Mostra os arquivos da receita, um por um."))]);
+        see.update_state(&[gtk::accessible::State::Expanded(Some(false))]);
+        {
+            let (recipe, reveal) = (recipe.clone(), reveal.clone());
+            see.connect_clicked(move |see| {
+                let open = !recipe.is_visible();
+                if open {
+                    reveal();
+                } else {
+                    recipe.set_visible(false);
+                }
+                see.update_state(&[gtk::accessible::State::Expanded(Some(open))]);
+            });
+        }
+        content.append(&see);
+        content.append(&recipe);
+        let scroll = gtk::ScrolledWindow::builder()
+            .child(&content)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(480)
+            .build();
+        let go = {
+            let ctx = ctx.clone();
+            crate::sheet::Choice::yes(yes, move || {
+                let ctx = ctx.clone();
+                glib::spawn_future_local(async move { accept_and_go(ctx).await });
+            })
+        };
+        let choices = vec![go, crate::sheet::Choice::new(&gettext("Cancelar"), || {})];
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        body.append(&scroll);
+        if let Some(card) = self.open_card(&gettext("Receita da comunidade (AUR)"), &body, choices) {
+            card.ready();
+        }
     }
 }
 
@@ -243,8 +310,25 @@ fn facts(info: &AurPackage) -> gtk::Widget {
     section.upcast()
 }
 
+/// The files of the recipe: which ones run, where the sources come from, and each file folded.
+fn recipe_files(review: &Review, recipe: &Recipe, files: &Rc<RefCell<HashMap<String, FileView>>>) -> gtk::Widget {
+    let (section, group) = layout::section(&gettext("Os arquivos da receita"));
+    let runs: Vec<String> = review.runs.iter().map(|name| visible(name)).collect();
+    if !runs.is_empty() {
+        group.append(&paragraph(&gettext("Estes arquivos rodam no computador: {}.").replace("{}", &runs.join(", "))));
+    }
+    if !review.hosts.is_empty() {
+        let hosts: Vec<String> = review.hosts.iter().map(|host| visible(host)).collect();
+        group.append(&paragraph(&gettext("Os arquivos do programa vêm de: {}.").replace("{}", &hosts.join(", "))));
+    }
+    for (at, file) in recipe.files.iter().enumerate() {
+        group.append(&file_view(file, at < 2 || runs.contains(&visible(&file.name)), files));
+    }
+    section.upcast()
+}
+
 /// What the checker found, most serious first, with the caveat; each finding leads to its line.
-fn findings(review: &Review, files: &Rc<RefCell<HashMap<String, FileView>>>) -> gtk::Widget {
+fn findings(review: &Review, files: &Rc<RefCell<HashMap<String, FileView>>>, reveal: &Rc<dyn Fn()>) -> gtk::Widget {
     let (section, group) = layout::section(&gettext("O que a leitura automática achou"));
     let count = review.findings.len() as u32;
     let said = match count {
@@ -281,11 +365,16 @@ fn findings(review: &Review, files: &Rc<RefCell<HashMap<String, FileView>>>) -> 
             let go = gtk::Button::with_label(&gettext("Ver a linha"));
             go.set_valign(gtk::Align::Center);
             go.update_property(&[gtk::accessible::Property::Label(&gettext("Ver a linha de: {}").replace("{}", &finding.title))]);
-            let (files, file, number) = (files.clone(), finding.file.clone(), finding.line);
+            let (files, reveal, file, number) = (files.clone(), reveal.clone(), finding.file.clone(), finding.line);
             go.connect_clicked(move |_| {
-                if let Some(view) = files.borrow().get(&file) {
-                    view.show_line(number);
-                }
+                reveal();
+                // the files were just shown: the line is looked for once they are on the screen
+                let (files, file) = (files.clone(), file.clone());
+                glib::idle_add_local_once(move || {
+                    if let Some(view) = files.borrow().get(&file) {
+                        view.show_line(number);
+                    }
+                });
             });
             line.end.append(&go);
         }
@@ -488,20 +577,21 @@ impl Loja {
         }
     }
 
-    /// The buttons that follow the Fila and PackageKit: accept, or the line of the Fila, or remove.
-    fn watch_actions(self: &Rc<Self>, ctx: &Rc<Ctx>, accept: &gtk::Box, slot: &gtk::Box) {
+    /// The buttons that follow the Fila and PackageKit: Instalar (which opens the window of the recipe),
+    /// or the line of the Fila, or Atualizar and Remover.
+    fn watch_actions(self: &Rc<Self>, ctx: &Rc<Ctx>, action: &gtk::Box, slot: &gtk::Box) {
         let built = Rc::new(RefCell::new(String::new()));
-        let (ctx, accept, slot) = (ctx.clone(), accept.downgrade(), slot.downgrade());
+        let (ctx, action, slot) = (ctx.clone(), action.downgrade(), slot.downgrade());
         let fill = move || -> bool {
-            let (Some(loja), Some(accept), Some(slot)) = (ctx.loja.upgrade(), accept.upgrade(), slot.upgrade()) else { return false };
-            loja.fill_aur_actions(&ctx, &accept, &slot, &built);
+            let (Some(loja), Some(action), Some(slot)) = (ctx.loja.upgrade(), action.upgrade(), slot.upgrade()) else { return false };
+            loja.fill_aur_actions(&ctx, &action, &slot, &built);
             true
         };
         fill();
         self.watch_page(fill);
     }
 
-    fn fill_aur_actions(self: &Rc<Self>, ctx: &Rc<Ctx>, accept: &gtk::Box, slot: &gtk::Box, built: &RefCell<String>) {
+    fn fill_aur_actions(self: &Rc<Self>, ctx: &Rc<Ctx>, action: &gtk::Box, slot: &gtk::Box, built: &RefCell<String>) {
         let name = ctx.info.name.clone();
         let pending = self.queue.of(&key(&name)).filter(|task| task.state().active() || matches!(task.state(), State::Failed { .. }));
         let installed = match &*self.packages.borrow() {
@@ -517,13 +607,14 @@ impl Loja {
             return;
         }
         *built.borrow_mut() = state;
-        let had_focus = accept.focus_child().is_some() || slot.focus_child().is_some();
-        for parent in [accept, slot] {
+        let had_focus = action.focus_child().is_some() || slot.focus_child().is_some();
+        for parent in [action, slot] {
             while let Some(child) = parent.first_child() {
                 parent.remove(&child);
             }
         }
         slot.set_visible(pending.is_some());
+        action.set_visible(!busy);
         if let Some(task) = pending {
             let card = layout::Group::new();
             card.append(&self.task_line(&task, had_focus));
@@ -534,52 +625,43 @@ impl Loja {
         }
         match installed {
             Some(true) => {
-                accept.append(&paragraph(&gettext("{} está instalado.").replace("{}", &visible(&name))));
-                // a newer recipe: what changed is above, then the yes
-                let update = gtk::Box::new(gtk::Orientation::Vertical, 8);
-                accept.append(&update);
+                // a newer recipe: the window shows what changed, then the yes
                 if let Some(have) = self.installed_name(&name).filter(|_| !ctx.system) {
-                    self.offer_update(ctx, &update, have.version);
+                    self.offer_update(ctx, action, have.version);
                 }
                 if self.protection.borrow().can_remove(&name) == Some(true) {
                     let remove = gtk::Button::with_label(&gettext("Remover"));
-                    remove.set_halign(gtk::Align::Start);
                     let ctx = ctx.clone();
                     remove.connect_clicked(move |_| {
                         if let Some(loja) = ctx.loja.upgrade() {
                             loja.aur_remove(&ctx.info.name);
                         }
                     });
-                    accept.append(&remove);
+                    action.append(&remove);
                 }
             }
             // the name is the system's: nothing to accept
             Some(false) | None if ctx.system => {}
             Some(false) | None => {
-                let go = gtk::Button::with_label(&gettext("Aceitar a receita e instalar"));
+                let go = gtk::Button::with_label(&gettext("Instalar"));
                 go.add_css_class("primary");
-                go.set_halign(gtk::Align::Start);
                 go.set_sensitive(installed.is_some());
                 let ctx = ctx.clone();
                 go.connect_clicked(move |button| {
-                    button.set_sensitive(false);
-                    let ctx = ctx.clone();
-                    glib::spawn_future_local(async move { accept_and_go(ctx).await });
+                    // the keyboard is on the button, whatever pressed it: it comes back here
+                    button.grab_focus();
+                    if let Some(loja) = ctx.loja.upgrade() {
+                        loja.open_recipe(&ctx, &gettext("Instalar"), None);
+                    }
                 });
-                // the words and the button are one question for a screen reader
-                let said = gettext("Ao aceitar, você diz que leu estes arquivos e que quer montar este programa neste computador. A senha de administrador será pedida na hora de instalar.");
-                let question = gtk::Box::new(gtk::Orientation::Vertical, 8);
-                crate::sheet::as_question(&question, &said, &[]);
-                question.append(&text(&said, &["card-description"]));
-                question.append(&go);
-                accept.append(&question);
+                action.append(&go);
             }
         }
         if had_focus {
-            let weak = accept.downgrade();
+            let weak = action.downgrade();
             glib::idle_add_local_once(move || {
-                if let Some(accept) = weak.upgrade() {
-                    if let Some(button) = crate::sheet::last_button(accept.upcast_ref()) {
+                if let Some(action) = weak.upgrade() {
+                    if let Some(button) = crate::sheet::last_button(action.upcast_ref()) {
                         button.grab_focus();
                     }
                 }
@@ -588,30 +670,32 @@ impl Loja {
     }
 
     /// When the recipe on the page has a newer version than the installed `have` (compared as pacman
-    /// does, off the main loop), says so and offers the same yes as a first installation.
-    fn offer_update(self: &Rc<Self>, ctx: &Rc<Ctx>, slot: &gtk::Box, have: String) {
+    /// does, off the main loop), puts "Atualizar" first among the buttons: it opens the same window.
+    fn offer_update(self: &Rc<Self>, ctx: &Rc<Ctx>, action: &gtk::Box, have: String) {
         let (version, cancel) = (ctx.info.version.clone(), self.page.borrow().clone());
-        let (ctx, slot) = (ctx.clone(), slot.clone());
+        let (ctx, action) = (ctx.clone(), action.clone());
         glib::spawn_future_local(async move {
             let (new, old) = (version.clone(), have.clone());
             let order = gio::spawn_blocking(move || koema_aur::updates::vercmp(&new, &old)).await;
             if cancel.is_cancelled() || !matches!(order, Ok(Ok(std::cmp::Ordering::Greater))) {
                 return;
             }
-            slot.append(&paragraph(
-                &gettext("Há uma versão nova no AUR: a instalada é {old} e a receita é {new}. Leia acima o que mudou na receita e, se concordar, aceite para atualizar.")
-                    .replace("{old}", &visible(&have))
-                    .replace("{new}", &visible(&version)),
-            ));
-            let go = gtk::Button::with_label(&gettext("Aceitar a receita e atualizar"));
+            let go = gtk::Button::with_label(&gettext("Atualizar"));
             go.add_css_class("primary");
-            go.set_halign(gtk::Align::Start);
+            let note = gettext("Há uma versão nova no AUR: a instalada é {old} e a receita é {new}.").replace("{old}", &visible(&have)).replace("{new}", &visible(&version));
+            go.update_property(&[gtk::accessible::Property::Description(&note)]);
             go.connect_clicked(move |button| {
-                button.set_sensitive(false);
-                let ctx = ctx.clone();
-                glib::spawn_future_local(async move { accept_and_go(ctx).await });
+                button.grab_focus();
+                if let Some(loja) = ctx.loja.upgrade() {
+                    loja.open_recipe(&ctx, &gettext("Atualizar"), None);
+                }
             });
-            slot.append(&go);
+            action.prepend(&go);
+            let note = text(&note, &["card-description"]);
+            note.set_max_width_chars(30);
+            note.set_xalign(0.5);
+            note.set_justify(gtk::Justification::Center);
+            action.insert_child_after(&note, Some(&go));
         });
     }
 
