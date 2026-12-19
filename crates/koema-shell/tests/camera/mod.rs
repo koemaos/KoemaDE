@@ -12,7 +12,7 @@ use smithay::{
         allocator::Fourcc,
         egl::{EGLContext, EGLDevice, EGLDisplay},
         renderer::{
-            Bind, ExportMem, Offscreen,
+            Bind, ExportMem, Offscreen, Renderer,
             damage::OutputDamageTracker,
             gles::{GlesRenderer, GlesTexture},
         },
@@ -23,12 +23,19 @@ use smithay::{
 
 /// A renderer on Mesa's software EGL device, as Koema Comp's tests draw with.
 pub fn software_renderer() -> GlesRenderer {
-    let device = EGLDevice::enumerate()
-        .unwrap()
-        .find(|device| device.is_software())
-        .expect("no Mesa software EGL device (EGL_MESA_device_software); install mesa");
-    let display = unsafe { EGLDisplay::new(device) }.unwrap();
-    unsafe { GlesRenderer::new(EGLContext::new(&display).unwrap()) }.unwrap()
+    // The renderers of the process share the one EGLDisplay of the software device, which runs
+    // eglTerminate when its last handle drops: the process keeps one for good, and opens one
+    // context at a time.
+    static DISPLAY: std::sync::Mutex<Option<EGLDisplay>> = std::sync::Mutex::new(None);
+    let mut kept = DISPLAY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let display = kept.get_or_insert_with(|| {
+        let device = EGLDevice::enumerate()
+            .unwrap()
+            .find(|device| device.is_software())
+            .expect("no Mesa software EGL device (EGL_MESA_device_software); install mesa");
+        unsafe { EGLDisplay::new(device) }.unwrap()
+    });
+    unsafe { GlesRenderer::new(EGLContext::new(display).unwrap()) }.unwrap()
 }
 
 /// `output`'s pixels in `framebuffer`, RGBA, row by row.
@@ -42,7 +49,13 @@ fn pixels(
     let mapping = renderer
         .copy_framebuffer(framebuffer, rect, Fourcc::Abgr8888)
         .unwrap();
-    renderer.map_texture(&mapping).unwrap().to_vec()
+    let pixels = renderer.map_texture(&mapping).unwrap().to_vec();
+    drop(mapping);
+    // the buffer of a reading is deleted when the renderer next finishes a frame: a screen that has
+    // not changed draws none, and a test reading it over and over (a film, a ring watched for 9 s)
+    // would keep one buffer of the whole monitor for each reading
+    renderer.cleanup_texture_cache().unwrap();
+    pixels
 }
 
 /// Saves `rgba`, of `size`, as a PNG at `path`.

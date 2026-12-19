@@ -286,6 +286,7 @@ impl Editor {
             .min_content_height(72)
             .max_content_height(72)
             .hscrollbar_policy(gtk::PolicyType::Never)
+            .focusable(false)
             .build();
         notes_scroll.add_css_class("calendar-notes-box");
         grid.attach(&notes_scroll, 1, 7, 1, 1);
@@ -294,6 +295,7 @@ impl Editor {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
             .max_content_height(FIELDS_HEIGHT)
+            .focusable(false)
             .build();
         root.append(&fields);
 

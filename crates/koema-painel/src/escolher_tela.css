@@ -1,0 +1,49 @@
+/* The window that asks what to share: the Painel's palette, its card and its segmented choice.
+ * Every selector starts at the window's class. */
+
+.koema-painel .chooser {
+  padding: 24px;
+}
+
+.koema-painel .chooser .ask {
+  font-weight: 600;
+}
+
+.koema-painel .chooser list {
+  background: none;
+}
+
+.koema-painel .chooser list row {
+  padding: 8px 12px;
+  margin: 1px 4px;
+  border-radius: 8px;
+  transition: background 83ms cubic-bezier(0, 0, 0, 1);
+}
+
+.koema-painel .chooser list row:hover {
+  background: alpha(@koema_text, 0.06);
+}
+
+/* the one chosen: a soft fill and a bar of the accent at the left, as the sidebar's page */
+.koema-painel .chooser list row:selected {
+  background-color: alpha(@koema_text, 0.09);
+  background-image: linear-gradient(@koema_accent, @koema_accent);
+  background-repeat: no-repeat;
+  background-size: 3px 16px;
+  background-position: 0 50%;
+  color: @koema_text;
+}
+
+.koema-painel .chooser list row:focus-visible {
+  outline-offset: -2px;
+}
+
+.koema-painel .chooser .section-title {
+  margin: 8px 16px 4px;
+  color: @koema_dimmed;
+}
+
+.koema-painel .chooser .detail {
+  color: @koema_dimmed;
+  font-size: 12px;
+}

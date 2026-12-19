@@ -55,6 +55,7 @@ impl Volumes {
                 .hscrollbar_policy(gtk::PolicyType::Never)
                 .propagate_natural_height(true)
                 .kinetic_scrolling(false)
+                .focusable(false)
                 .build(),
         );
         // out of what scrolls: the way to the page of the sound settings is always there
@@ -652,6 +653,7 @@ impl Apps {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
             .max_content_height(MAX_APPS_HEIGHT)
+            .focusable(false)
             .build();
         scroll.add_css_class("volume-apps");
         let none = nothing(&gettext("Nenhum aplicativo tocando"));

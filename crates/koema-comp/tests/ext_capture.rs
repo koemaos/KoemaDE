@@ -4,6 +4,8 @@
 //! one when the screen changed (none, and no redraw, with the screen at rest).
 
 mod common;
+#[path = "ext_capture/windows.rs"]
+mod windows;
 
 use std::{
     io::{Read, Seek},
@@ -168,7 +170,9 @@ fn ask(
     (told, frame)
 }
 
+/// A redraw check, a pace (30 a second) after the last, so that a frame asked for is due.
 fn draw(koema_comp: &mut Headless) -> Vec<u8> {
+    std::thread::sleep(std::time::Duration::from_millis(40));
     render(
         koema_comp,
         &mut BackgroundEffects::default(),
@@ -208,11 +212,13 @@ const W: u32 = OUTPUT_SIZE.0 as u32;
 const H: u32 = OUTPUT_SIZE.1 as u32;
 
 #[test]
-fn only_a_client_marked_for_it_is_offered_the_protocols_and_never_a_window_source() {
+fn only_a_client_marked_for_it_is_offered_the_protocols() {
     let mut koema_comp = Headless::new();
     let ext = [
         "ext_image_copy_capture_manager_v1",
         "ext_output_image_capture_source_manager_v1",
+        "ext_foreign_toplevel_list_v1",
+        "ext_foreign_toplevel_image_capture_source_manager_v1",
     ];
     let normal = koema_comp.connect();
     let shell = koema_comp.connect_shell();
@@ -225,11 +231,6 @@ fn only_a_client_marked_for_it_is_offered_the_protocols_and_never_a_window_sourc
     }
     let marked = portal(&mut koema_comp);
     assert!(ext.iter().all(|name| marked.global_names().contains(name)));
-    assert!(
-        !marked
-            .global_names()
-            .contains(&"ext_foreign_toplevel_image_capture_source_manager_v1")
-    );
 }
 
 #[test]
@@ -336,6 +337,8 @@ impl Screen {
     /// drew anything.
     fn check(&mut self, koema_comp: &mut Headless) -> bool {
         use smithay::backend::renderer::Bind;
+        // a pace (30 a second) after the last, so that a frame asked for is due
+        std::thread::sleep(std::time::Duration::from_millis(40));
         let mut framebuffer = self.renderer.bind(&mut self.texture).unwrap();
         let damage = self
             .effects

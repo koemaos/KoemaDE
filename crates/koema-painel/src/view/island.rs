@@ -111,6 +111,7 @@ impl Input {
         input.top.append(&input.preview.root);
         input.top.append(&input.gallery.reason);
         input.top.append(&input.gallery.root);
+        input.top.append(&super::media_options::section());
         input.build_gallery();
         input
             .new_name

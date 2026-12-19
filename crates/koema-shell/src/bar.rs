@@ -8,6 +8,7 @@ mod bluetooth;
 mod brightness;
 mod calendar;
 mod caps_lock_feedback;
+mod capture_bar;
 mod card;
 mod clock;
 pub mod island_keys;
@@ -24,6 +25,7 @@ mod preview;
 mod privacy;
 mod quick_row;
 mod quick_settings;
+mod recording;
 mod screenshots;
 mod sharing;
 mod start_menu;
@@ -290,6 +292,8 @@ impl Sources {
             tiling_feedback::follow(koema_comp);
             // and when Caps Lock does
             caps_lock_feedback::follow(koema_comp);
+            // the capture bar Koema Comp asks for
+            capture_bar::follow(koema_comp);
             // the screenshots Koema Comp takes, told as an aviso
             if let Some(bus) = &bus {
                 screenshots::follow(koema_comp, bus);
@@ -555,6 +559,8 @@ pub fn fill(bar: &gtk::Box, sources: &Sources, monitor: &gtk::gdk::Monitor) {
         (&sources.koema_comp, zones.end_widget().and_downcast::<gtk::Box>())
     {
         right.prepend(&sharing::view(koema_comp, monitor, &sources.privacies));
+        // and the sign of a recording of the screen, before it
+        right.prepend(&recording::view(koema_comp));
     }
     bar.append(&zones);
     sources.panels.closed_by_presses_on(bar);

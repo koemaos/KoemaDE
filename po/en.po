@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: koema\n"
 "Report-Msgid-Bugs-To: koema@localhost\n"
-"POT-Creation-Date: 2026-12-17 17:37-0300\n"
+"POT-Creation-Date: 2026-12-18 03:05-0300\n"
 "PO-Revision-Date: 2026-12-11 12:00+0000\n"
 "Last-Translator: Koema Project\n"
 "Language-Team: English\n"
@@ -157,6 +157,19 @@ msgstr "Koema Comp: no query channel, so Settings will not know about monitors a
 msgid "a variável XDG_RUNTIME_DIR não existe"
 msgstr "the XDG_RUNTIME_DIR variable does not exist"
 
+msgid "Gravações de tela"
+msgstr "Screen recordings"
+
+msgid "Gravação de tela"
+msgstr "Screen recording"
+
+#, rust-format
+msgid "Gravação de tela de {}"
+msgstr "Screen recording from {}"
+
+msgid "Vídeos"
+msgstr "Videos"
+
 #, rust-format
 msgid "Koema Comp: o Gênio não compilou; as janelas encolhem ao minimizar ({error})"
 msgstr "Koema Comp: Genie did not compile; windows shrink when minimized ({error})"
@@ -260,20 +273,14 @@ msgstr "no monitor connected to the graphics card {card}."
 msgid "Koema Comp: não foi possível ir para o TTY {vt} ({error})"
 msgstr "Koema Comp: could not switch to TTY {vt} ({error})"
 
-msgid "Koema Comp: sincronia explícita desligada por KOEMA_COMP_NO_EXPLICIT_SYNC; ela não é oferecida"
-msgstr "Koema Comp: explicit sync turned off by KOEMA_COMP_NO_EXPLICIT_SYNC; it is not offered"
-
 msgid "Koema Comp: tela cheia direta ligada por KOEMA_COMP_DIRECT_SCANOUT; só o plano primário é usado"
 msgstr "Koema Comp: direct full screen turned on by KOEMA_COMP_DIRECT_SCANOUT; only the primary plane is used"
 
 msgid "Koema Comp: KOEMA_COMP_DIRECT_SCANOUT sem efeito: a placa de vídeo não tem nó de renderização"
 msgstr "Koema Comp: KOEMA_COMP_DIRECT_SCANOUT has no effect: the video card has no render node"
 
-msgid "Koema Comp: o monitor {monitor} passou a mostrar a janela direto, sem compor o quadro"
-msgstr "Koema Comp: monitor {monitor} now shows the window directly, with no frame composed"
-
-msgid "Koema Comp: o monitor {monitor} voltou ao desenho comum"
-msgstr "Koema Comp: monitor {monitor} is back to the common drawing"
+msgid "Koema Comp: sincronia explícita desligada por KOEMA_COMP_NO_EXPLICIT_SYNC; ela não é oferecida"
+msgstr "Koema Comp: explicit sync turned off by KOEMA_COMP_NO_EXPLICIT_SYNC; it is not offered"
 
 msgid "Koema Comp: sincronia explícita (linux-drm-syncobj) oferecida aos aplicativos"
 msgstr "Koema Comp: explicit sync (linux-drm-syncobj) offered to the apps"
@@ -329,6 +336,14 @@ msgstr "Koema Comp: the graphics card does not give the vblank time on the monot
 #, rust-format
 msgid "Koema Comp: o quadro não chegou ao monitor ({error})"
 msgstr "Koema Comp: the frame did not reach the monitor ({error})"
+
+#, rust-format
+msgid "Koema Comp: o monitor {monitor} passou a mostrar a janela direto, sem compor o quadro"
+msgstr "Koema Comp: monitor {monitor} now shows the window directly, with no frame composed"
+
+#, rust-format
+msgid "Koema Comp: o monitor {monitor} voltou ao desenho comum"
+msgstr "Koema Comp: monitor {monitor} is back to the common drawing"
 
 #, rust-format
 msgid "Koema Comp: o quadro do monitor {monitor} não pôde ser mostrado ({error})"
@@ -653,6 +668,15 @@ msgstr "must be a whole number from {min} to {max}"
 msgid "não foi possível gravar o arquivo:"
 msgstr "could not write the file:"
 
+msgid "precisa ser uma lista de nomes entre aspas"
+msgstr "must be a list of names in quotes"
+
+msgid "precisa ser um de"
+msgstr "must be one of"
+
+msgid "precisa ser \"text\", \"accent\" ou \"#rrggbb\""
+msgstr "must be \"text\", \"accent\" or \"#rrggbb\""
+
 msgid "precisa ser um número de 0 a 1"
 msgstr "must be a number from 0 to 1"
 
@@ -839,14 +863,20 @@ msgstr "Locks the session: the lock screen asks for the password to unlock it. D
 msgid "Encerra a sessão. Não pode ficar sem atalho."
 msgstr "Ends the session. It cannot be left without a shortcut."
 
-msgid "Captura a tela inteira em que o ponteiro está, sem o ponteiro: a imagem vai para a pasta Imagens e para a área de transferência. Padrão: a tecla Print."
-msgstr "Captures the whole screen the pointer is on, without the pointer: the image goes to the Pictures folder and to the clipboard. Default: the Print key."
+msgid "Abre a barra de captura no monitor em que o ponteiro está: a tela escurece e a pessoa escolhe entre foto e vídeo e entre área, janela e tela inteira; arrastar uma área tira a foto ou começa a gravar na hora (Esc desiste). A foto vai para a pasta Imagens e para a área de transferência, sem o ponteiro. Sem a barra (sem o Koema Shell), captura a tela inteira de uma vez. Com uma gravação em andamento, para a gravação. Padrão: a tecla Print."
+msgstr "Opens the capture bar on the monitor the pointer is on: the screen dims and the person chooses between photo and video and between area, window and whole screen; dragging an area takes the picture or starts recording at once (Esc gives up). The picture goes to the Pictures folder and to the clipboard, without the pointer. Without the bar (no Koema Shell), it captures the whole screen at once. With a recording under way, it stops the recording. Default: the Print key."
 
 msgid "Captura uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela). Padrão: Shift+Print."
 msgstr "Captures an area of the screen: the screen dims and the person drags the rectangle with the mouse (Esc cancels). Default: Shift+Print."
 
 msgid "Captura a janela ativa, com a barra de título e as bordas. Padrão: Alt+Print."
 msgstr "Captures the active window, with its title bar and borders. Default: Alt+Print."
+
+msgid "Grava o monitor em que o ponteiro está, com o som que o computador toca e sem o microfone; a gravação vai para a pasta Vídeos, em Gravações de tela. Apertada durante uma gravação, para a gravação. Padrão: Ctrl+Print."
+msgstr "Records the monitor the pointer is on, with the sound the computer plays and without the microphone; the recording goes to the Videos folder, in Screen recordings. Pressed during a recording, it stops the recording. Default: Ctrl+Print."
+
+msgid "Grava uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela); a gravação tem o som que o computador toca e não tem o microfone. Apertada durante uma gravação, para a gravação. Padrão: Ctrl+Shift+Print."
+msgstr "Records an area of the screen: the screen dims and the person drags the rectangle with the mouse (Esc cancels); the recording has the sound the computer plays and not the microphone. Pressed during a recording, it stops the recording. Default: Ctrl+Shift+Print."
 
 msgid "Aumenta o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume mais."
 msgstr "Raises the sound output volume, 5% at a time, and shows it on screen. Default: the volume up key."
@@ -1601,6 +1631,54 @@ msgstr "Caps Lock on"
 msgid "Caps Lock desligado"
 msgstr "Caps Lock off"
 
+msgid "Barra de captura"
+msgstr "Capture bar"
+
+msgid "Área"
+msgstr "Area"
+
+msgid "Tela inteira"
+msgstr "Whole screen"
+
+msgid "Janela"
+msgstr "Window"
+
+msgid "Foto"
+msgstr "Photo"
+
+msgid "Som do computador"
+msgstr "Computer sound"
+
+msgid "Microfone"
+msgstr "Microphone"
+
+msgid "30 quadros por segundo"
+msgstr "30 frames per second"
+
+msgid "60 quadros por segundo"
+msgstr "60 frames per second"
+
+msgid "Fechar a barra de captura"
+msgstr "Close the capture bar"
+
+msgid "Som da gravação"
+msgstr "Recording sound"
+
+msgid "O que capturar"
+msgstr "What to capture"
+
+msgid "Foto ou vídeo"
+msgstr "Photo or video"
+
+msgid "Gravar uma janela ainda não é possível."
+msgstr "Recording a window is not possible yet."
+
+msgid "Quadros por segundo"
+msgstr "Frames per second"
+
+msgid "Koema Shell: aviso de configuração:"
+msgstr "Koema Shell: configuration warning:"
+
 msgid "Mídia"
 msgstr "Media"
 
@@ -1615,6 +1693,33 @@ msgstr "No cover"
 
 msgid "Capa"
 msgstr "Cover"
+
+msgid "Letra da música"
+msgstr "Song lyrics"
+
+msgid "Procurando a letra…"
+msgstr "Looking for the lyrics…"
+
+msgid "Este programa não anuncia a letra, e a busca na internet está desligada."
+msgstr "This program does not announce the lyrics, and the internet lookup is off."
+
+msgid "As letras estão desligadas para este aplicativo (nas Configurações, na página Ilha)."
+msgstr "Lyrics are turned off for this application (in the Settings, on the Ilha page)."
+
+msgid "As letras só são buscadas para músicas (com artista, de 45 s a 20 min)."
+msgstr "Lyrics are only looked for songs (with an artist, from 45 s to 20 min)."
+
+msgid "Não deu para acessar o lrclib.net."
+msgstr "Could not reach lrclib.net."
+
+msgid "Instrumental"
+msgstr "Instrumental"
+
+msgid "Nenhuma letra encontrada para esta música."
+msgstr "No lyrics found for this song."
+
+msgid "Letra do lrclib.net"
+msgstr "Lyrics from lrclib.net"
 
 msgid "Indicador de teclas"
 msgstr "Key indicator"
@@ -1677,6 +1782,21 @@ msgstr "Screenshot saved"
 
 msgid "Abrir a captura"
 msgstr "Open the screenshot"
+
+msgid "Gravação não salva"
+msgstr "Recording not saved"
+
+msgid "Não foi possível gravar a tela."
+msgstr "The screen could not be recorded."
+
+msgid "Gravação salva"
+msgstr "Recording saved"
+
+msgid "A gravação parou porque o disco está quase cheio."
+msgstr "The recording stopped because the disk is nearly full."
+
+msgid "Abrir o vídeo"
+msgstr "Open the video"
 
 msgid "Koema Shell: o símbolo do botão Iniciar não carregou:"
 msgstr "Koema Shell: the Start button symbol did not load:"
@@ -1751,9 +1871,6 @@ msgstr "Arranges the windows side by side, by itself."
 
 msgid "Layout"
 msgstr "Layout"
-
-msgid "Koema Shell: aviso de configuração:"
-msgstr "Koema Shell: configuration warning:"
 
 msgid "Koema Shell: erro no arquivo do timer, os tempos em vigor continuam:"
 msgstr "Koema Shell: error in the timer file, the times in force stay:"
@@ -3044,9 +3161,6 @@ msgstr "Job {id}"
 msgid "Koema Shell: impressoras:"
 msgstr "Koema Shell: printers:"
 
-msgid "Microfone"
-msgstr "Microphone"
-
 msgid "Compartilhamento da tela"
 msgstr "Screen sharing"
 
@@ -3537,6 +3651,15 @@ msgstr "Trying again in {n} h"
 msgid "A tela está sendo compartilhada"
 msgstr "The screen is being shared"
 
+msgid "Salvando…"
+msgstr "Saving…"
+
+msgid "Parando a gravação da tela"
+msgstr "Stopping the recording of the screen"
+
+msgid "Parar a gravação da tela"
+msgstr "Stop the recording of the screen"
+
 msgid "Em foco"
 msgstr "Focused"
 
@@ -3548,6 +3671,12 @@ msgstr "Asks for attention"
 
 msgid "Devolver as janelas"
 msgstr "Restore the windows"
+
+msgid "Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela."
+msgstr "Turns Keep on top on or off for the active window: it stays in front of ordinary windows even when another one gets the focus; a fullscreen window that has the focus stays in front of it."
+
+msgid "Manter a janela por cima"
+msgstr "Keep the window on top"
 
 msgid "Mostrar a área de trabalho"
 msgstr "Show desktop"
@@ -4389,9 +4518,6 @@ msgstr "Music"
 
 msgid "Público"
 msgstr "Public"
-
-msgid "Vídeos"
-msgstr "Videos"
 
 msgid "Modelos"
 msgstr "Templates"
@@ -7269,8 +7395,14 @@ msgstr "Battery and performance"
 msgid "Quanto o computador gasta para render: economizar bateria ou render mais."
 msgstr "How much power the computer spends to perform: save battery or perform more."
 
-msgid "Um aplicativo pede para ver a sua tela. Escolha o monitor:"
-msgstr "An app is asking to see your screen. Choose the monitor:"
+msgid "Janelas"
+msgstr "Windows"
+
+msgid "Monitores"
+msgstr "Monitors"
+
+msgid "Um aplicativo pede para ver a sua tela. Escolha o que compartilhar:"
+msgstr "An app is asking to see your screen. Choose what to share:"
 
 msgid "Compartilhar"
 msgstr "Share"
@@ -7659,9 +7791,6 @@ msgstr "The configuration folder to use instead of ~/.config/koema, for developm
 
 msgid "PASTA"
 msgstr "FOLDER"
-
-msgid "Monitores"
-msgstr "Monitors"
 
 msgid "Onde cada monitor fica, o tamanho e a escala da imagem."
 msgstr "Where each monitor sits, and the size and scale of the picture."
@@ -8219,14 +8348,20 @@ msgstr "Previous track"
 msgid "Parar a mídia"
 msgstr "Stop media"
 
-msgid "Capturar a tela inteira"
-msgstr "Capture the whole screen"
+msgid "Abrir a barra de captura"
+msgstr "Open the capture bar"
 
 msgid "Capturar uma área da tela"
 msgstr "Capture part of the screen"
 
 msgid "Capturar a janela ativa"
 msgstr "Capture the active window"
+
+msgid "Gravar a tela"
+msgstr "Record the screen"
+
+msgid "Gravar uma área da tela"
+msgstr "Record an area of the screen"
 
 msgid "Abrir a lista de atalhos"
 msgstr "Open the shortcut list"
@@ -8242,9 +8377,6 @@ msgstr "Lock the session"
 
 msgid "Encerrar a sessão"
 msgstr "End the session"
-
-msgid "Janelas"
-msgstr "Windows"
 
 msgid "Foco e posição no Tiling"
 msgstr "Focus and position in Tiling"
@@ -8662,9 +8794,6 @@ msgstr "The parental controls of this account could not be read. To be safe, it 
 msgid "Sua conta"
 msgstr "Your account"
 
-msgid "Foto"
-msgstr "Photo"
-
 msgid "A foto que aparece no login e nas contas."
 msgstr "The photo shown at login and on the accounts."
 
@@ -8885,6 +9014,72 @@ msgstr "Portuguese (Brazil)"
 
 msgid "Dentista às 15:00"
 msgstr "Dentist at 3:00 PM"
+
+msgid "Widget de mídia"
+msgstr "Media Widget"
+
+msgid "Capas pela internet"
+msgstr "Covers from the internet"
+
+msgid "Baixa a capa que o programa que toca anuncia por um endereço https. Nunca vai a endereços da rede de casa nem desta máquina, e só aceita imagem. Desligado, nada é pedido."
+msgstr "Downloads the cover the playing program announces by an https address. It never goes to addresses of the home network or of this machine, and only accepts an image. Off, nothing is asked."
+
+msgid "Mostrar a letra da música"
+msgstr "Show the song's lyrics"
+
+msgid "A linha cantada aparece na Ilha, e a letra inteira no Painel de mídia, quando o programa que toca anuncia a letra. Sozinha, esta opção nunca vai à internet."
+msgstr "The sung line shows in the Ilha, and the whole lyrics in the media Painel, when the playing program announces the lyrics. Alone, this option never goes to the internet."
+
+msgid "Buscar na internet as que faltam (lrclib.net)"
+msgstr "Look up on the internet the ones that are missing (lrclib.net)"
+
+msgid "Só para a música cujo programa não anuncia a letra, e só dos aplicativos ligados abaixo. O título, o artista e a duração vão ao serviço; nada mais. Só vale com a opção acima ligada."
+msgstr "Only for a song whose program announces no lyrics, and only from the applications turned on below. The title, artist and duration go to the service; nothing else. It only counts with the option above on."
+
+msgid "A letra no lugar do nome da música"
+msgstr "The lyrics in place of the song's name"
+
+msgid "A linha cantada toma o lugar do título e do artista; entre as linhas eles voltam."
+msgstr "The sung line takes the place of the title and the artist; between lines they come back."
+
+msgid "Tamanho da linha cantada"
+msgstr "Size of the sung line"
+
+msgid "Pequeno"
+msgstr "Small"
+
+msgid "Largura da linha cantada"
+msgstr "Width of the sung line"
+
+msgid "Segue a linha"
+msgstr "Follows the line"
+
+msgid "Curta"
+msgstr "Short"
+
+msgid "Longa"
+msgstr "Long"
+
+msgid "Cor da linha cantada"
+msgstr "Colour of the sung line"
+
+msgid "A do texto"
+msgstr "The text's"
+
+msgid "Destaque do sistema"
+msgstr "System accent"
+
+msgid "Própria"
+msgstr "Own"
+
+msgid "Os aplicativos vistos tocando. Um novo entra ligado; desligado, nada das músicas dele vai à internet. Vazia, aparece um quando tocar algo."
+msgstr "The applications seen playing. A new one comes in turned on; turned off, nothing of its songs goes to the internet. While empty, one appears when it plays something."
+
+msgid "Um aplicativo aparece aqui quando tocar algo."
+msgstr "An application appears here when it plays something."
+
+msgid "Letras para"
+msgstr "Lyrics for"
 
 msgid "Painel de Configurações: o atalho não foi gravado:"
 msgstr "Settings: the shortcut was not saved:"

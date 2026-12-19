@@ -22,6 +22,9 @@ mkdir -p "$cache_dir/home" "$cache_dir/cargo-home" "$cache_dir/$target_name"
 docker build -t "$image" --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" - < "$repo_root/scripts/arch.Dockerfile"
 
 # CARGO_TARGET_DIR overrides the host path in an untracked .cargo/config.toml.
+# The sandbox tests of the AppImage reader (koema-appimage/tests/confinamento.rs) need bwrap to make
+# user namespaces and mount /proc, which a Docker container does not allow without privileges; they
+# run in the host's suite and on the installed system, and are left out here.
 exec docker run --rm \
     --user "$(id -u):$(id -g)" \
     --device /dev/udmabuf \
@@ -34,4 +37,8 @@ exec docker run --rm \
     -v "$repo_root:/src:ro" \
     -w /src \
     "$image" \
-    sh -c 'rustc --version && cargo build --workspace --locked && cargo test --workspace --locked'
+    sh -c 'rustc --version && cargo build --workspace --locked \
+        && cargo test --workspace --locked --no-fail-fast --exclude koema-appimage \
+        && cargo test --locked --no-fail-fast -p koema-appimage --lib --bins \
+            $(for t in crates/koema-appimage/tests/*.rs; do n=$(basename "$t" .rs); \
+                [ "$n" = confinamento ] || printf -- "--test %s " "$n"; done)'

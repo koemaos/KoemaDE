@@ -301,6 +301,8 @@ Erros dos argumentos: `focus-window: "window" is missing`; `focus-workspace: "wo
 
 Com a opção ligada e os monitores apagados, a consulta `picture` responde sem acendê-los.
 
+`screen-share-rate`, com `"fps"` 30 ou 60, diz o ritmo da próxima sessão de compartilhamento de tela que o portal abrir (30 se ninguém disse). Só a conexão do Painel de Configurações (o programa `koema-painel` ao lado do `koema-comp`) é atendida; para qualquer outra o nome é desconhecido. Quem diz é a janela "Compartilhar a tela", antes de o portal ouvir a escolha.
+
 **Com a sessão bloqueada**, toda consulta (a `picture`, mesmo com a opção ligada, e a assinatura de eventos também) e todo comando recebem `the session is locked`, menos `power-off-monitors` e `power-on-monitors`, que o programa de ociosidade roda logo depois de bloquear. Quem já assinava os eventos continua ligado.
 
 Ficam de fora, de propósito: o que executa programas (`open_terminal`, `open_browser` e os atalhos próprios), `quit`, `lock` (bloquear é do atalho e do botão dos Ajustes rápidos; um programa pede o bloqueio ao sistema com `loginctl lock-session`), `start_menu` e `switch_layout` (o do teclado), e tudo o que é chave do `koema-comp.toml` (espaço, margem, borda, regras): para mudar um ajuste, um script edita o arquivo, que é relido ao salvar.

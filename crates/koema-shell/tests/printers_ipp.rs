@@ -150,6 +150,14 @@ fn a_test_page_is_a_job_with_the_document() {
 }
 
 #[test]
+fn no_printer_at_all_is_an_empty_list_not_a_refusal() {
+    // the real CUPS answers 0x0406 ("No destinations added.") to Get-Printers with no queue
+    let (client, world, _) = setup("printers-none");
+    world.lock().unwrap().printers.clear();
+    assert_eq!(client.printers(), Ok(Vec::new()));
+}
+
+#[test]
 fn errors_are_told_apart() {
     let (client, world, dir) = setup("printers-errors");
     world.lock().unwrap().admin_needs_auth = true;

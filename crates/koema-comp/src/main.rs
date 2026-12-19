@@ -380,6 +380,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // what can fail before the run is done: the environment is exported only now
     let real_session = mode == RunMode::RealSession && !options.login;
+    if real_session {
+        // what a Koema Comp that died left of a recording is finished off the loop
+        let program = state.recording.program.clone();
+        std::thread::spawn(move || koema_comp::recording::recover_leftovers(&program));
+    }
     // a TTY session shares the user's D-Bus and systemd with a graphical session that may be
     // running: what Koema Comp changes there is put back however `main` ends, a panic included
     let _restore = real_session
@@ -460,6 +465,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             signal.stop();
         }
     })?;
+    // a recording under way ends here with its file whole, for a moment at most
+    state.finish_recordings(std::time::Duration::from_secs(15));
     // a login screen that failed is Koema Comp's failure too, for greetd's log
     match client_status.get() {
         Some(code) if code != 0 => Err(

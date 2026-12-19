@@ -106,7 +106,7 @@ impl World {
     pub fn widget(&mut self, name: &str, says: &str) -> Node {
         let seen = &self.seen;
         self.koema_comp
-            .run_until(&mut self.shell, &format!("the Widget {name}"), |_, _| {
+            .run_until(&mut self.shell, &format!("the Widget {name} saying {says:?}"), |_, _| {
                 let ilha = island_window(&seen.screen(), "main", "headless-1");
                 let node = ilha.find("button", name)?;
                 seen.description(node).starts_with(says).then(|| node.clone())

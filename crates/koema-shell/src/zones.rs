@@ -32,6 +32,7 @@ pub fn zones(
         .vscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_width(true)
         .propagate_natural_height(true)
+        .focusable(false)
         .build();
     center.append(&held);
     let right = zone("taskbar-right");
@@ -59,6 +60,72 @@ pub fn taskbar_sharing(on: bool) -> gtk::Image {
     ))]);
     sign.set_visible(on);
     sign
+}
+
+/// The sign of the recording of the screen, for the right of a Barra de Tarefas: a button with a
+/// red dot and the time, which stops the recording. Not the sign of the shared screen, and not a
+/// Widget either. Hidden until [`set_taskbar_recording`] shows it.
+pub fn taskbar_recording() -> gtk::Button {
+    let dot = gtk::Image::from_icon_name("media-record-symbolic");
+    dot.add_css_class("taskbar-recording-dot");
+    let time = gtk::Label::new(None);
+    time.add_css_class("taskbar-recording-time");
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    content.append(&dot);
+    content.append(&time);
+    let sign = gtk::Button::new();
+    sign.set_child(Some(&content));
+    sign.add_css_class("taskbar-recording");
+    sign.set_visible(false);
+    sign
+}
+
+/// The time of a recording as the sign writes it: minutes and seconds, with hours once it gets there.
+pub fn recording_time(seconds: u64) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes:02}:{seconds:02}")
+    }
+}
+
+/// Shows `sign` (made by [`taskbar_recording`]) for a recording that has lasted `seconds`, or while
+/// it is being stopped; `None` takes it down.
+pub fn set_taskbar_recording(sign: &gtk::Button, state: Option<(u64, bool)>) {
+    use gettextrs::gettext;
+    let Some((seconds, stopping)) = state else {
+        sign.set_visible(false);
+        return;
+    };
+    let time = recording_time(seconds);
+    let label = sign
+        .child()
+        .and_then(|content| content.last_child())
+        .and_downcast::<gtk::Label>();
+    let (shown, name) = if stopping {
+        (
+            gettext("Salvando…"),
+            format!("{} {time}", gettext("Parando a gravação da tela")),
+        )
+    } else {
+        (
+            time.clone(),
+            format!("{} {time}", gettext("Parar a gravação da tela")),
+        )
+    };
+    if let Some(label) = label {
+        label.set_text(&shown);
+    }
+    sign.set_tooltip_text(Some(&name));
+    sign.update_property(&[gtk::accessible::Property::Label(&name)]);
+    if stopping {
+        sign.add_css_class("stopping");
+    } else {
+        sign.remove_css_class("stopping");
+    }
+    sign.set_sensitive(!stopping);
+    sign.set_visible(true);
 }
 
 /// Puts a bar's Menu Iniciar button, alternador and apps, made by [`zones`], at the left end of
@@ -910,8 +977,36 @@ pub fn island_media(
         view.connect_clicked(move |_| press(button));
         media.append(&view);
     }
+    // the sung line, last: it gives way before anything else does
+    let lyric = gtk::Label::new(None);
+    lyric.add_css_class("island-media-lyric");
+    lyric.set_ellipsize(pango::EllipsizeMode::End);
+    lyric.set_width_chars(0);
+    lyric.set_visible(false);
+    media.append(&lyric);
     show_media(&media, shown);
     media
+}
+
+/// How many letters the sung line may take, by the width chosen: a limit, never a reservation,
+/// which would push the Widgets beside it out.
+pub fn lyric_letters(width: koema_config::media::Width) -> i32 {
+    use koema_config::media::Width;
+    match width {
+        Width::Short => 20,
+        Width::Medium => 30,
+        Width::Follow | Width::Long => 44,
+    }
+}
+
+/// The colour of the sung line as Pango attributes, for a colour of the person's own.
+fn lyric_color(color: &koema_config::media::Color) -> Option<pango::AttrList> {
+    let koema_config::media::Color::Custom(hex) = color else { return None };
+    let rgba = gtk::gdk::RGBA::parse(hex.as_str()).ok()?;
+    let part = |v: f32| (v.clamp(0.0, 1.0) * 65535.0) as u16;
+    let list = pango::AttrList::new();
+    list.insert(pango::AttrColor::new_foreground(part(rgba.red()), part(rgba.green()), part(rgba.blue())));
+    Some(list)
 }
 
 /// The three buttons of a player, in order: whether the player can answer it, its icon and its
@@ -946,11 +1041,42 @@ pub fn show_media(media: &gtk::Box, shown: Option<&crate::media::Shown>) {
     let (Some(shown), Some(title)) = (shown, media.first_child().and_downcast::<gtk::Button>()) else {
         return;
     };
-    title.set_label(&shown.text.shown);
+    // the sung line: in the place of the song's name, or beside the buttons
+    let sung = shown.lyrics.as_ref().and_then(|lyrics| Some((lyrics.sung(shown.playing)?, &lyrics.style)));
+    let in_title = sung.is_some_and(|(_, style)| style.in_title);
+    title.set_label(match sung {
+        Some((line, _)) if in_title => line,
+        _ => &shown.text.shown,
+    });
+    if let Some(lyric) = media.last_child().and_downcast::<gtk::Label>() {
+        lyric.set_visible(sung.is_some() && !in_title);
+        if let Some((line, style)) = sung.filter(|_| !in_title) {
+            use koema_config::media::{Color, Size};
+            lyric.set_label(line);
+            lyric.set_max_width_chars(lyric_letters(style.width));
+            for class in ["small", "large", "accent"] {
+                lyric.remove_css_class(class);
+            }
+            match style.size {
+                Size::Small => lyric.add_css_class("small"),
+                Size::Large => lyric.add_css_class("large"),
+                Size::Medium => {}
+            }
+            if style.color == Color::Accent {
+                lyric.add_css_class("accent");
+            }
+            lyric.set_attributes(lyric_color(&style.color).as_ref());
+            lyric.set_tooltip_text(Some(line));
+        }
+    }
     // the first to give way when the Ilha is wider than its monitor: the label GTK makes in the
     // button is cut with an ellipsis
     if let Some(label) = title.child().and_downcast::<gtk::Label>() {
         label.set_ellipsize(pango::EllipsizeMode::End);
+        label.set_max_width_chars(match sung {
+            Some((_, style)) if in_title => lyric_letters(style.width),
+            _ => -1,
+        });
         // down to its floor, and no further: a shorter title is not made wider
         let letters = shown.text.shown.chars().count().min(MEDIA_TITLE_FLOOR as usize);
         label.set_width_chars(i32::try_from(letters).unwrap_or_default());
@@ -966,5 +1092,19 @@ pub fn show_media(media: &gtk::Box, shown: Option<&crate::media::Shown>) {
         button.set_tooltip_text(Some(&name));
         button.update_property(&[gtk::accessible::Property::Label(&name)]);
         child = button.next_sibling();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::recording_time;
+
+    #[test]
+    fn the_time_of_a_recording_has_hours_only_when_it_gets_there() {
+        assert_eq!(recording_time(0), "00:00");
+        assert_eq!(recording_time(75), "01:15");
+        assert_eq!(recording_time(3599), "59:59");
+        assert_eq!(recording_time(3600), "1:00:00");
+        assert_eq!(recording_time(3600 * 10 + 61), "10:01:01");
     }
 }

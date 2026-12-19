@@ -784,11 +784,13 @@ fn the_painel_started_by_the_tests_has_a_home_of_its_own() {
 
 impl KoemaComp {
     /// Presses `chord` once the Painel has drawn all that came before, then runs Koema Comp until
-    /// `file` is no longer `before`, or a while; gives the file then.
+    /// `file` is no longer `before`, or for [`TIMEOUT`]; gives the file then. (A write that a loaded
+    /// machine does after a few seconds is waited for, not given up on: the Painel saves after its
+    /// own debounce, on the same cores as everything else.)
     fn change(&mut self, painel: &mut Painel, chord: &[u32], file: &Path, before: &str) -> String {
         self.until_still(painel, Duration::from_millis(150), Duration::from_secs(2));
         self.chord(painel, chord);
-        let until = Instant::now() + Duration::from_secs(5);
+        let until = Instant::now() + TIMEOUT;
         while std::fs::read_to_string(file).unwrap_or_default() == before && Instant::now() < until {
             self.wait(painel, Duration::from_millis(50));
         }
@@ -1435,7 +1437,8 @@ fn save(file: &Path, text: &str) {
 }
 
 /// `dump` without the lines of a clock to the second (`dd/mm/aaaa HH:MM:SS`, as the Data e hora page
-/// shows, moving each second): two readings a second or more apart are never the same with it.
+/// shows, moving each second) and without the countdown of "Manter esta configuração?" (its
+/// seconds move each second too): two readings a second or more apart are never the same with them.
 fn without_the_clock(dump: &str) -> String {
     let is_clock = |line: &str| {
         let Some(text) = line.strip_suffix('"') else {
@@ -1450,7 +1453,7 @@ fn without_the_clock(dump: &str) -> String {
                 == "00/00/0000 00:00:00"
     };
     dump.lines()
-        .filter(|line| !is_clock(line))
+        .filter(|line| !is_clock(line) && !line.contains("a anterior volta em"))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -3034,6 +3037,17 @@ fn a_result_says_the_page_and_the_section_of_its_line() {
             ("Borda da janela em monóculo", "Tiling › Borda"),
         ],
     );
+    // the options of the media Widget, in the section of their own on the Ilha page
+    search(
+        "letra",
+        &[
+            ("Mostrar a letra da música", "Ilha › Widget de mídia"),
+            ("Buscar na internet as que faltam (lrclib.net)", "Ilha › Widget de mídia"),
+            ("A letra no lugar do nome da música", "Ilha › Widget de mídia"),
+        ],
+    );
+    search("capas", &[("Capas pela internet", "Ilha › Widget de mídia")]);
+    search("linha cantada", &[("Tamanho da linha cantada", "Ilha › Widget de mídia")]);
 }
 
 /// A result that only the description found says the part of it that matched, in a third line, which
@@ -3223,6 +3237,20 @@ fn every_line_is_found_and_led_to(name: &str, shard: usize, of: usize) {
     }
     assert!(walked > 0, "no line walked");
     assert_eq!(painel.ended, None);
+}
+
+/// The switches of the Galeria's rows: the Ilha's page has the media Widget's own options below it,
+/// which are `media.toml`'s and not the Galeria's.
+fn widget_switches(page: &seen::Screen) -> Vec<&seen::Node> {
+    const OPTIONS: [&str; 4] = [
+        "Capas pela internet",
+        "Mostrar a letra da música",
+        "Buscar na internet as que faltam (lrclib.net)",
+        "A letra no lugar do nome da música",
+    ];
+    (page.all("switch").into_iter())
+        .filter(|switch| !OPTIONS.contains(&switch.name.as_str()) && !switch.name.starts_with("Letras para "))
+        .collect()
 }
 
 #[test]
@@ -3928,6 +3956,8 @@ fn the_search_finds_pages_and_options_and_enter_goes_to_the_first() {
             "Janela para o monitor da esquerda",
             "Janela para o monitor da direita",
             "Mostrar a área de trabalho",
+            "Abrir a barra de captura",
+            "Gravar a tela",
             // the lines of the Monitores page whose sentence says "monitor", the monitor's own, there
             // from the moment the Painel opens, and the one that resets the set
             "Ligado",
@@ -3953,6 +3983,8 @@ fn the_search_finds_pages_and_options_and_enter_goes_to_the_first() {
     search(&mut koema_comp, &mut painel, "xyzxyz", &["Nenhuma opção encontrada"]);
     search(&mut koema_comp, &mut painel, "maximizar", &["Maximizar a janela"]);
     let colour = [
+        // the sung line of the Ilha's media Widget, on the Ilha page
+        "Cor da linha cantada",
         "Imagem do papel de parede",
         "Cor do fundo",
         "Borda da janela em foco",
@@ -4196,7 +4228,7 @@ fn in_the_window_mode_the_monitores_page_changes_the_scale_alone_and_only_a_rese
         !later.is_empty() && later != first
     });
     // its 15 seconds from the click
-    let undone = Duration::from_secs(25);
+    let undone = Duration::from_secs(15) + TIMEOUT;
     koema_comp.until_within(&mut painel, &seen, undone, "the scales from before", |page| {
         !asks(page) && scales(page) == ["2×", "1×"]
     });
@@ -4262,8 +4294,8 @@ fn the_monitores_rotation_list_asks_to_keep_and_goes_back_in_a_narrow_window() {
         "the 700 x 1080 monitor, turned"
     );
 
-    // its minute (see [`write_confirmation`])
-    let undone = Duration::from_secs(70);
+    // its minute (see [`write_confirmation`]) and then what a loaded machine takes to show it
+    let undone = Duration::from_secs(60) + TIMEOUT;
     koema_comp.until_within(&mut painel, &seen, undone, "the rotation from before", |page| {
         !asks(page) && turns(page).get(3).is_some_and(|turn| turn == "Normal")
     });
@@ -4348,8 +4380,8 @@ fn the_monitores_mirror_list_asks_to_keep_and_goes_back_in_a_narrow_window() {
     assert_eq!(koema_comp.state.mirrors, vec![second.clone()]);
     assert_eq!(koema_comp.state.space.outputs().count(), 1);
 
-    // its minute (see [`write_confirmation`])
-    let undone = Duration::from_secs(70);
+    // its minute (see [`write_confirmation`]) and then what a loaded machine takes to show it
+    let undone = Duration::from_secs(60) + TIMEOUT;
     koema_comp.until_within(&mut painel, &seen, undone, "the monitors from before", |page| {
         !asks(page) && (lists(page, "headless-2").get(4)).is_some_and(|list| list.0 == "Não")
     });
@@ -4656,7 +4688,7 @@ fn the_galeria_switches_a_widget_on_and_off_from_the_keyboard_and_the_preview_fo
     assert!(page.find("list item", "Ilha").unwrap().chosen);
     // a switch for each type of Widget, on for the three the bar cites
     assert_eq!(
-        page.all("switch").len(),
+        widget_switches(&page).len(),
         koema_config::island::Widget::TYPES.len(),
         "{}",
         page.dump()
@@ -5142,7 +5174,7 @@ fn an_ilha_file_with_an_error_dims_the_galeria_and_says_why_at_the_top_and_is_no
         .unwrap();
     assert!(reason < first, "{}", page.dump());
     assert!(page.find("button", "Abrir o arquivo").is_some());
-    for switch in page.all("switch") {
+    for switch in widget_switches(&page) {
         assert!(!switch.sensitive, "{}", switch.name);
     }
     // the preview does not take the keyboard, and nothing can be dropped on it
@@ -11978,6 +12010,11 @@ const TWO_MONITORS: &str =
 /// `runtime_dir`. The list is its standard input as the portal gives it, and the connection to
 /// Koema Comp is another descriptor.
 fn chooser(name: &str, list: &str) -> (KoemaComp, Painel, PathBuf, Seen) {
+    chooser_with_channel(name, list, None)
+}
+
+/// [`chooser`] with Koema Comp's query channel at `channel`, as the session tells it.
+fn chooser_with_channel(name: &str, list: &str, channel: Option<&Path>) -> (KoemaComp, Painel, PathBuf, Seen) {
     let runtime_dir = runtime_dir(name);
     std::fs::write(runtime_dir.join("lista"), list).unwrap();
     let seen = Seen::start(name);
@@ -11998,6 +12035,7 @@ fn chooser(name: &str, list: &str) -> (KoemaComp, Painel, PathBuf, Seen) {
     .iter()
     .flat_map(|var| ["-u".to_owned(), var.to_string()])
     .collect();
+    args.extend(channel.map(|channel| format!("KOEMA_COMP_SOCKET={}", channel.display())));
     args.extend([
         "WAYLAND_SOCKET=3".to_owned(),
         format!("XDG_RUNTIME_DIR={}", runtime_dir.display()),
@@ -12067,7 +12105,7 @@ fn chooser_ended(koema_comp: &mut KoemaComp, painel: &mut Painel, runtime_dir: &
 fn the_screen_chooser_lists_the_monitors_and_enter_prints_the_chosen_ones_line() {
     let (mut koema_comp, mut painel, runtime_dir, seen) = chooser("escolher-tela-enter", TWO_MONITORS);
     let page = koema_comp.until(&mut painel, &seen, "the question and the monitors", |page| {
-        page.says("Um aplicativo pede para ver a sua tela. Escolha o monitor:")
+        page.says("Um aplicativo pede para ver a sua tela. Escolha o que compartilhar:")
             && page.find("button", "Compartilhar").is_some()
             && page.find("button", "Cancelar").is_some()
     });
@@ -12117,7 +12155,7 @@ fn the_screen_chooser_asks_even_for_one_monitor_and_offers_nothing_for_none() {
     assert_eq!(printed, "Monitor: eDP-1 BOE 0x0BCA (eDP-1)\n");
 
     // a list with no monitor: no window, and the failure
-    let runtime_dir = runtime_dir_with_list("escolher-tela-nenhum", "Window: Terminal (abc)\nlixo\n");
+    let runtime_dir = runtime_dir_with_list("escolher-tela-nenhum", "lixo\nMonitor: \nWindow: \n");
     let out = Command::new(env!("CARGO_BIN_EXE_koema-painel"))
         .arg("--escolher-tela")
         .env_remove("WAYLAND_DISPLAY")
@@ -12133,6 +12171,107 @@ fn the_screen_chooser_asks_even_for_one_monitor_and_offers_nothing_for_none() {
         .output()
         .unwrap();
     assert_eq!((out.status.code(), out.stdout.as_slice()), (Some(1), &b""[..]));
+}
+
+/// Monitors and windows are in one list under their headings, the arrow keys go from one to the
+/// other, the pace is 30 until the user says 60, and Koema Comp is told the pace before the
+/// portal hears the line.
+#[test]
+fn the_screen_chooser_lists_windows_under_the_monitors_and_tells_the_pace() {
+    let channel_dir = runtime_dir("escolher-tela-canal");
+    let channel = channel_dir.join("comp.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&channel).unwrap();
+    let told = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let thread = {
+        let told = told.clone();
+        thread::spawn(move || {
+            use std::io::{BufRead, Write};
+            // the chooser asks which windows there are, then tells the pace, each on its own
+            // connection, and is answered as Koema Comp answers the Painel
+            for _ in 0..2 {
+                let Ok((stream, _)) = listener.accept() else { return };
+                let mut line = String::new();
+                std::io::BufReader::new(&stream).read_line(&mut line).unwrap();
+                let answer: &[u8] = if line.contains("\"query\"") {
+                    b"{\"version\":1,\"ok\":[{\"title\":\"Terminal\",\"app_id\":\"foot\"}]}\n"
+                } else {
+                    b"{\"version\":1,\"ok\":null}\n"
+                };
+                told.lock().unwrap().push(line);
+                (&stream).write_all(answer).unwrap();
+            }
+        })
+    };
+    let list = "Monitor: DP-1 Dell Inc. U2720Q (DP-1)\nWindow: Terminal (foot)\nWindow: Notas de hoje (editor)\n";
+    let (mut koema_comp, mut painel, runtime_dir, seen) = chooser_with_channel("escolher-tela-janelas", list, Some(&channel));
+    let page = koema_comp.until(&mut painel, &seen, "the headings and the rows", |page| {
+        page.says("Janelas") && page.says("Monitores") && page.find("button", "Compartilhar").is_some()
+    });
+    assert!(page.says("DP-1: Dell Inc. U2720Q (DP-1)"), "{}", page.dump());
+    assert!(page.says("Terminal") && page.says("foot"), "{}", page.dump());
+    assert!(page.says("Notas de hoje") && page.says("editor"));
+    assert!(page.says("Quadros por segundo"));
+    // the app id Koema Comp keeps out of the list of windows it offers the portal
+    let opened = koema_comp.state.space.elements().next().unwrap().class();
+    assert_eq!(opened, "org.koema.EscolherTela");
+
+    // the monitor is the first; two arrows reach the second window; Tab goes to the pace
+    koema_comp.type_key(&mut painel, DOWN);
+    koema_comp.type_key(&mut painel, DOWN);
+    koema_comp.type_key(&mut painel, ENTER);
+    let (status, printed) = chooser_ended(&mut koema_comp, &mut painel, &runtime_dir);
+    assert!(status.success(), "{status:?}");
+    assert_eq!(printed, "Window: Notas de hoje (editor)\n");
+    thread.join().unwrap();
+    // 30 until the user says 60
+    assert_eq!(
+        told.lock().unwrap().as_slice(),
+        ["{\"query\":\"windows\"}\n", "{\"command\":\"screen-share-rate\",\"fps\":30}\n"]
+    );
+}
+
+/// With 60 chosen, Koema Comp is told 60.
+#[test]
+fn the_screen_chooser_tells_sixty_when_the_user_chose_it() {
+    let channel_dir = runtime_dir("escolher-tela-sessenta");
+    let channel = channel_dir.join("comp.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&channel).unwrap();
+    let told = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let thread = {
+        let told = told.clone();
+        thread::spawn(move || {
+            use std::io::{BufRead, Write};
+            // the chooser asks which windows there are, then tells the pace, each on its own
+            // connection, and is answered as Koema Comp answers the Painel
+            for _ in 0..2 {
+                let Ok((stream, _)) = listener.accept() else { return };
+                let mut line = String::new();
+                std::io::BufReader::new(&stream).read_line(&mut line).unwrap();
+                let answer: &[u8] = if line.contains("\"query\"") {
+                    b"{\"version\":1,\"ok\":[{\"title\":\"Terminal\",\"app_id\":\"foot\"}]}\n"
+                } else {
+                    b"{\"version\":1,\"ok\":null}\n"
+                };
+                told.lock().unwrap().push(line);
+                (&stream).write_all(answer).unwrap();
+            }
+        })
+    };
+    let list = "Monitor: DP-1 Dell Inc. U2720Q (DP-1)\nWindow: Terminal (foot)\nWindow: Notas de hoje (editor)\n";
+    let (mut koema_comp, mut painel, runtime_dir, seen) = chooser_with_channel("escolher-tela-sessenta-janela", list, Some(&channel));
+    let page = koema_comp.until(&mut painel, &seen, "the pace", |page| page.find("toggle button", "60").is_some());
+    seen.click(page.find("toggle button", "60").unwrap());
+    koema_comp.wait(&mut painel, Duration::from_millis(300));
+    koema_comp.type_key(&mut painel, ENTER);
+    let (status, printed) = chooser_ended(&mut koema_comp, &mut painel, &runtime_dir);
+    assert!(status.success(), "{status:?}");
+    assert_eq!(printed, "Monitor: DP-1 Dell Inc. U2720Q (DP-1)\n");
+    thread.join().unwrap();
+    // what the user chose
+    assert_eq!(
+        told.lock().unwrap().as_slice(),
+        ["{\"query\":\"windows\"}\n", "{\"command\":\"screen-share-rate\",\"fps\":60}\n"]
+    );
 }
 
 fn runtime_dir_with_list(name: &str, list: &str) -> PathBuf {
@@ -12162,6 +12301,23 @@ fn the_impressoras_page_says_when_cups_is_not_running() {
     assert!(page.says("Sistema"), "{}", page.dump());
     assert!(!page.says("Nenhuma impressora encontrada"), "{}", page.dump());
     assert_eq!(painel.ended, None);
+}
+
+/// With no queue at all CUPS answers "not found"; that is an empty list, said in Portuguese, not a
+/// refusal in English.
+#[test]
+fn the_impressoras_page_with_no_printer_invites_to_add_one() {
+    let (mut koema_comp, mut painel, _, seen) = open_seen("impressoras-vazia", |runtime_dir| {
+        let world = private_cups::start(&runtime_dir.join("cups.sock"));
+        world.lock().unwrap().printers.clear();
+    });
+    let page = koema_comp.impressoras(
+        &mut painel,
+        &seen,
+        "Nenhuma impressora encontrada. Adicione uma pelo endereço.",
+    );
+    assert!(!page.says("recusou"), "{}", page.dump());
+    assert!(!page.says("No destinations"), "{}", page.dump());
 }
 
 /// The page lists the printers with their state in words and the default, the queue
@@ -12819,7 +12975,9 @@ impl KoemaComp {
         let at = self.on_screen((600, 500));
         let time = self.time();
         self.state.pointer_motion(at.into(), time);
-        for _ in 0..60 {
+        // `KOEMA_NOTCHES`: fewer, for a picture of a page between its top and its end
+        let times: u32 = std::env::var("KOEMA_NOTCHES").ok().and_then(|n| n.parse().ok()).unwrap_or(60);
+        for _ in 0..times {
             let time = self.time();
             let frame = (AxisFrame::new(time).source(AxisSource::Wheel))
                 .value(Axis::Vertical, f64::from(steps) * 15.0)
@@ -13091,15 +13249,12 @@ fn the_window_fits_a_monitor_of_854_by_534() {
     }
 }
 
-/// The same monitor with the text at 1.5 (a person who needs large text on a small screen): the window
-/// should still open inside what the bars leave. It does not yet, and this keeps the finding: the
-/// window opens 790 px wide, but the surface it reports is 818 with GTK's shadow, which is not less
-/// than the 800 px under which the sidebar folds to its icons; the sidebar stays wide (359 px at this
-/// text) and, with the widest page's minimum (613 px, Aparência), the window's minimum is 973 px,
-/// which the compositor honours. The fold would have to count the shadow out (or fold when the wide
-/// layout's minimum is more than the monitor has). Run it with `--ignored`.
+/// The same monitor with the text at 1.5 (a person who needs large text on a small screen, or the
+/// scale at 1.5 on a 1280 x 800 monitor): the window opens inside what the bars leave. It opens 790 px
+/// wide, but the surface it reports is 818 with GTK's shadow: the sidebar folds before the window is
+/// sized, and by the window's own width, or it stays wide (359 px at this text) and, with the widest
+/// page's minimum (613 px, Aparência), the window's minimum is 973 px, which the compositor honours.
 #[test]
-#[ignore = "open finding: the sidebar does not fold at the opening width when the shadow counts (see the doc)"]
 fn the_window_fits_a_monitor_of_854_by_534_with_the_text_at_1_5() {
     let (koema_comp, _painel, _, _seen) = open_sized("monitor-854-texto", (854, 534), |runtime_dir| {
         std::fs::write(

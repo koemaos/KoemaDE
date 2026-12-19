@@ -126,7 +126,19 @@ impl World {
         let mut koema_comp = KoemaComp::new();
         koema_comp.state.load_config(&config);
         koema_comp.add_monitor("1", monitor);
-        let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
+        // the Calendário says the day and the time, and is wider or narrower with them (124 px on this
+        // day, 113 px on the next): the room the tests here count is the room of this day
+        let mut shell = started_as_the_shell(
+            &runtime_dir,
+            None,
+            Some(&bus),
+            Some(&seen),
+            &[
+                "KOEMA_CALENDAR_NOW=2026-12-17T17:17:00",
+                "TZ=America/Sao_Paulo",
+                env!("CARGO_BIN_EXE_koema-shell"),
+            ],
+        );
         // the first Widget of the bar: the last ones may be hidden on a monitor that is narrow
         koema_comp.run_until(&mut shell, "the Ilha with its Widgets", |k, s| {
             let ilha = island_window(&seen.screen(), "main", "headless-1");

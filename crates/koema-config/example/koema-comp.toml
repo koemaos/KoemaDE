@@ -172,6 +172,9 @@ restore_window = "Mod+Down"
 # Traz de volta a última janela minimizada do monitor.
 unminimize_window = "Mod+Shift+M"
 
+# Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela.
+toggle_kept_on_top = "Mod+P"
+
 # Envia a janela ativa ao monitor da esquerda.
 window_to_left_monitor = "Mod+Shift+Left"
 
@@ -319,7 +322,7 @@ lock = "Mod+Escape"
 # Encerra a sessão. Não pode ficar sem atalho.
 quit = "Mod+Shift+E"
 
-# Captura a tela inteira em que o ponteiro está, sem o ponteiro: a imagem vai para a pasta Imagens e para a área de transferência. Padrão: a tecla Print.
+# Abre a barra de captura no monitor em que o ponteiro está: a tela escurece e a pessoa escolhe entre foto e vídeo e entre área, janela e tela inteira; arrastar uma área tira a foto ou começa a gravar na hora (Esc desiste). A foto vai para a pasta Imagens e para a área de transferência, sem o ponteiro. Sem a barra (sem o Koema Shell), captura a tela inteira de uma vez. Com uma gravação em andamento, para a gravação. Padrão: a tecla Print.
 screenshot = "Print"
 
 # Captura uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela). Padrão: Shift+Print.
@@ -327,6 +330,12 @@ screenshot_area = "Shift+Print"
 
 # Captura a janela ativa, com a barra de título e as bordas. Padrão: Alt+Print.
 screenshot_window = "Alt+Print"
+
+# Grava o monitor em que o ponteiro está, com o som que o computador toca e sem o microfone; a gravação vai para a pasta Vídeos, em Gravações de tela. Apertada durante uma gravação, para a gravação. Padrão: Ctrl+Print.
+record_screen = "Ctrl+Print"
+
+# Grava uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela); a gravação tem o som que o computador toca e não tem o microfone. Apertada durante uma gravação, para a gravação. Padrão: Ctrl+Shift+Print.
+record_area = "Ctrl+Shift+Print"
 
 # Aumenta o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume mais.
 volume_up = "XF86AudioRaiseVolume"

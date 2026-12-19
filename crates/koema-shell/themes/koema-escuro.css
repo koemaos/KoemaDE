@@ -78,6 +78,10 @@
  *                               aplicativo manda
  *       .taskbar-sharing        o sinal de tela compartilhada (uma image, vermelha), só
  *                               enquanto o portal de compartilhamento recebe imagens
+ *       .taskbar-recording      o sinal da gravação da tela (um botão: parar), em todas as barras, enquanto
+ *                               o Koema Comp grava; outro sinal, não o de tela compartilhada. Tem o ponto
+ *                               vermelho, .taskbar-recording-dot (image), e o tempo,
+ *                               .taskbar-recording-time (label); .stopping enquanto o arquivo termina
  *       .taskbar-clock          o relógio, um botão que abre o Painel de calendário, com a hora,
  *                               .taskbar-clock-time (label), e a data, .taskbar-clock-date
  *                               (label); a data fica sob a hora, e ao lado dela numa barra
@@ -165,6 +169,10 @@
  *         .island-media-button  voltar, pausar ou continuar e avançar: três buttons com a
  *                               classe .flat do GTK e um ícone cada; um clique pede ao tocador
  *         .island-media-button:disabled  o que o tocador diz não poder atender, esmaecido
+ *         .island-media-lyric   a linha cantada agora, ao lado dos botões: um label cortado com
+ *                               reticências, de 11,5, 13 ou 15 px (.small, sem classe, .large);
+ *                               .accent na cor do destaque; some entre as linhas e com a
+ *                               música parada
  *       .island-window-title    o título da janela ativa, um texto cortado com reticências
  *                               (max_length no island.toml), o título inteiro na dica; só na
  *                               Ilha do monitor da janela. Tem sempre a largura de max_length
@@ -313,7 +321,9 @@
  *       .media-panel            o Painel de mídia (o mesmo nó): a capa .media-cover (um nó com
  *                               uma picture, ou o ícone .media-cover-none no lugar dela), o
  *                               título .media-title, os artistas .media-artists e os três
- *                               botões .media-button (:disabled os que o tocador não atende)
+ *                               botões .media-button (:disabled os que o tocador não atende);
+ *                               a letra .media-lyrics, cada linha .media-lyrics-line (.past, .future,
+ *                               .current), o aviso .media-lyrics-state e o crédito .media-lyrics-credit
  *       .notifications-panel    o Painel do Widget de notificações (o mesmo nó): o Histórico
  *                               do Painel do calendário, com as mesmas classes
  *                               .calendar-panel-notifications
@@ -494,6 +504,18 @@
  *       flowboxchild            uma janela: a imagem (picture), o ícone do aplicativo (image) e o
  *                               título (label); a selecionada leva :selected
  *
+ *   A barra de captura: uma superfície própria, centrada perto da borda de baixo do monitor onde o
+ *   usuário apertou a tecla de captura, enquanto ele escolhe o que capturar:
+ *     .capture-bar              a caixa de tudo
+ *       .capture-bar-group      um grupo de botões (os alvos, foto e vídeo, os interruptores de som)
+ *         .capture-bar-button   um botão com ícone (image) e texto (label); o marcado leva :checked,
+ *                               o que não pode ser escolhido, :disabled; também .capture-bar-target,
+ *                               .capture-bar-kind e .capture-bar-switch, o de cada grupo
+ *         .capture-bar-rate     os dois botões de quadros por segundo (30 e 60), só com vídeo
+ *       .capture-bar-close      o botão que fecha a barra
+ *       .capture-bar-separator  a linha entre os grupos
+ *       .capture-bar-hint       o texto que diz que gravar uma janela ainda não é possível
+ *
  *   Um Aviso, o cartão de uma Notificação: uma superfície própria para cada um, embaixo à direita,
  *   acima da barra e da faixa de erros, empilhados para cima:
  *     .notification             o Aviso; com .critical quando a Notificação é urgente
@@ -645,6 +667,33 @@
 
 .taskbar-sharing {
   color: #e5484d;
+}
+
+.taskbar-recording {
+  margin: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+
+.taskbar-recording:hover {
+  background: rgba(241, 244, 248, 0.08);
+}
+
+.taskbar-recording-dot {
+  color: #e5484d;
+}
+
+.taskbar-recording-time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.taskbar-recording.stopping {
+  opacity: 0.6;
 }
 
 /* o relógio: um botão (abre o calendário) com a hora em destaque e, sob ela, a data menor em texto
@@ -874,6 +923,57 @@
 .island-media-button:disabled {
   background: transparent;
   color: rgba(241, 244, 248, 0.35);
+}
+
+/* a linha cantada agora: o texto da Ilha, cortado com reticências antes de empurrar um Widget */
+.island-media-lyric {
+  margin: 6px 0;
+  padding: 0 6px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.island-media-lyric.small {
+  font-size: 11.5px;
+}
+
+.island-media-lyric.large {
+  font-size: 15px;
+}
+
+.island-media-lyric.accent {
+  color: rgb(106, 174, 240);
+}
+
+/* a letra no Painel de mídia: a linha de agora maior e inteira, as outras mais fracas */
+.media-lyrics-line {
+  font-size: 15px;
+  color: rgba(241, 244, 248, 0.65);
+}
+
+.media-lyrics-line.past {
+  color: rgba(241, 244, 248, 0.4);
+}
+
+.media-lyrics-line.plain {
+  color: inherit;
+}
+
+.media-lyrics-line.current {
+  font-size: 19px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.media-lyrics-state {
+  font-size: 14px;
+  color: rgba(241, 244, 248, 0.8);
+}
+
+.media-lyrics-credit {
+  font-size: 12px;
+  color: rgba(241, 244, 248, 0.6);
 }
 
 /* um botão como o do layout do teclado; mudo, só o ícone muda (um texto apagado não se
@@ -3316,6 +3416,86 @@ overlay:hover > .taskbar-preview-close,
 
 .window-switcher picture {
   border-radius: 4px;
+}
+
+/* a barra de captura: uma superfície própria, centrada perto da borda de baixo do monitor escurecido
+   enquanto o usuário escolhe o que capturar; três alvos, foto ou vídeo e, com vídeo, dois interruptores
+   de som; o marcado leva :checked, e a janela, que ainda não se grava, fica apagada com vídeo */
+.capture-bar {
+  padding: 12px;
+  border: 1px solid rgb(50, 58, 70);
+  border-radius: 12px;
+  background: rgb(26, 31, 39);
+  color: rgb(241, 244, 248);
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+}
+
+.capture-bar-group {
+  padding: 0;
+}
+
+.capture-bar-button {
+  min-height: 40px;
+  margin: 0 2px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.capture-bar-button label {
+  color: inherit;
+}
+
+.capture-bar-button:hover,
+.capture-bar-close:hover {
+  background: rgba(241, 244, 248, 0.08);
+}
+
+.capture-bar-button:checked {
+  background: rgba(106, 174, 240, 0.25);
+  box-shadow: inset 0 -2px rgb(106, 174, 240);
+}
+
+.capture-bar-button:disabled {
+  opacity: 0.4;
+}
+
+.capture-bar-button:focus-visible,
+.capture-bar-close:focus-visible {
+  outline: 2px solid rgb(106, 174, 240);
+  outline-offset: -2px;
+}
+
+.capture-bar-rate {
+  min-height: 32px;
+  min-width: 36px;
+}
+
+.capture-bar-close {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.capture-bar-separator {
+  min-width: 1px;
+  margin: 6px 8px;
+  background: rgb(50, 58, 70);
+}
+
+.capture-bar-hint {
+  padding: 8px 8px 0 8px;
+  color: rgba(241, 244, 248, 0.7);
+  font-size: 12px;
 }
 
 /* um Aviso: o vidro dos Painéis, com o nome do aplicativo discreto e o título em destaque */

@@ -294,6 +294,8 @@ fn content(parts: &Parts, open_apps: Option<OpenApps>, opener: &gtk::Widget) -> 
         gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
+            // the lists inside take the keyboard: the window around them is no stop of its own, nameless
+            .focusable(false)
             .build()
     };
     let (browse_scroll, results_scroll) = (scrolled(), scrolled());

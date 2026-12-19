@@ -120,6 +120,7 @@ pub fn history(service: &Service, place: Place) -> gtk::Box {
     scrolled.set_propagate_natural_height(true);
     scrolled.set_max_content_height(place.max_height());
     scrolled.set_child(Some(&list));
+    scrolled.set_focusable(false);
     section.append(&scrolled);
 
     // the one Painel of the session: a new one takes the place of the last

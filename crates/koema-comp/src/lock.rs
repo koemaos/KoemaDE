@@ -119,6 +119,8 @@ impl State {
         self.fail_captures(None);
         self.fail_thumbnails();
         self.cancel_screenshots();
+        // nothing is recorded behind a lock: the file is finished and the Koema Shell told
+        self.stop_recording(crate::recording::End::Saved);
         self.cancel_switcher();
         let keyboard = self.keyboard();
         self.lock.focus_after = keyboard.current_focus();

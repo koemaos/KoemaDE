@@ -11,6 +11,7 @@
 # sinks only.
 # polkit: libpolkit-agent-1, which the Koema Shell's authentication agent links.
 # libsoup3 (the weather's HTTP client) and glib-networking (the TLS and proxy GIO loads for it).
+# flatpak: libflatpak, which the Loja's Flatpak helper (koema-flatpak) links.
 # Not pinned to a date: the KoemaOS follows Arch, so the check takes Arch as it is when the image
 # is built; Docker keeps that build until this file changes.
 FROM archlinux:base-devel
@@ -25,6 +26,7 @@ RUN pacman -Syu --noconfirm --needed \
     libpulse pipewire pipewire-pulse \
     polkit \
     libsoup3 glib-networking \
+    flatpak \
  && pacman -Scc --noconfirm \
  && install -d -m 1777 /tmp/.X11-unix
 # en_US.UTF-8: the one locale besides C that the English tests need (glibc ignores LANGUAGE in C and

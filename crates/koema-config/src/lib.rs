@@ -12,6 +12,7 @@ pub mod appearance;
 pub mod island;
 pub mod koema_comp;
 pub mod language;
+pub mod media;
 pub mod layout_shapes;
 pub mod movement;
 pub mod shell;

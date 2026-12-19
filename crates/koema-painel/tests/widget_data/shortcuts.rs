@@ -119,7 +119,7 @@ fn the_screenshot_group_lists_the_three_and_changes_them() {
             .position(|s| s.section.as_deref() == Some("Captura de tela"))
             .unwrap();
         assert_eq!(page.settings[group].path, ["shortcuts", "screenshot"]);
-        assert_eq!(card(&page, "screenshot").name, "Capturar a tela inteira");
+        assert_eq!(card(&page, "screenshot").name, "Abrir a barra de captura");
         assert_eq!(shown(&page, "screenshot"), "Print");
         assert_eq!(shown(&page, "screenshot_area"), "Shift+Print");
         assert_eq!(shown(&page, "screenshot_window"), "Alt+Print");

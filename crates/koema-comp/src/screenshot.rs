@@ -8,6 +8,13 @@
 //! The area is chosen on a dimmed monitor Koema Comp draws itself, with a crosshair, while the
 //! pointer and the keyboard are its alone: the drag is a rubber band, Esc cancels.
 //!
+//! Print opens the choice with the capture bar: the Koema Shell draws the bar (a layer surface
+//! of the namespace `koema-capture-bar`) above the dimming and tells what the user chooses
+//! (photo or video, the sounds, the target); Koema Comp keeps the choice, owns the pointer
+//! everywhere but over the bar, and takes the picture or starts the recording
+//! ([`crate::recording`]). The bar, the dimming, the crosshair and the outline are never in a
+//! picture or a video. Ctrl+Print records the monitor, Ctrl+Shift+Print an area.
+//!
 //! Locked, nothing is taken: not asked for, not served, and a choice under way is dropped.
 
 use std::{
@@ -30,9 +37,17 @@ use gettextrs::gettext;
 
 use crate::{
     State,
+    recording::{End, Sound},
     render::{OutputElement, read_output, thumbnail},
     window::WindowElement,
 };
+
+/// What the user is pointing at while the capture bar is shown.
+#[derive(Clone, Copy, PartialEq)]
+enum Target {
+    Area,
+    Window,
+}
 
 /// What the clipboard offers.
 pub(crate) const MIME: &str = "image/png";
@@ -40,6 +55,8 @@ pub(crate) const MIME: &str = "image/png";
 const BTN_LEFT: u32 = 0x110;
 /// The width of the rubber band's outline, in pixels.
 const OUTLINE: i32 = 2;
+/// The namespace of the capture bar, the layer surface of the Koema Shell.
+pub(crate) const CAPTURE_BAR: &str = "koema-capture-bar";
 /// A choice smaller than this, in pixels, in either direction, is a click and not an area.
 const LEAST: i32 = 3;
 
@@ -57,6 +74,16 @@ pub(crate) struct Choosing {
     output: Output,
     from: Option<Point<f64, Logical>>,
     to: Point<f64, Logical>,
+    /// The area becomes a recording, not a picture.
+    video: bool,
+    sound: Sound,
+    /// A video's frames a second: 30 or 60.
+    fps: u32,
+    /// The capture bar of the Koema Shell is shown, and its switches are in the fields above.
+    bar: bool,
+    target: Target,
+    /// The window under the pointer, while the target is a window.
+    hover: Option<WindowElement>,
 }
 
 pub struct Screenshots {
@@ -103,6 +130,59 @@ impl State {
 
     /// Shift+Print: the monitor the pointer is on dims, and the next drag chooses the area.
     pub(crate) fn screenshot_choose_area(&mut self) {
+        self.begin_choosing(false, false);
+    }
+
+    /// Print: stops the recording under way; else the choice with the capture bar on the monitor
+    /// the pointer is on and, with no Koema Shell to draw the bar, the whole monitor at once.
+    /// Print again, with the bar shown, ends the choice.
+    pub(crate) fn capture_key(&mut self) {
+        if self.is_locked() {
+            return;
+        }
+        if self.is_recording() {
+            return self.stop_recording(End::Saved);
+        }
+        if self.screenshots.choosing.as_ref().is_some_and(|c| c.bar) {
+            self.cancel_screenshots();
+            return self.pointer_back_to_the_apps();
+        }
+        let output = self.space.output_under(self.pointer_location()).next().cloned();
+        match output {
+            Some(output) if self.capture_bar_available(&output) => self.begin_choosing(false, true),
+            _ => self.screenshot_of_screen(),
+        }
+    }
+
+    /// Ctrl+Print: records the monitor the pointer is on, or stops the recording under way.
+    pub(crate) fn record_screen_key(&mut self) {
+        if self.is_locked() {
+            return;
+        }
+        if self.is_recording() {
+            return self.stop_recording(End::Saved);
+        }
+        let output = self.space.output_under(self.pointer_location()).next().cloned();
+        if let Some(output) = output {
+            self.start_recording(&output, None, Sound::default(), crate::recording::SLOW);
+        }
+    }
+
+    /// Ctrl+Shift+Print: the area to record is chosen as for a screenshot; or stops the
+    /// recording under way.
+    pub(crate) fn record_area_key(&mut self) {
+        if self.is_locked() {
+            return;
+        }
+        if self.is_recording() {
+            return self.stop_recording(End::Saved);
+        }
+        self.begin_choosing(true, false);
+    }
+
+    /// The monitor the pointer is on dims, the pointer and the keyboard are Koema Comp's (but
+    /// over the bar, which is the Koema Shell's), and the next drag chooses the area.
+    fn begin_choosing(&mut self, video: bool, bar: bool) {
         let pointer = self.seat.get_pointer().unwrap();
         if self.is_locked() || pointer.is_grabbed() || self.screenshots.choosing.is_some() {
             return;
@@ -111,27 +191,145 @@ impl State {
         let Some(output) = self.space.output_under(at).next().cloned() else {
             return;
         };
+        // each time the bar is shown the choice starts the same
+        let bar = bar && self.tell_capture_bar_show(&output);
         self.screenshots.choosing = Some(Choosing {
             output,
             from: None,
             to: at,
+            video,
+            sound: Sound::default(),
+            fps: crate::recording::SLOW,
+            bar,
+            target: Target::Area,
+            hover: None,
         });
         self.impose_cursor(Some(CursorIcon::Crosshair));
         self.redraw_queued = true;
     }
 
+    /// The choice is over, with nothing more to take or already taken: the bar goes down, the
+    /// keyboard goes back to the window and the pointer to the apps.
+    fn end_choosing(&mut self) {
+        if self.screenshots.choosing.take().is_none() {
+            return;
+        }
+        self.tell_capture_bar_hide();
+        self.impose_cursor(None);
+        if self
+            .focused_layer()
+            .is_some_and(|layer| layer.namespace() == CAPTURE_BAR)
+        {
+            self.give_keyboard_back();
+        }
+        self.pointer_back_to_the_apps();
+        self.redraw_queued = true;
+    }
+
+    /// The bar's switches: the next thing chosen is a picture or a video, with these sounds.
+    pub(crate) fn capture_options(&mut self, video: bool, computer: bool, microphone: bool) {
+        if self.is_locked() {
+            return;
+        }
+        let Some(choosing) = self.screenshots.choosing.as_mut().filter(|c| c.bar) else {
+            return;
+        };
+        choosing.video = video;
+        choosing.sound = Sound { computer, microphone };
+        // a window is never recorded
+        if video && choosing.target == Target::Window {
+            choosing.target = Target::Area;
+            choosing.hover = None;
+        }
+        self.redraw_queued = true;
+    }
+
+    /// The bar's frames a second: 60, or else 30.
+    pub(crate) fn capture_rate(&mut self, frames: u32) {
+        if self.is_locked() {
+            return;
+        }
+        if let Some(choosing) = self.screenshots.choosing.as_mut().filter(|c| c.bar) {
+            choosing.fps = if frames == crate::recording::FAST { frames } else { crate::recording::SLOW };
+        }
+    }
+
+    /// One of the bar's three targets. A screen is taken, or its recording starts, at once.
+    pub(crate) fn capture_target(&mut self, target: koema_protocol::server::koema_shell_v1::CaptureTarget) {
+        use koema_protocol::server::koema_shell_v1::CaptureTarget as T;
+        if self.is_locked() {
+            return;
+        }
+        let Some(choosing) = self.screenshots.choosing.as_mut().filter(|c| c.bar) else {
+            return;
+        };
+        match target {
+            T::Area => {
+                choosing.target = Target::Area;
+                choosing.hover = None;
+                choosing.from = None;
+            }
+            // with a video the target is ignored
+            T::Window if choosing.video => {}
+            T::Window => {
+                choosing.target = Target::Window;
+                choosing.from = None;
+            }
+            T::Screen => {
+                let (output, video, sound, fps) =
+                    (choosing.output.clone(), choosing.video, choosing.sound, choosing.fps);
+                self.end_choosing();
+                if video {
+                    self.start_recording(&output, None, sound, fps);
+                } else {
+                    self.screenshots.asked = Some(Asked::Screen(output));
+                }
+            }
+            _ => {}
+        }
+        self.redraw_queued = true;
+    }
+
+    /// The bar's own way out.
+    pub(crate) fn capture_cancel(&mut self) {
+        if self.screenshots.choosing.as_ref().is_some_and(|c| c.bar) {
+            self.cancel_screenshots();
+            self.pointer_back_to_the_apps();
+        }
+    }
+
+    /// Whether the capture bar is shown.
+    pub fn capture_bar_shown(&self) -> bool {
+        self.screenshots.choosing.as_ref().is_some_and(|c| c.bar)
+    }
+
+    /// The surface of the capture bar under `pos`, with its place, while the bar is shown on
+    /// the monitor of the choice: the only thing there that is not Koema Comp's.
+    pub(crate) fn capture_bar_under(
+        &self,
+        pos: Point<f64, Logical>,
+    ) -> Option<(smithay::reexports::wayland_server::protocol::wl_surface::WlSurface, Point<f64, Logical>)>
+    {
+        use smithay::desktop::{WindowSurfaceType, layer_map_for_output};
+        let output = &self.screenshots.choosing.as_ref().filter(|c| c.bar)?.output;
+        let origin = self.space.output_geometry(output)?.loc;
+        let map = layer_map_for_output(output);
+        let layer = map.layers().find(|layer| layer.namespace() == CAPTURE_BAR)?;
+        let at = map.layer_geometry(layer)?.loc + origin;
+        layer
+            .surface_under(pos - at.to_f64(), WindowSurfaceType::ALL)
+            .map(|(surface, p)| (surface, (p + at).to_f64()))
+    }
+
     /// Whether an area is being chosen: the pointer and the keyboard are not the apps'.
-    pub(crate) fn choosing_area(&self) -> bool {
+    pub fn choosing_area(&self) -> bool {
         self.screenshots.choosing.is_some()
     }
 
     /// Esc, or the lock, or another TTY: nothing is taken.
     pub(crate) fn cancel_screenshots(&mut self) {
         self.screenshots.asked = None;
-        if self.screenshots.choosing.take().is_some() {
-            self.impose_cursor(None);
-            self.redraw_queued = true;
-        }
+        self.end_choosing();
     }
 
     /// The area is no longer chosen: the pointer is the apps' again, with the one under it
@@ -142,8 +340,28 @@ impl State {
 
     /// The pointer went to `pos` while an area is chosen: the rubber band follows.
     pub(crate) fn choosing_moved(&mut self, pos: Point<f64, Logical>) {
+        let window = match self.screenshots.choosing.as_ref() {
+            Some(c) if c.target == Target::Window => {
+                let output = self.space.output_under(pos).next();
+                output
+                    .filter(|output| **output == c.output)
+                    .and_then(|_| self.space.element_under(pos))
+                    .map(|(window, _)| window.clone())
+            }
+            _ => None,
+        };
+        // over the capture bar the pointer is the bar's own, not the chooser's crosshair
+        if self.screenshots.choosing.is_some() {
+            let icon = (self.capture_bar_under(pos).is_none()).then_some(CursorIcon::Crosshair);
+            if self.cursor.imposed() != icon {
+                self.impose_cursor(icon);
+            }
+        }
         if let Some(choosing) = &mut self.screenshots.choosing {
             choosing.to = pos;
+            if choosing.target == Target::Window {
+                choosing.hover = window;
+            }
             self.redraw_queued = true;
         }
     }
@@ -157,6 +375,14 @@ impl State {
         if button != BTN_LEFT {
             return;
         }
+        // a window: the click takes the one marked, as Alt+Print does
+        if choosing.target == Target::Window {
+            if !pressed && let Some(window) = choosing.hover.clone() {
+                self.end_choosing();
+                self.screenshots.asked = Some(Asked::Window(window));
+            }
+            return self.redraw_queued = true;
+        }
         if pressed {
             choosing.from = Some(choosing.to);
             return self.redraw_queued = true;
@@ -168,10 +394,12 @@ impl State {
         if area.size.w < LEAST || area.size.h < LEAST {
             return self.redraw_queued = true;
         }
-        let output = choosing.output.clone();
-        self.screenshots.choosing = None;
-        self.impose_cursor(None);
-        self.pointer_back_to_the_apps();
+        let (output, video, sound, fps) =
+            (choosing.output.clone(), choosing.video, choosing.sound, choosing.fps);
+        self.end_choosing();
+        if video {
+            return self.start_recording(&output, Some(area), sound, fps);
+        }
         // taken at the next frame, which no longer has the dimming
         self.screenshots.asked = Some(Asked::Area(output, area));
         self.redraw_queued = true;
@@ -210,10 +438,25 @@ impl State {
         };
         const DIM: [f32; 4] = [0.0, 0.0, 0.0, 0.45];
         const LINE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
-        match choosing.from {
+        let marked = match (choosing.target, &choosing.hover, choosing.from) {
+            (Target::Window, Some(window), _) => self.space.element_geometry(window).map(|geometry| {
+                let scale = output.current_scale().fractional_scale();
+                let origin = output.current_location();
+                let (x, y) = ((geometry.loc.x - origin.x), (geometry.loc.y - origin.y));
+                let (x, y) = ((f64::from(x) * scale).round() as i32, (f64::from(y) * scale).round() as i32);
+                let (w, h) = (
+                    (f64::from(geometry.size.w) * scale).round() as i32,
+                    (f64::from(geometry.size.h) * scale).round() as i32,
+                );
+                Rectangle::<i32, Physical>::new((x, y).into(), (w, h).into())
+            }),
+            (Target::Window, None, _) => None,
+            (Target::Area, _, Some(from)) => Some(physical_area(output, from, choosing.to)),
+            _ => None,
+        };
+        match marked {
             None => add(0, Rectangle::from_size(size), DIM),
-            Some(from) => {
-                let area = physical_area(output, from, choosing.to);
+            Some(area) => {
                 let (Point { x, y, .. }, Size { w, h, .. }) = (area.loc, area.size);
                 let (right, bottom) = (x + w, y + h);
                 add(4, rect(x - OUTLINE, y - OUTLINE, w + 2 * OUTLINE, OUTLINE), LINE);

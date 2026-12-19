@@ -91,6 +91,10 @@ struct Told {
     attention: Vec<ZwlrForeignToplevelHandleV1>,
     /// From version 20, whether Caps Lock is on, as told.
     caps_lock: Option<bool>,
+    /// From version 21, whether the capture bar was shown to it and not yet taken down, and the
+    /// recording it was told started.
+    bar: bool,
+    recording: Option<u64>,
 }
 
 /// An Área de Trabalho's mode, the name of its layout (empty for none) and whether it has a
@@ -198,6 +202,8 @@ impl State {
             session_locked: _,
             attention: attention_told,
             caps_lock: _,
+            bar: _,
+            recording: _,
         } in &mut self.koema_shells.bound
         {
             // the client may be gone already
@@ -498,6 +504,90 @@ impl State {
         }
     }
 
+    /// Shows the capture bar of `output` to each Koema Shell new enough; whether any was told.
+    pub(crate) fn tell_capture_bar_show(&mut self, output: &Output) -> bool {
+        let mut told_any = false;
+        for told in &mut self.koema_shells.bound {
+            if told.shell.version() < koema_shell_v1::EVT_CAPTURE_BAR_SHOW_SINCE {
+                continue;
+            }
+            let Some(client) = told.shell.client() else {
+                continue;
+            };
+            if let Some(wl_output) = output.client_outputs(&client).next() {
+                told.shell.capture_bar_show(&wl_output);
+                told.bar = true;
+                told_any = true;
+            }
+        }
+        told_any
+    }
+
+    /// Whether a Koema Shell new enough to show the capture bar on `output` is bound.
+    pub(crate) fn capture_bar_available(&self, output: &Output) -> bool {
+        self.koema_shells.bound.iter().any(|told| {
+            told.shell.version() >= koema_shell_v1::EVT_CAPTURE_BAR_SHOW_SINCE
+                && told
+                    .shell
+                    .client()
+                    .is_some_and(|client| output.client_outputs(&client).next().is_some())
+        })
+    }
+
+    /// The choice of what to capture is over: the Koema Shells that were shown the bar take it
+    /// down.
+    pub(crate) fn tell_capture_bar_hide(&mut self) {
+        for told in &mut self.koema_shells.bound {
+            if std::mem::take(&mut told.bar) {
+                told.shell.capture_bar_hide();
+            }
+        }
+    }
+
+    /// Tells each Koema Shell new enough that a recording is under way, once, with the seconds
+    /// so far (also to one that binds meanwhile); and, with no recording, forgets it was told.
+    pub(crate) fn tell_recording_started(&mut self) {
+        let target = self.recording.target().map(|(output, _)| output.clone());
+        let id = self.recording.active_id();
+        let elapsed = self.recording.elapsed();
+        for told in &mut self.koema_shells.bound {
+            if told.shell.version() < koema_shell_v1::EVT_RECORDING_STARTED_SINCE {
+                continue;
+            }
+            let (Some(output), Some(id)) = (&target, id) else {
+                told.recording = None;
+                continue;
+            };
+            if told.recording == Some(id) {
+                continue;
+            }
+            let Some(client) = told.shell.client() else {
+                continue;
+            };
+            if let Some(wl_output) = output.client_outputs(&client).next() {
+                told.shell.recording_started(&wl_output, elapsed);
+                told.recording = Some(id);
+            }
+        }
+    }
+
+    /// Tells each Koema Shell new enough how the recordings that finished ended.
+    pub(crate) fn tell_recording_stopped(&mut self) {
+        for (path, end) in std::mem::take(&mut self.recording.stopped) {
+            let reason = match end {
+                crate::recording::End::Saved => koema_shell_v1::RecordingEnd::Saved,
+                crate::recording::End::Failed => koema_shell_v1::RecordingEnd::Failed,
+                crate::recording::End::DiskFull => koema_shell_v1::RecordingEnd::DiskFull,
+            };
+            for told in &mut self.koema_shells.bound {
+                if told.shell.version() >= koema_shell_v1::EVT_RECORDING_STOPPED_SINCE {
+                    told.shell.recording_stopped(path.clone(), reason);
+                    told.recording = None;
+                }
+            }
+        }
+    }
+
     pub(crate) fn ask_for_start_menu(&self) {
         let Some(output) = self.active_output() else {
             return;
@@ -688,7 +778,7 @@ impl State {
 pub struct ShellGlobal;
 
 pub fn create_global(dh: &DisplayHandle) -> GlobalId {
-    dh.create_global::<State, KoemaShellV1, _>(20, ShellGlobal)
+    dh.create_global::<State, KoemaShellV1, _>(21, ShellGlobal)
 }
 
 impl GlobalDispatch2<KoemaShellV1, State> for ShellGlobal {
@@ -720,6 +810,8 @@ impl GlobalDispatch2<KoemaShellV1, State> for ShellGlobal {
             session_locked: None,
             attention: Vec::new(),
             caps_lock: None,
+            bar: false,
+            recording: None,
         });
     }
 
@@ -812,6 +904,22 @@ impl Dispatch2<KoemaShellV1, State> for Shell {
                     state.set_monocle_on(&output, on != 0);
                 }
             }
+            Request::CaptureOptions {
+                kind,
+                computer_sound,
+                microphone,
+            } => {
+                let video = matches!(kind.into_result(), Ok(koema_shell_v1::CaptureKind::Video));
+                state.capture_options(video, computer_sound != 0, microphone != 0);
+            }
+            Request::CaptureTarget { target } => {
+                if let Ok(target) = target.into_result() {
+                    state.capture_target(target);
+                }
+            }
+            Request::CaptureRate { frames } => state.capture_rate(frames),
+            Request::CaptureCancel => state.capture_cancel(),
+            Request::StopRecording => state.stop_recording(crate::recording::End::Saved),
             Request::SetToplevelFloating { toplevel, on } => {
                 let window = state.foreign_toplevels.window_of(&toplevel);
                 // one on screen: not minimised, nor on a hidden Área de Trabalho

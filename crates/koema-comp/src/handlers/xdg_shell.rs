@@ -22,7 +22,10 @@ use smithay::{
     utils::{Point, Rectangle, SERIAL_COUNTER, Serial},
     wayland::{
         seat::WaylandFocus,
-        shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState},
+        shell::xdg::{
+            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState, dialog::XdgDialogHandler,
+        },
+        xdg_toplevel_tag::XdgToplevelTagHandler,
         xdg_activation::{
             XdgActivationHandler, XdgActivationState, XdgActivationToken, XdgActivationTokenData,
         },
@@ -51,7 +54,8 @@ impl XdgShellHandler for State {
         self.space.map_element(window.clone(), location, false);
         self.window_opens(&window);
         self.tile_new_window(&window);
-        self.focus_window(Some(window), SERIAL_COUNTER.next_serial());
+        self.focus_window(Some(window.clone()), SERIAL_COUNTER.next_serial());
+        self.nudge_screen_reader_for_window(&window);
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
@@ -61,6 +65,12 @@ impl XdgShellHandler for State {
         } else if let Some(window) = self.window_in_sight(|w| w.toplevel() == Some(&surface)) {
             // one of an Área sliding away stays listed there until it shows, as when hidden
             self.window_closes(&window);
+        }
+    }
+
+    fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        if let Some(window) = self.window_for(surface.wl_surface()) {
+            self.rule_on_top_by_tag(&window);
         }
     }
 
@@ -469,5 +479,19 @@ impl State {
         popup.with_pending_state(|state| {
             state.geometry = state.positioner.get_unconstrained_geometry(target);
         });
+    }
+}
+
+// the hint of each toplevel is kept by Smithay and read when a window is to get the keyboard
+impl XdgDialogHandler for State {}
+
+impl XdgToplevelTagHandler for State {
+    fn set_tag(&mut self, toplevel: xdg_toplevel::XdgToplevel, _tag: String) {
+        let surface = (self.xdg_shell_state.toplevel_surfaces().iter())
+            .find(|t| t.xdg_toplevel() == &toplevel)
+            .map(|t| t.wl_surface().clone());
+        if let Some(window) = surface.and_then(|s| self.window_for(&s)) {
+            self.rule_on_top_by_tag(&window);
+        }
     }
 }

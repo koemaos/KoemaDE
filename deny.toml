@@ -1,0 +1,35 @@
+# What cargo-deny holds the Rust libraries to, read by scripts/conferir-dependencias.sh before each image.
+# An exception goes in `ignore` (a flaw) or `exceptions` (a licence), with its reason, and only with the
+# project owner's yes.
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+# a list of flaws older than this stops the check
+maximum-db-staleness = "P30D"
+unsound = "all"
+# the script turns this one into a warning: nobody looking after a library is not a flaw in it
+unmaintained = "all"
+yanked = "warn"
+ignore = [
+    # { id = "RUSTSEC-0000-0000", reason = "why it does not reach KoemaOS" },
+]
+
+[licenses]
+# the ones in use, all of which may go into a GPL-3 program
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "GPL-3.0-or-later",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+unused-allowed-license = "allow"

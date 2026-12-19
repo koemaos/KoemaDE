@@ -113,11 +113,21 @@ impl State {
         // the area of a screenshot is being chosen: the keyboard is its alone, but for Esc, which
         // cancels, and the ways out
         if self.choosing_area() {
+            // with the capture bar shown the keyboard is the bar's too (Tab, Enter, the screen
+            // reader), and Print, like Esc, ends the choice
+            let shown = self.capture_bar_shown();
+            let bar = shown
+                && self
+                    .focused_layer()
+                    .is_some_and(|layer| layer.namespace() == crate::screenshot::CAPTURE_BAR);
             shortcut = match keysym.modified_sym() {
                 Keysym::Escape => Some(Shortcut::CancelArea),
-                _ => shortcut
-                    .filter(|s| matches!(s, Shortcut::Action(Action::Quit) | Shortcut::SwitchVt(_)))
-                    .or(Some(Shortcut::Ignore)),
+                _ => match shortcut {
+                    Some(Shortcut::Action(Action::Screenshot)) if shown => shortcut,
+                    Some(Shortcut::Action(Action::Quit) | Shortcut::SwitchVt(_)) => shortcut,
+                    _ if bar => None,
+                    _ => Some(Shortcut::Ignore),
+                },
             };
             tap = None;
         }
@@ -283,6 +293,7 @@ impl State {
             (Action::MaximizeWindow, Some(window)) => self.set_maximized(&window, true),
             (Action::RestoreWindow, Some(window)) => self.set_maximized(&window, false),
             (Action::UnminimizeWindow, _) => self.unminimize_last(),
+            (Action::ToggleKeptOnTop, Some(window)) => self.toggle_kept_on_top(&window),
             (Action::WindowToLeftMonitor, Some(window)) => self.send_to_output(&window, -1),
             (Action::WindowToRightMonitor, Some(window)) => self.send_to_output(&window, 1),
             (Action::PreviousWorkspace, _) => self.switch_workspace(-1, time),
@@ -321,7 +332,9 @@ impl State {
                 | Action::MediaStop),
                 _,
             ) => self.tell_media_key(action),
-            (Action::Screenshot, _) => self.screenshot_of_screen(),
+            (Action::Screenshot, _) => self.capture_key(),
+            (Action::RecordScreen, _) => self.record_screen_key(),
+            (Action::RecordArea, _) => self.record_area_key(),
             (Action::ScreenshotArea, _) => self.screenshot_choose_area(),
             (Action::ScreenshotWindow, Some(window)) => self.screenshot_of_window(window),
             (Action::ShowShortcuts, _) => self.show_shortcuts(),

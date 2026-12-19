@@ -17,7 +17,7 @@
     client bound at an older version is not affected.
   </description>
 
-  <interface name="koema_shell_v1" version="20">
+  <interface name="koema_shell_v1" version="21">
     <description summary="the desktop shell's link to the compositor">
       Windows and Áreas de Trabalho are referred to by the objects the client
       already has for them from the standard protocols: a
@@ -624,9 +624,142 @@
       </description>
       <arg name="on" type="uint" summary="1 while Caps Lock is on, else 0"/>
     </event>
+
+    <enum name="capture_target" since="21">
+      <description summary="what the capture bar is pointed at">
+        What the user takes next while the capture bar is shown.
+      </description>
+      <entry name="area" value="0" summary="an area the user drags on the monitor"/>
+      <entry name="screen" value="1" summary="the whole monitor the bar is on"/>
+      <entry name="window" value="2" summary="a window the user clicks"/>
+    </enum>
+
+    <enum name="capture_kind" since="21">
+      <description summary="a picture or a video">
+        What is made of what the user chooses.
+      </description>
+      <entry name="photo" value="0" summary="a screenshot"/>
+      <entry name="video" value="1" summary="a recording of the screen"/>
+    </enum>
+
+    <enum name="recording_end" since="21">
+      <description summary="how a recording of the screen ended">
+        Why recording_stopped is sent.
+      </description>
+      <entry name="saved" value="0" summary="stopped by the user or by the lock, and saved"/>
+      <entry name="failed" value="1" summary="it could not be made or saved"/>
+      <entry name="disk_full" value="2" summary="stopped for lack of disk space, and saved"/>
+    </enum>
+
+    <event name="capture_bar_show" since="21">
+      <description summary="show the capture bar on a monitor">
+        The user pressed the key of the capture bar. The compositor dimmed
+        that monitor and owns the pointer on it, as for a screenshot of an
+        area, but for one surface of the client: a layer surface with the
+        namespace "koema-capture-bar" on that output, the capture bar. The
+        compositor shows that surface above its dimming, lets the pointer
+        and the keyboard reach it while the choice lasts, and leaves it out
+        of every screenshot and recording.
+
+        Each time the bar is shown the choice starts the same: the target is
+        area, the kind is photo, the computer's sound is on, the
+        microphone is off and a video has 30 frames per second. The client draws the bar in that state and tells
+        what the user changes with capture_options, capture_rate and capture_target. Esc
+        is the compositor's and ends the choice.
+
+        A client bound before this event never hears it: with none that
+        does, the key takes the whole monitor at once, as it always did.
+      </description>
+      <arg name="output" type="object" interface="wl_output"/>
+    </event>
+
+    <event name="capture_bar_hide" since="21">
+      <description summary="the choice of what to capture is over">
+        The user took a picture, started a recording or gave up (Esc), or
+        the session was locked: the client takes the capture bar down.
+      </description>
+    </event>
+
+    <request name="capture_options" since="21">
+      <description summary="the switches of the capture bar">
+        What the capture bar's switches say now: whether the next thing the
+        user chooses becomes a picture or a video and, for a video, whether
+        it carries the sound the computer plays and the microphone. Holds
+        until the bar is hidden. Ignored when no bar is shown, and while the
+        session is locked.
+      </description>
+      <arg name="kind" type="uint" enum="capture_kind"/>
+      <arg name="computer_sound" type="uint" summary="1 to record what the computer plays, else 0"/>
+      <arg name="microphone" type="uint" summary="1 to record the microphone, else 0"/>
+    </request>
+
+    <request name="capture_rate" since="21">
+      <description summary="the frames per second of a video from the capture bar">
+        What the capture bar's choice of frames per second says now, 30 or
+        60, for a video the user starts from the bar. Each time the bar is
+        shown it starts at 30; any other number is taken as 30. Holds until
+        the bar is hidden. Ignored when no bar is shown, and while the
+        session is locked.
+      </description>
+      <arg name="frames" type="uint" summary="30 or 60"/>
+    </request>
+
+    <request name="capture_target" since="21">
+      <description summary="what the capture bar is pointed at">
+        The user pressed one of the capture bar's three targets. With area
+        the user then drags an area of the monitor (the state the bar starts
+        in). With window the user then clicks a window, and the compositor
+        marks the one under the pointer; a window is never recorded, so
+        with the kind video this target is ignored. With screen there is
+        nothing more to choose: the monitor the bar is on is taken at once,
+        or its recording starts, and capture_bar_hide follows. Ignored when
+        no bar is shown, and while the session is locked.
+      </description>
+      <arg name="target" type="uint" enum="capture_target"/>
+    </request>
+
+    <request name="capture_cancel" since="21">
+      <description summary="give up the capture bar">
+        The user pressed the capture bar's own way out: the choice ends with
+        nothing taken, as by Esc, and capture_bar_hide follows. Nothing
+        happens when no bar is shown.
+      </description>
+    </request>
+
+    <event name="recording_started" since="21">
+      <description summary="a recording of the screen is under way">
+        The compositor is recording a monitor, or an area of it, into a
+        video file it makes itself; no client is given the pictures. Told
+        when it starts, and on binding if one is under way, with the seconds
+        it has lasted so far. The client shows a sign with the time, which
+        it counts itself from here, and a way to stop.
+      </description>
+      <arg name="output" type="object" interface="wl_output" summary="the monitor being recorded"/>
+      <arg name="elapsed" type="uint" summary="seconds recorded so far, 0 at the start"/>
+    </event>
+
+    <event name="recording_stopped" since="21">
+      <description summary="the recording of the screen ended">
+        The recording ended: the user stopped it, the session was locked,
+        the monitor went away, the disk got nearly full, or it failed. path
+        is the video file, whole and ready to play, or empty when none was
+        saved. Sent once the file is finished, which may be a moment after
+        the recording itself stopped. The client takes the sign down and
+        tells the user. Nothing is recorded while the session is locked.
+      </description>
+      <arg name="path" type="string" summary="the saved file, or empty"/>
+      <arg name="reason" type="uint" enum="recording_end"/>
+    </event>
+
+    <request name="stop_recording" since="21">
+      <description summary="stop the recording of the screen">
+        The recording under way stops and is saved, as by the shortcut;
+        recording_stopped follows. Nothing happens when none is under way.
+      </description>
+    </request>
   </interface>
 
-  <interface name="koema_toplevel_capture_v1" version="20">
+  <interface name="koema_toplevel_capture_v1" version="21">
     <description summary="one picture of a window">
       Made by koema_shell_v1.capture_toplevel, whose version it shares. It gets
       ready or failed, once, and is then to be destroyed.

@@ -59,8 +59,33 @@ pub struct InputDevices {
     pub touchpads: u32,
 }
 
+/// The command only the Painel de Configurações may give: the pace, 30 or 60 frames a second, of
+/// the next screen-sharing session (the chooser of the portal is a window of the Painel).
+pub const SCREEN_SHARE_RATE: &str = "screen-share-rate";
+
 /// The reply to one request line, a line itself.
 pub fn answer(state: &mut State, request: &[u8]) -> Vec<u8> {
+    answer_from(state, request, false)
+}
+
+/// [`answer`] for a connection that is the Painel's, or not: the Painel's connection is the one
+/// whose program is `koema-painel` beside Koema Comp (ADR 0001); to any other the command
+/// [`SCREEN_SHARE_RATE`] is as unknown as any other name.
+pub fn answer_from(state: &mut State, request: &[u8], painel: bool) -> Vec<u8> {
+    if painel
+        && !state.is_locked()
+        && let Ok(request) = serde_json::from_slice::<Value>(request)
+        && request.get("command").and_then(Value::as_str) == Some(SCREEN_SHARE_RATE)
+    {
+        let reply = match request.get("fps").and_then(Value::as_u64) {
+            Some(fps @ (30 | 60)) => {
+                state.set_share_rate(fps as u32);
+                json!({"version": VERSION, "ok": Value::Null})
+            }
+            _ => json!({"version": VERSION, "error": "\"fps\" is not 30 or 60"}),
+        };
+        return format!("{reply}\n").into_bytes();
+    }
     let reply = match serde_json::from_slice::<Value>(request) {
         Err(error) => json!({"version": VERSION, "error": format!("the request is not JSON: {error}")}),
         // locked, a script neither sees nor moves the session; the monitors may be turned off
@@ -685,14 +710,20 @@ fn asks_for_events(line: &[u8]) -> bool {
 pub struct Connection {
     stream: UnixStream,
     received: Vec<u8>,
+    /// Whether the program on the other end is the Painel, known at the connection.
+    painel: bool,
 }
 
 impl Connection {
     pub fn new(stream: UnixStream) -> io::Result<Self> {
         stream.set_nonblocking(true)?;
+        let koema_comp = std::env::current_exe().unwrap_or_default();
+        let painel = rustix::net::sockopt::socket_peercred(&stream)
+            .is_ok_and(|peer| crate::shell::runs_painel(peer.pid.as_raw_nonzero().get(), &koema_comp));
         Ok(Self {
             stream,
             received: Vec::new(),
+            painel,
         })
     }
 
@@ -710,7 +741,7 @@ impl Connection {
                         // it will write no more, and may go on reading
                         self.subscribe(state);
                     } else if !rest.is_empty() {
-                        self.reply(&answer(state, &rest));
+                        self.reply(&answer_from(state, &rest, self.painel));
                     }
                     return false;
                 }
@@ -726,7 +757,7 @@ impl Connection {
                     self.subscribe(state);
                     return false;
                 }
-                if !self.reply(&answer(state, &line[..end])) {
+                if !self.reply(&answer_from(state, &line[..end], self.painel)) {
                     return false;
                 }
             }

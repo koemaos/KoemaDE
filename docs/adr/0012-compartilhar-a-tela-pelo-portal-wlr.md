@@ -12,7 +12,7 @@ Um navegador ou aplicativo de reunião pede a tela pelo portal (`org.freedesktop
 - O ScreenCast, e só ele, vai ao `xdg-desktop-portal-wlr` (`koema-portals.conf`); o pacote `koemaos` depende dele.
 - O Koema Comp mostra os protocolos de captura a um só cliente: o processo cujo executável é o `xdg-desktop-portal-wlr` do pacote, como já faz com o Painel e o Koema Shell (ADR 0001). Nenhum outro cliente os vê.
 - O consentimento é a cada pedido, numa janela do Koema ("Compartilhar a tela", o `chooser_cmd` do portal, que roda `koema-painel --escolher-tela`) que lista os monitores e tem Cancelar. Sem escolha, nada é capturado.
-- Só monitores inteiros. A janela avulsa fica para depois: o portal só a oferece quando o compositor tem uma fonte de captura de janela (`ext_foreign_toplevel_image_capture_source_manager_v1`), que o Koema Comp não tem.
+- Um monitor inteiro ou uma janela só. O portal só oferece janelas quando o compositor tem uma fonte de captura de janela (`ext_foreign_toplevel_image_capture_source_manager_v1`) e a lista `ext_foreign_toplevel_list_v1`: o Koema Comp tem os dois, só para o portal. A janela é desenhada à parte do monitor, com a Moldura e sem a sombra, e a janela de escolha nunca está na lista.
 - O Koema Comp oferece ao portal o `ext_image_copy_capture_v1` com `ext_output_image_capture_source_manager_v1`, em memória compartilhada, e mantém o `zwlr_screencopy`. Com a sessão bloqueada nenhum quadro é lido.
 - Enquanto a tela é capturada, a Barra de Tarefas mostra um sinal.
 

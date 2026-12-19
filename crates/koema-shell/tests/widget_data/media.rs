@@ -19,6 +19,7 @@ fn song(title: &str, artists: &[&str], playing: bool) -> Player {
         can_go_previous: true,
         can_go_next: true,
         art_url: String::new(),
+        ..Player::default()
     }
 }
 

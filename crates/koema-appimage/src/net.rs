@@ -34,6 +34,12 @@ pub const API_DEADLINE: Duration = Duration::from_secs(30);
 #[derive(Clone)]
 pub struct Client {
     local: bool,
+    /// The program's name the answers see; `koema-loja` for the Loja's.
+    user_agent: String,
+    /// Tests only: every address that passes the judgement is asked of this `host:port` of the
+    /// test's own server, in plain http, whatever host and path it names.
+    #[cfg(feature = "test-server")]
+    rewrite: Option<String>,
     deadline: Duration,
     hosts: Vec<(String, Forge)>,
     api: [String; 3],
@@ -58,6 +64,9 @@ impl Client {
     pub fn new() -> Self {
         Client {
             local: false,
+            user_agent: "koema-loja".into(),
+            #[cfg(feature = "test-server")]
+            rewrite: None,
             deadline: API_DEADLINE,
             hosts: vec![
                 ("github.com".into(), Forge::Github),
@@ -81,6 +90,8 @@ impl Client {
         let forges = [Forge::Github, Forge::Gitlab, Forge::Codeberg];
         Client {
             local: true,
+            user_agent: "koema-loja".into(),
+            rewrite: None,
             deadline: API_DEADLINE,
             hosts: sites
                 .iter()
@@ -88,6 +99,28 @@ impl Client {
                 .map(|((host, _), f)| (host.to_string(), f))
                 .collect(),
             api: sites.map(|(_, api)| api.to_string()),
+        }
+    }
+
+    /// A client for a service of no forge, naming itself `user_agent`: https only, every hop of a
+    /// redirect judged, no host that is the machine itself or a private network.
+    pub fn plain(user_agent: &str) -> Self {
+        Client {
+            user_agent: user_agent.to_owned(),
+            ..Self::new()
+        }
+    }
+
+    /// For the tests only: as [`Client::plain`], but what it would ask of any host it asks of
+    /// `target` (`127.0.0.1:port`) in plain http. The address is judged first as it is written:
+    /// https, a literal private address refused, and a name that is not a literal address is not
+    /// resolved (so a test never makes a DNS query).
+    #[cfg(feature = "test-server")]
+    pub fn plain_to(user_agent: &str, target: &str) -> Self {
+        Client {
+            user_agent: user_agent.to_owned(),
+            rewrite: Some(target.to_owned()),
+            ..Self::new()
         }
     }
 
@@ -118,6 +151,21 @@ impl Client {
         }
         let uri = glib::Uri::parse(address, glib::UriFlags::ENCODED).map_err(|_| Error::BadAddress)?;
         let scheme = uri.scheme();
+        #[cfg(feature = "test-server")]
+        if self.rewrite.is_some() {
+            if scheme != "https" {
+                return Err(Error::NotHttps);
+            }
+            if uri.userinfo().is_some() || uri.user().is_some() || uri.password().is_some() {
+                return Err(Error::BadAddress);
+            }
+            let host = uri.host().filter(|h| !h.is_empty()).ok_or(Error::BadAddress)?;
+            let literal = host.trim_matches(['[', ']']).parse::<IpAddr>().ok();
+            if literal.is_some_and(private) || host.eq_ignore_ascii_case("localhost") {
+                return Err(Error::PrivateAddress);
+            }
+            return Ok(uri);
+        }
         // the tests' own server: plain http and no address check, but only on 127.x.x.x
         let test_host = self.local && uri.host().is_some_and(|h| h.starts_with("127."));
         if scheme != "https" && !(test_host && scheme == "http") {
@@ -168,12 +216,13 @@ impl Client {
         cancel: &gio::Cancellable,
     ) -> Result<Opened, Error> {
         let session = soup::Session::new();
-        session.set_user_agent("koema-loja");
+        session.set_user_agent(&self.user_agent);
         session.set_timeout(20);
         session.remove_feature_by_type(soup::ContentDecoder::static_type());
         let mut url = self.judge(address)?;
         for _ in 0..=MAX_REDIRECTS {
-            let message = soup::Message::new(method, &url.to_str()).map_err(|_| Error::BadAddress)?;
+            let asked = self.asked(&url);
+            let message = soup::Message::new(method, &asked).map_err(|_| Error::BadAddress)?;
             message.set_flags(soup::MessageFlags::NO_REDIRECT);
             if let Some(body) = body {
                 message.set_request_body_from_bytes(Some("application/json"), Some(&glib::Bytes::from(body)));
@@ -235,10 +284,39 @@ impl Client {
                 url: url.to_str().to_string(),
                 length,
                 disposition: header("Content-Disposition"),
+                content_type: header("Content-Type"),
                 stream,
             });
         }
         Err(Error::TooManyRedirects)
+    }
+
+    /// What is really asked for `url`: itself, or in a test the address of the test's server.
+    fn asked(&self, url: &glib::Uri) -> String {
+        #[cfg(feature = "test-server")]
+        if let Some(target) = &self.rewrite {
+            let query = url.query().map_or(String::new(), |q| format!("?{q}"));
+            return format!("http://{target}{}{query}", url.path());
+        }
+        url.to_str().to_string()
+    }
+
+    /// The answer to a GET of `address` (judged, redirects too): its `Content-Type` and its body,
+    /// at most `max` bytes. `accept` is the `Accept` header. An answer that says it is longer than
+    /// `max` is refused before a byte of it is read.
+    pub fn get(
+        &self,
+        address: &str,
+        accept: &str,
+        max: usize,
+        cancel: &gio::Cancellable,
+    ) -> Result<(Option<String>, Vec<u8>), Error> {
+        let opened = self.open(address, Some(accept), cancel)?;
+        if opened.length.is_some_and(|length| length > max as u64) {
+            return Err(Error::BadAnswer);
+        }
+        let content_type = opened.content_type.clone();
+        Ok((content_type, self.read_body(opened, max, cancel)?))
     }
 
     /// An API answer, as JSON, read up to `MAX_API_BYTES` within the deadline.
@@ -311,6 +389,7 @@ pub struct Opened {
     pub url: String,
     pub length: Option<u64>,
     pub disposition: Option<String>,
+    pub content_type: Option<String>,
     pub stream: gio::InputStream,
 }
 

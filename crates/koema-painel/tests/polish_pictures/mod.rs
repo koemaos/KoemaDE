@@ -531,7 +531,7 @@ fn no_page_of_the_sidebar_is_chosen_while_the_results_are_shown() {
     koema_comp.type_text(&mut painel, "cor");
     koema_comp.type_key(&mut painel, ENTER);
     koema_comp.until(&mut painel, &seen, "the page of the result", |page| {
-        chosen_pages(page) == ["Aparência"] && results_of(page).is_none()
+        chosen_pages(page) == ["Ilha"] && results_of(page).is_none()
     });
 }
 
@@ -1082,7 +1082,7 @@ fn the_results_card_is_one_gap_under_the_title_of_the_results() {
     });
     let (_, title, _, title_height) = seen.extents(page.find("label", "Resultados da busca").unwrap());
     let first = (page.all("list item").into_iter())
-        .find(|row| row.name.starts_with("Imagem do papel de parede, "))
+        .find(|row| row.name.starts_with("Cor da linha cantada, "))
         .unwrap();
     let (_, row, _, _) = seen.extents(first);
     // the row sits in the card's border and its own padding of 8, which the tree leaves out of its
@@ -1091,7 +1091,7 @@ fn the_results_card_is_one_gap_under_the_title_of_the_results() {
     // the name of the page over the first group is in the card, over the row: its own line and its
     // paddings (16 over and 4 under) are not the gap
     let header = (page.all("label").into_iter())
-        .find(|label| label.name == "Aparência" && seen.extents(label).0 > 300)
+        .find(|label| label.name == "Ilha" && seen.extents(label).0 > 300)
         .expect("the name of the page over its group");
     let header = seen.extents(header).3 + 16 + 4;
     // the 24 px between the sections of a page (`layout::SECTION_GAP`) and the card's border and

@@ -189,13 +189,13 @@ const fn bare(key: Keysym) -> Option<Keys> {
     })
 }
 
-/// The Print key alone, or with Alt or Shift: the screenshots.
-const fn print(alt: bool, shift: bool) -> Option<Keys> {
+/// The Print key alone, or with Alt, Ctrl or Shift: the screenshots and the recordings.
+const fn print(alt: bool, ctrl: bool, shift: bool) -> Option<Keys> {
     Some(Keys {
         main: false,
         logo: false,
         alt,
-        ctrl: false,
+        ctrl,
         shift,
         key: Keysym::Print,
     })
@@ -223,6 +223,7 @@ macro_rules! with_actions {
             MaximizeWindow "maximize_window" noop("Maximiza a janela ativa."),
             RestoreWindow "restore_window" noop("Restaura a janela ativa."),
             UnminimizeWindow "unminimize_window" noop("Traz de volta a última janela minimizada do monitor."),
+            ToggleKeptOnTop "toggle_kept_on_top" noop("Liga ou desliga o Manter por cima na janela ativa: ela fica na frente das janelas comuns, mesmo quando outra recebe o foco; uma janela em tela cheia com o foco fica na frente dela."),
             WindowToLeftMonitor "window_to_left_monitor" noop("Envia a janela ativa ao monitor da esquerda."),
             WindowToRightMonitor "window_to_right_monitor" noop("Envia a janela ativa ao monitor da direita."),
             NewWorkspace "new_workspace" noop("Cria uma Área de Trabalho depois da atual e vai para ela."),
@@ -272,9 +273,11 @@ macro_rules! with_actions {
             ToggleScreenReader "toggle_screen_reader" noop("Liga ou desliga o leitor de tela (Orca), na sessão, na tela de login e na de bloqueio, e avisa em voz alta. Padrão: Super+Alt+S (na janela, sem atalho)."),
             Lock "lock" noop("Bloqueia a sessão: a tela de bloqueio pede a senha para devolvê-la. Padrão: Mod+Escape na sessão real; no modo janela, nenhum, porque lá ela não bloqueia nada."),
             Quit "quit" noop("Encerra a sessão. Não pode ficar sem atalho."),
-            Screenshot "screenshot" noop("Captura a tela inteira em que o ponteiro está, sem o ponteiro: a imagem vai para a pasta Imagens e para a área de transferência. Padrão: a tecla Print."),
+            Screenshot "screenshot" noop("Abre a barra de captura no monitor em que o ponteiro está: a tela escurece e a pessoa escolhe entre foto e vídeo e entre área, janela e tela inteira; arrastar uma área tira a foto ou começa a gravar na hora (Esc desiste). A foto vai para a pasta Imagens e para a área de transferência, sem o ponteiro. Sem a barra (sem o Koema Shell), captura a tela inteira de uma vez. Com uma gravação em andamento, para a gravação. Padrão: a tecla Print."),
             ScreenshotArea "screenshot_area" noop("Captura uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela). Padrão: Shift+Print."),
             ScreenshotWindow "screenshot_window" noop("Captura a janela ativa, com a barra de título e as bordas. Padrão: Alt+Print."),
+            RecordScreen "record_screen" noop("Grava o monitor em que o ponteiro está, com o som que o computador toca e sem o microfone; a gravação vai para a pasta Vídeos, em Gravações de tela. Apertada durante uma gravação, para a gravação. Padrão: Ctrl+Print."),
+            RecordArea "record_area" noop("Grava uma área da tela: a tela escurece e a pessoa arrasta o retângulo com o mouse (Esc cancela); a gravação tem o som que o computador toca e não tem o microfone. Apertada durante uma gravação, para a gravação. Padrão: Ctrl+Shift+Print."),
             VolumeUp "volume_up" noop("Aumenta o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume mais."),
             VolumeDown "volume_down" noop("Diminui o volume da saída de som, 5% por vez, e mostra na tela. Padrão: a tecla de volume menos."),
             VolumeMute "volume_mute" noop("Silencia a saída de som, ou devolve o som, e mostra na tela. Padrão: a tecla de mudo."),
@@ -333,6 +336,7 @@ impl Action {
             // shortcut: provisional, so a window is never stuck minimised while the Koema Shell is
             // down; drop the default once the Shell restores windows by itself after a crash
             Action::UnminimizeWindow => mods(true, false, true, Keysym::m),
+            Action::ToggleKeptOnTop => mods(true, false, false, Keysym::p),
             Action::WindowToLeftMonitor => mods(true, false, true, Keysym::Left),
             Action::WindowToRightMonitor => mods(true, false, true, Keysym::Right),
             Action::NewWorkspace => mods(true, true, false, Keysym::d),
@@ -397,9 +401,11 @@ impl Action {
             // literally Alt, not Mod, in the real session; the host's window mode keeps Alt+Tab
             Action::SwitchWindows if window => mods(true, true, false, Keysym::Tab),
             Action::SwitchWindows => mods(false, false, false, Keysym::Tab),
-            Action::Screenshot => print(false, false),
-            Action::ScreenshotArea => print(false, true),
-            Action::ScreenshotWindow => print(true, false),
+            Action::Screenshot => print(false, false, false),
+            Action::ScreenshotArea => print(false, false, true),
+            Action::ScreenshotWindow => print(true, false, false),
+            Action::RecordScreen => print(false, true, false),
+            Action::RecordArea => print(false, true, true),
             Action::VolumeUp => bare(Keysym::XF86_AudioRaiseVolume),
             Action::VolumeDown => bare(Keysym::XF86_AudioLowerVolume),
             Action::VolumeMute => bare(Keysym::XF86_AudioMute),
@@ -425,11 +431,16 @@ impl Action {
             || self.is_media_key()
             || matches!(
                 self,
-                Action::Screenshot | Action::ScreenshotArea | Action::ScreenshotWindow
+                Action::Screenshot
+                    | Action::ScreenshotArea
+                    | Action::ScreenshotWindow
+                    | Action::RecordScreen
+                    | Action::RecordArea
             )
             || matches!(
                 self,
                 Action::Lock
+                    | Action::ToggleKeptOnTop
                     | Action::ShowDesktop
                     | Action::FocusTaskbar
                     | Action::FocusIsland

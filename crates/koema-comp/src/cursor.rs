@@ -275,6 +275,13 @@ fn fallback() -> Image {
     }
 }
 
+impl Cursor {
+    /// The shape imposed over the app's, if one is.
+    pub fn imposed(&self) -> Option<CursorIcon> {
+        self.imposed
+    }
+}
+
 impl State {
     /// Imposes `icon` over the app's pointer image until called again with `None`.
     pub fn impose_cursor(&mut self, icon: Option<CursorIcon>) {

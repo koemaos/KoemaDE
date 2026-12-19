@@ -189,6 +189,27 @@ impl Dispatch<KoemaShellV1, ()> for Received {
             koema_shell_v1::Event::TaskbarKeyboard { output } => received.taskbar_keyboards.push(output),
             koema_shell_v1::Event::IslandKeyboard { output } => received.island_keyboards.push(output),
             koema_shell_v1::Event::Screenshot { path } => received.screenshots.push(path),
+            koema_shell_v1::Event::CaptureBarShow { output } => {
+                received.capture_bar = Some(output);
+                received.capture_bar_shows += 1;
+            }
+            koema_shell_v1::Event::CaptureBarHide => received.capture_bar = None,
+            koema_shell_v1::Event::RecordingStarted { elapsed, .. } => {
+                let began = std::time::Instant::now()
+                    .checked_sub(std::time::Duration::from_secs(elapsed.into()))
+                    .unwrap_or_else(std::time::Instant::now);
+                received.recording = Some(super::Recording {
+                    began,
+                    stopping: false,
+                });
+            }
+            koema_shell_v1::Event::RecordingStopped { path, reason } => {
+                received.recording = None;
+                let reason = reason
+                    .into_result()
+                    .unwrap_or(koema_shell_v1::RecordingEnd::Failed);
+                received.recordings_stopped.push((path, reason));
+            }
             koema_shell_v1::Event::SwitcherEntry { toplevel } => received.switcher_entries.push(toplevel),
             koema_shell_v1::Event::SwitcherShow { output, selected } => {
                 let entries = std::mem::take(&mut received.switcher_entries);

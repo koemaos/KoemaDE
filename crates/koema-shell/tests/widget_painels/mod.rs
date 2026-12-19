@@ -349,15 +349,15 @@ fn the_ilhas_media_opens_its_painel_with_the_cover_the_words_and_the_buttons() {
         (player.calls() == ["Pause", "Next"]).then_some(())
     });
 
-    // the Painel follows the player: another song, whose cover is from the network, which is not
-    // fetched: the place of a cover stays
+    // the Painel follows the player: another song, whose cover is from the network, which cannot
+    // be fetched (the test's server is a port nobody listens on): the place of a cover stays
     player.set(|state| {
         state
             .metadata
             .insert("xesam:title".to_owned(), "Outra canção".to_variant());
         state.metadata.insert(
             "mpris:artUrl".to_owned(),
-            "https://exemplo.invalid/capa.jpg".to_variant(),
+            "https://203.0.113.9/capa.jpg".to_variant(),
         );
     });
     koema_comp.run_until(&mut shell, "the new song", |_, _| {
@@ -647,4 +647,177 @@ fn the_media_painel_keeps_its_width_with_long_words_and_the_text_at_one_and_a_ha
     let panel = koema_comp.panel_with_the_keyboard(&shell).unwrap().geometry;
     assert_eq!(panel.size.w, 360, "as wide as the Painel do volume: {panel:?}");
     assert!(panel.loc.y + panel.size.h <= SIZE.1 - BAR, "{panel:?}");
+}
+
+/// The lyrics a player announces, with only the first switch on: the Ilha sings the line, the
+/// Painel de mídia has the whole text with the line sung now apart, and the stand-in server of the
+/// test, where the Widget would ask if it asked anything, never hears from it.
+#[test]
+fn the_ilha_sings_the_announced_line_and_the_painel_has_the_lyrics_with_no_request() {
+    use crate::fake_player::{FakePlayer, song};
+    use crate::stand_in::{Reply, Server};
+    use glib::variant::ToVariant;
+    let server = Server::start(|_, _| Reply::Status(500));
+    let runtime_dir = runtime_dir("letras-anunciada");
+    pin(&runtime_dir, &[]);
+    island(&runtime_dir, "[[bar]]\nname = \"main\"\nright = [\"media\"]\n");
+    std::fs::write(runtime_dir.join("config/koema/media.toml"), "lyrics = true\n").unwrap();
+    std::fs::write(runtime_dir.join("media-server"), server.target()).unwrap();
+    let bus = Bus::start("letras-anunciada");
+    let mut state = song("Faixa Inventada", &["Ana Inventada"], "Playing");
+    state.metadata.insert("mpris:length".to_owned(), 400_000_000i64.to_variant());
+    state.position_us = 1_000_000;
+    state.metadata.insert(
+        "xesam:asText".to_owned(),
+        "[00:00.00]primeiro verso inventado\n[05:00.00]segundo verso inventado".to_variant(),
+    );
+    let _player = FakePlayer::start(&bus.address, "org.mpris.MediaPlayer2.fake", state);
+    let seen = Seen::start("shell-letras-anunciada");
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
+    let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
+    let song = "Faixa Inventada – Ana Inventada";
+    let widget = widget(&mut koema_comp, &mut shell, &seen, song);
+    // the line sung now, beside the buttons
+    koema_comp.run_until(&mut shell, "the sung line", |_, _| {
+        island_window(&seen.screen(), "main", "headless-1")
+            .says("primeiro verso inventado")
+            .then_some(())
+    });
+    seen.click(&widget);
+    koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+    let painel = || window(&seen, "Mídia");
+    koema_comp.run_until(&mut shell, "the lyrics", |_, _| {
+        (painel().says("primeiro verso inventado") && painel().says("segundo verso inventado")).then_some(())
+    });
+    assert!(!painel().says("Letra do lrclib.net"), "announced by the player: no service to credit");
+    assert_eq!(server.count(), 0, "nothing was asked of the network");
+}
+
+/// A synced lyric of `count` made-up lines, one every ten seconds from the first second.
+fn long_lyrics(count: usize) -> String {
+    (0..count)
+        .map(|n| format!("[{:02}:{:02}.00]Verso {:02} de uma canção inventada", n * 10 / 60, n * 10 % 60, n))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The lyrics in the Painel de mídia, opened with the lyrics the player announces: the cover and
+/// the line sung now have a gap between them, the keyboard goes through the buttons and then the
+/// lyrics' list (which has a name), and a screen reader reads the cover, the buttons and the list
+/// by their names.
+#[test]
+fn the_painel_de_midia_has_a_gap_under_the_cover_and_the_keyboard_and_names_of_the_lyrics() {
+    use crate::fake_player::{FakePlayer, song};
+    use glib::variant::ToVariant;
+    let runtime_dir = runtime_dir("letras-teclado");
+    pin(&runtime_dir, &[]);
+    island(&runtime_dir, "[[bar]]\nname = \"main\"\nright = [\"media\"]\n");
+    std::fs::write(runtime_dir.join("config/koema/media.toml"), "lyrics = true\n").unwrap();
+    let bus = Bus::start("letras-teclado");
+    let mut state = song("Faixa Inventada", &["Ana Inventada"], "Playing");
+    state.metadata.insert("mpris:length".to_owned(), 400_000_000i64.to_variant());
+    state.position_us = 25_000_000;
+    state.metadata.insert("xesam:asText".to_owned(), long_lyrics(8).to_variant());
+    let _player = FakePlayer::start(&bus.address, "org.mpris.MediaPlayer2.fake", state);
+    let seen = Seen::start("shell-letras-teclado");
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
+    let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
+    let widget = widget(&mut koema_comp, &mut shell, &seen, "Faixa Inventada – Ana Inventada");
+    seen.click(&widget);
+    koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+    let painel = || window(&seen, "Mídia");
+    koema_comp.run_until(&mut shell, "the lyrics", |_, _| painel().says("Verso 02 de uma canção inventada").then_some(()));
+    koema_comp.idle(&mut shell);
+
+    // the gap: the list of lyrics starts 12 px under the row of the cover, the Painel's own room
+    // round a rule
+    let screen = painel();
+    let cover = screen.find("image", "Sem capa").expect("the cover's place");
+    let list = screen.find("group", "Letra da música").unwrap_or_else(|| panic!("{}", screen.dump()));
+    let (_, cover_top, _, cover_height) = seen.place(cover).expect("the cover's extents");
+    let (_, list_top, _, _) = seen.place(list).expect("the list's extents");
+    // the node is the note of the place that stands for the cover, in the middle of its 96 px
+    let cover_bottom = cover_top + cover_height / 2 + 48;
+    assert_eq!(list_top - cover_bottom, 12, "{}", screen.dump());
+
+    // the names a screen reader reads, in the order of the page
+    let names: Vec<(String, String)> = screen
+        .nodes()
+        .iter()
+        .filter(|node| ["image", "button", "group"].contains(&node.role.as_str()))
+        .map(|node| (node.role.clone(), node.name.clone()))
+        .collect();
+    let names: Vec<_> = names.iter().map(|(role, name)| format!("{role}: {name}")).collect();
+    assert_eq!(
+        names,
+        ["image: Sem capa", "button: Anterior", "button: Pausar", "button: Próxima", "group: Letra da música"],
+        "{}",
+        screen.dump()
+    );
+
+    // the keyboard: the three buttons, then the list of lyrics, then round again
+    let focused = || {
+        painel().nodes().iter().find(|node| node.focused).map(|node| format!("{}: {}", node.role, node.name))
+    };
+    let mut order = vec![focused().unwrap_or_default()];
+    for _ in 0..4 {
+        koema_comp.type_key(KEY_TAB);
+        koema_comp.idle(&mut shell);
+        order.push(focused().unwrap_or_default());
+    }
+    assert_eq!(
+        order,
+        ["button: Anterior", "button: Pausar", "button: Próxima", "group: Letra da música", "button: Anterior"],
+        "{}",
+        painel().dump()
+    );
+}
+
+/// A long lyric that scrolls: the line sung now is in the middle of what shows, and when the song
+/// goes on the next one is, with no line of the first part left in the middle.
+#[test]
+fn the_line_sung_stays_in_the_middle_of_a_long_lyric() {
+    use crate::fake_player::{FakePlayer, song};
+    use glib::variant::ToVariant;
+    let runtime_dir = runtime_dir("letras-meio");
+    pin(&runtime_dir, &[]);
+    island(&runtime_dir, "[[bar]]\nname = \"main\"\nright = [\"media\"]\n");
+    std::fs::write(runtime_dir.join("config/koema/media.toml"), "lyrics = true\n").unwrap();
+    let bus = Bus::start("letras-meio");
+    let mut state = song("Faixa Inventada", &["Ana Inventada"], "Playing");
+    state.metadata.insert("mpris:length".to_owned(), 600_000_000i64.to_variant());
+    // the twentieth line is sung at 200 s
+    state.position_us = 205_000_000;
+    state.metadata.insert("xesam:asText".to_owned(), long_lyrics(40).to_variant());
+    let _player = FakePlayer::start(&bus.address, "org.mpris.MediaPlayer2.fake", state);
+    let seen = Seen::start("shell-letras-meio");
+    let mut koema_comp = KoemaComp::new();
+    koema_comp.add_monitor("1", SIZE);
+    let mut shell = real_shell(&runtime_dir, None, Some(&bus), Some(&seen));
+    let widget = widget(&mut koema_comp, &mut shell, &seen, "Faixa Inventada – Ana Inventada");
+    seen.click(&widget);
+    koema_comp.run_until(&mut shell, "the Painel", |k, s| k.panel_with_the_keyboard(s));
+    let painel = || window(&seen, "Mídia");
+    koema_comp.run_until(&mut shell, "the lyrics", |_, _| painel().says("Verso 20 de uma canção inventada").then_some(()));
+    koema_comp.idle(&mut shell);
+    let screen = painel();
+    let list = screen.find("group", "Letra da música").unwrap_or_else(|| panic!("{}", screen.dump()));
+    let (_, top, _, height) = seen.place(list).expect("the list's extents");
+    let line = screen.find("label", "Verso 20 de uma canção inventada").unwrap();
+    let (_, line_top, _, line_height) = seen.place(line).expect("the line's extents");
+    let middle = (top + height / 2) - (line_top + line_height / 2);
+    assert!(middle.abs() <= 2, "the sung line is {middle} px off the middle of the list\n{}", screen.dump());
+    // the first lines are far above what shows
+    let first = screen.find("label", "Verso 00 de uma canção inventada").unwrap();
+    let (_, first_top, _, first_height) = seen.place(first).expect("the first line's extents");
+    assert!(first_top + first_height < top, "the first line is out of sight, above the list");
+    // the song goes on (the clock of the Widget, 100 ms): the next line takes the middle
+    koema_comp.run_until(&mut shell, "the next line in the middle", |_, _| {
+        let screen = painel();
+        let (_, top, _, height) = seen.place(screen.find("group", "Letra da música")?)?;
+        let (_, line_top, _, line_height) = seen.place(screen.find("label", "Verso 21 de uma canção inventada")?)?;
+        (((top + height / 2) - (line_top + line_height / 2)).abs() <= 2).then_some(())
+    });
 }

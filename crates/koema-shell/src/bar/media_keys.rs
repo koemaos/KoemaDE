@@ -21,6 +21,17 @@ use crate::{
 const CLASS: &str = "key-indicator";
 /// How long the indicator stays after the last key.
 const STAYS: Duration = Duration::from_millis(1500);
+/// The milliseconds a test gives the indicator to hold it on the screen longer than it stays: what
+/// it reads from the screen is then still there when a loaded machine reads it, late.
+const STAYS_ENV: &str = "KOEMA_KEY_INDICATOR_MS";
+
+/// [`STAYS`], or what [`STAYS_ENV`] says.
+fn stays() -> Duration {
+    let wanted = std::env::var(STAYS_ENV)
+        .ok()
+        .and_then(|millis| millis.parse().ok());
+    wanted.map_or(STAYS, Duration::from_millis)
+}
 /// Between the indicator and the monitor's bottom edge.
 const MARGIN: i32 = 96;
 
@@ -132,7 +143,7 @@ fn show(shown: &Rc<RefCell<Shown>>, monitor: &Option<gdk::Monitor>, indicator: &
         timer.remove();
     }
     let (weak, state) = (window.downgrade(), Rc::downgrade(shown));
-    now.timer = Some(glib::timeout_add_local_once(STAYS, move || {
+    now.timer = Some(glib::timeout_add_local_once(stays(), move || {
         // hidden, not destroyed: the window is kept for the next key, on the same monitor
         if let Some(window) = weak.upgrade() {
             window.set_visible(false);

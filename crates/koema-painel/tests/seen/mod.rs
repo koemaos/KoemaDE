@@ -26,6 +26,7 @@ const PRESSED: u32 = 20;
 const SELECTED: u32 = 23;
 const EXPANDED: u32 = 10;
 const FOCUSED: u32 = 12;
+const FOCUSABLE: u32 = 11;
 const MODAL: u32 = 16;
 const SENSITIVE: u32 = 24;
 const SHOWING: u32 = 25;
@@ -51,6 +52,9 @@ pub struct Node {
     pub name: String,
     pub sensitive: bool,
     pub focused: bool,
+    /// Takes the keyboard: the Tab key stops on it.
+    #[allow(dead_code)] // only the shell's tests ask
+    pub focusable: bool,
     /// A toggle that is down, a mark that is set, or the row chosen in a list.
     pub chosen: bool,
     /// What opens something (a Painel, a list) and has it open now.
@@ -230,6 +234,7 @@ impl Seen {
             name,
             sensitive: has(SENSITIVE),
             focused: has(FOCUSED),
+            focusable: has(FOCUSABLE),
             chosen: has(CHECKED) || has(PRESSED) || has(SELECTED),
             expanded: has(EXPANDED),
             modal: has(MODAL),
@@ -429,6 +434,14 @@ impl Drop for Seen {
     fn drop(&mut self) {
         let _ = self.registry.kill();
         let _ = self.registry.wait();
+    }
+}
+
+impl Node {
+    /// How deep in its window's tree it is.
+    #[allow(dead_code)] // only the shell's tests ask
+    pub fn depth(&self) -> usize {
+        self.depth
     }
 }
 

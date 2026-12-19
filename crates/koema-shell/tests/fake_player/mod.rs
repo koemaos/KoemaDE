@@ -30,6 +30,14 @@ const PLAYER_XML: &str = r#"<node><interface name="org.mpris.MediaPlayer2.Player
   <property name="CanPlay" type="b" access="read"/>
   <property name="CanPause" type="b" access="read"/>
   <property name="CanControl" type="b" access="read"/>
+  <property name="Position" type="x" access="read"/>
+  <property name="Rate" type="d" access="read"/>
+  <signal name="Seeked"><arg type="x" name="Position"/></signal>
+</interface></node>"#;
+
+const ROOT_XML: &str = r#"<node><interface name="org.mpris.MediaPlayer2">
+  <property name="Identity" type="s" access="read"/>
+  <property name="DesktopEntry" type="s" access="read"/>
 </interface></node>"#;
 
 /// What the player says about itself.
@@ -43,6 +51,12 @@ pub struct State {
     pub can_play: bool,
     pub can_pause: bool,
     pub can_control: bool,
+    /// `Position` in microseconds, and `Rate`.
+    pub position_us: i64,
+    pub rate: f64,
+    /// What the root interface says the application is.
+    pub identity: String,
+    pub desktop_entry: String,
 }
 
 /// A song with `title` by `artists`, which the player can play, pause and skip.
@@ -59,6 +73,10 @@ pub fn song(title: &str, artists: &[&str], status: &'static str) -> State {
         can_play: true,
         can_pause: true,
         can_control: true,
+        position_us: 0,
+        rate: 1.0,
+        identity: "Tocador de mentira".to_owned(),
+        desktop_entry: "tocador-de-mentira".to_owned(),
     }
 }
 
@@ -72,6 +90,10 @@ pub fn idle_browser() -> State {
         can_play: false,
         can_pause: false,
         can_control: true,
+        position_us: 0,
+        rate: 1.0,
+        identity: "Navegador de mentira".to_owned(),
+        desktop_entry: "navegador-de-mentira".to_owned(),
     }
 }
 
@@ -143,6 +165,14 @@ impl FakePlayer {
         ]));
     }
 
+    /// The player's position jumps (or is set) to `microseconds`, and it says so with `Seeked`.
+    pub fn seek(&self, microseconds: i64) {
+        self.state.lock().unwrap().position_us = microseconds;
+        self.connection
+            .emit_signal(None, PATH, PLAYER, "Seeked", Some(&(microseconds,).to_variant()))
+            .unwrap();
+    }
+
     /// A `PropertiesChanged` that is no such thing: its second argument is a string.
     pub fn emit_malformed(&self) {
         self.emit((PLAYER, "nonsense").to_variant());
@@ -186,6 +216,22 @@ fn connect(address: &str) -> gio::DBusConnection {
 }
 
 fn register(connection: &gio::DBusConnection, state: Arc<Mutex<State>>, calls: Arc<Mutex<Vec<String>>>) {
+    let root = gio::DBusNodeInfo::for_xml(ROOT_XML)
+        .unwrap()
+        .lookup_interface("org.mpris.MediaPlayer2")
+        .unwrap();
+    let root_state = state.clone();
+    connection
+        .register_object(PATH, &root)
+        .property(move |_, _, _, _, property| {
+            let state = root_state.lock().unwrap();
+            match property {
+                "Identity" => state.identity.to_variant(),
+                _ => state.desktop_entry.to_variant(),
+            }
+        })
+        .build()
+        .unwrap();
     let info = gio::DBusNodeInfo::for_xml(PLAYER_XML)
         .unwrap()
         .lookup_interface(PLAYER)
@@ -216,5 +262,7 @@ fn properties(state: &State) -> Variant {
     all.insert_value("CanPlay", &state.can_play.to_variant());
     all.insert_value("CanPause", &state.can_pause.to_variant());
     all.insert_value("CanControl", &state.can_control.to_variant());
+    all.insert_value("Position", &state.position_us.to_variant());
+    all.insert_value("Rate", &state.rate.to_variant());
     all.end()
 }

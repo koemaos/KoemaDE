@@ -205,8 +205,10 @@ impl State {
         let pointer = self.seat.get_pointer().unwrap();
         // choosing a screenshot's area, no app has the pointer
         let choosing = self.choosing_area();
+        // only the capture bar, where it is shown, gets the pointer
         let under = if choosing {
-            None
+            self.capture_bar_under(pos)
+                .map(|(surface, location)| (self.pointer_focus_of(surface), location))
         } else {
             self.pointer_focus_under(pos)
         };
@@ -364,6 +366,22 @@ impl State {
         self.redraw_queued = true;
         // choosing a screenshot's area, the buttons are the choice's alone
         if self.choosing_area() {
+            let pointer = self.seat.get_pointer().unwrap();
+            // over the capture bar (or a click that began there): the bar's
+            if pointer.current_focus().is_some() {
+                let serial = SERIAL_COUNTER.next_serial();
+                pointer.button(
+                    self,
+                    &ButtonEvent {
+                        button,
+                        state,
+                        serial,
+                        time,
+                    },
+                );
+                pointer.frame(self);
+                return;
+            }
             return self.choosing_button(button, state == ButtonState::Pressed);
         }
         self.buttons_down.retain(|&down| down != button);
@@ -473,7 +491,7 @@ impl State {
     /// A scroll frame, delivered to the window under the pointer; over a Pilha's tab bar it goes
     /// round the Pilha.
     pub fn pointer_axis(&mut self, frame: AxisFrame) {
-        if self.choosing_area() {
+        if self.choosing_area() && self.seat.get_pointer().unwrap().current_focus().is_none() {
             return;
         }
         if !self.is_locked() && self.tab_bar_scrolled(&frame) {

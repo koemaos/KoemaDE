@@ -17,8 +17,9 @@ use crate::{State, focus::KeyboardFocusTarget};
 /// toolkit, and the reader reads nothing of it (seen with the lock and login screens, GTK 4 and
 /// Orca 51). Taking the keyboard from it and giving it back makes it announce itself.
 pub(crate) enum Nudge {
-    /// Take the keyboard away at this time.
-    Wait(Instant),
+    /// Take the keyboard away at this time. With a target, a window that opened: only if it still
+    /// has the keyboard then, whether keys reached it or not.
+    Wait(Instant, Option<KeyboardFocusTarget>),
     /// Give it back at this time. The keys pressed meanwhile are held, and go to that same
     /// surface once it has the keyboard again, in their order.
     Away(Instant, KeyboardFocusTarget, Vec<(Keycode, KeyState, InputTime)>),
@@ -28,6 +29,10 @@ pub(crate) enum Nudge {
 /// connected to the accessibility bus by then.
 const NUDGE_AFTER: Duration = Duration::from_millis(2500);
 const NUDGE_AWAY: Duration = Duration::from_millis(400);
+/// How long after a window opens its nudge comes: a window's toolkit is activated before it has
+/// told the accessibility bus of itself (seen in Orca's log as an activation of an object that
+/// is gone), so the reader never hears of the window until it is activated again.
+const NEW_WINDOW_NUDGE_AFTER: Duration = Duration::from_millis(1500);
 /// Most key events held in the gap.
 const MAX_HELD_KEYS: usize = 256;
 
@@ -84,7 +89,20 @@ impl State {
         // a gap still open: the keyboard goes back first, or a new gap would never end it
         self.end_nudge();
         if self.screen_reader_runs() && !self.screen_reader_keys && !self.logind.asleep {
-            self.screen_reader_nudge = Some(Nudge::Wait(Instant::now() + NUDGE_AFTER));
+            self.screen_reader_nudge = Some(Nudge::Wait(Instant::now() + NUDGE_AFTER, None));
+        }
+    }
+
+    /// A window opened and has the keyboard: asks for the keyboard to be taken from it and given
+    /// back soon, so that the reader hears its title (see [`NEW_WINDOW_NUDGE_AFTER`]). Not on the
+    /// lock screen or the login screen, which have a nudge of their own.
+    pub fn nudge_screen_reader_for_window(&mut self, window: &crate::window::WindowElement) {
+        if self.screen_reader_runs() && !self.logind.asleep && !self.login_mode && !self.is_locked() {
+            self.end_nudge();
+            self.screen_reader_nudge = Some(Nudge::Wait(
+                Instant::now() + NEW_WINDOW_NUDGE_AFTER,
+                Some(KeyboardFocusTarget::Window(window.clone())),
+            ));
         }
     }
 
@@ -166,11 +184,13 @@ impl State {
             self.nudge_screen_reader();
         }
         match self.screen_reader_nudge.take() {
-            Some(Nudge::Wait(at)) if now >= at => {
-                // asked a while ago: the reader may be off since, or the user at the keys
-                if self.screen_reader_runs() && !self.screen_reader_keys && !self.logind.asleep {
+            Some(Nudge::Wait(at, only)) if now >= at => {
+                // asked a while ago: the reader may be off since, or the user at the keys (a
+                // window that opened is announced whatever was typed before)
+                let typed = self.screen_reader_keys && only.is_none();
+                if self.screen_reader_runs() && !typed && !self.logind.asleep {
                     let keyboard = self.keyboard();
-                    if let Some(target) = keyboard.current_focus() {
+                    if let Some(target) = keyboard.current_focus().filter(|focus| only.as_ref().is_none_or(|w| w == focus)) {
                         keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
                         self.screen_reader_nudge = Some(Nudge::Away(now + NUDGE_AWAY, target, Vec::new()));
                     }

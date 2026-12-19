@@ -156,6 +156,9 @@ pub struct BackgroundEffects {
     elements_took: Duration,
     /// How many of the last list's elements, the first ones, are the pointer and what it drags.
     pointer_elements: usize,
+    /// How many elements come right after those: the capture bar, the dimming of a choice and
+    /// the outline of a recording. Never in a picture or in a video.
+    overlay_elements: usize,
     /// The windows' textures the last check stopped drawing, freed on the next: freed on the
     /// frame that stops drawing one, the card's driver took 1.5 to 6 ms over it.
     let_go: Vec<WindowTexture>,
@@ -512,6 +515,7 @@ impl BackgroundEffects {
             motions: Vec::new(),
             elements_took: Duration::ZERO,
             pointer_elements: 0,
+            overlay_elements: 0,
             let_go: Vec::new(),
             tint: (Id::new(), CommitCounter::default(), [1.0; 3]),
             mirrored: None,
@@ -605,6 +609,14 @@ impl BackgroundEffects {
         )
     }
 
+    /// Takes the capture bar, the dimming and the outline out of `elements`, which follow the
+    /// pointer's: what is left is what the monitor shows, for a picture.
+    fn take_overlay(&self, elements: &mut Vec<OutputElement>) -> Vec<OutputElement> {
+        let from = self.pointer_elements.min(elements.len());
+        let to = (from + self.overlay_elements).min(elements.len());
+        elements.drain(from..to).collect()
+    }
+
     /// The picture asked for, if one was, of `output` as it would be drawn now, with nothing
     /// drawn on the monitor: for monitors turned off, which a frame would turn on.
     pub fn picture_without_a_frame(
@@ -618,12 +630,15 @@ impl BackgroundEffects {
             || state.ext_capture_asked(output)
             || state.screenshot_asked_of(output)
         {
-            let elements = self.output_elements(state, output, renderer);
+            let mut elements = self.output_elements(state, output, renderer);
+            // what a picture never has
+            self.take_overlay(&mut elements);
             save_picture_asked(state, renderer, &elements, output);
             crate::screencopy::serve(state, renderer, &elements, self.pointer_elements, output);
             crate::ext_capture::serve(state, renderer, &elements, self.pointer_elements, output);
             crate::screenshot::serve(state, renderer, &elements, self.pointer_elements, output);
         }
+        crate::ext_capture::serve_windows(state, renderer);
         crate::thumbnail::serve(state, renderer);
     }
 
@@ -646,8 +661,10 @@ impl BackgroundEffects {
             state.sync_scanout_feedback(output);
         }
         let started = Instant::now();
-        let elements = self.output_elements(state, output, renderer);
+        let mut elements = self.output_elements(state, output, renderer);
         self.elements_took = started.elapsed();
+        // the capture bar, the dimming and the outline are never in a picture or a video
+        let overlay = self.take_overlay(&mut elements);
         let with_blur = elements
             .iter()
             .any(|e| matches!(e, OutputElement::Blur(_) | OutputElement::Glass(_)));
@@ -655,9 +672,12 @@ impl BackgroundEffects {
         crate::screencopy::serve(state, renderer, &elements, self.pointer_elements, output);
         crate::ext_capture::serve(state, renderer, &elements, self.pointer_elements, output);
         crate::screenshot::serve(state, renderer, &elements, self.pointer_elements, output);
+        crate::recording::capture(state, renderer, &elements, output);
+        crate::ext_capture::serve_windows(state, renderer);
         crate::thumbnail::serve(state, renderer);
+        // back in front of the rest, where the monitor shows them
+        elements.splice(self.pointer_elements..self.pointer_elements, overlay);
         // after the pictures above: they never have the tint
-        let mut elements = elements;
         self.tint_in_front(state, output, &mut elements);
         // `render` is told whether the elements may go to the monitor as they are: the verdict is
         // of this list, so what forbids it comes back to the common drawing in this very frame
@@ -807,6 +827,7 @@ impl BackgroundEffects {
         output: &Output,
         renderer: &mut GlesRenderer,
     ) -> Vec<OutputElement> {
+        self.overlay_elements = 0;
         let Some(output_geo) = state.space.output_geometry(output) else {
             return Vec::new();
         };
@@ -890,9 +911,15 @@ impl BackgroundEffects {
         let focused = state.focused_layer();
         let mut stack: Vec<StackEntry> = Vec::new();
         let layers = layer_map_for_output(output);
-        let (mut lower, upper): (Vec<_>, Vec<_>) = layers
-            .layers()
-            .rev()
+        // the capture bar of the Koema Shell goes in front of everything, the dimming of the
+        // choice behind it; one of any other client is a layer surface like the rest
+        let (bar, rest): (Vec<_>, Vec<_>) = layers.layers().rev().partition(|l| {
+            l.namespace() == crate::screenshot::CAPTURE_BAR
+                && smithay::reexports::wayland_server::Resource::client(l.wl_surface())
+                    .is_some_and(|client| crate::koema_shell::is_koema_shell(&client))
+        });
+        let (mut lower, upper): (Vec<_>, Vec<_>) = rest
+            .into_iter()
             .partition(|l| matches!(l.layer(), Layer::Background | Layer::Bottom));
         // the layers come in mapping order: a wallpaper mapped after a Bottom surface still
         // goes behind it
@@ -939,6 +966,8 @@ impl BackgroundEffects {
                 stack.push((Some(Backdrop::of(surface, origin)), elements, popups));
             }
         };
+        push_layers(&mut stack, renderer, bar);
+        let bars = stack.len();
         push_layers(&mut stack, renderer, overlay);
         // a Painel closing goes where it was, the one with the keyboard, in front of the Top ones
         let overlays = stack.len();
@@ -1200,8 +1229,8 @@ impl BackgroundEffects {
         // shifts the index of all behind it only when a drag starts and ends: one full redraw
         elements.extend(state.cursor.drag_icon_elements(renderer, pointer, scale));
         self.pointer_elements = elements.len();
-        // the dimming of a screenshot's area, in front of everything but the pointer
-        elements.extend(state.choosing_elements(output));
+        // the dimming of a choice and the outline of a recording come right behind the capture
+        // bar, in front of everything else but the pointer
         let mut blurs = HashMap::new();
         let mut rims = HashMap::new();
         let mut layers = HashMap::new();
@@ -1210,7 +1239,14 @@ impl BackgroundEffects {
             .iter()
             .filter_map(|(backdrop, ..)| backdrop.as_ref().and_then(|b| Some(b.region(&b.blur?))))
             .collect();
-        for (backdrop, mut surface_elements, popups) in stack {
+        let mut overlaid = false;
+        for (at, (backdrop, mut surface_elements, popups)) in stack.into_iter().enumerate() {
+            if at == bars {
+                overlaid = true;
+                elements.extend(state.choosing_elements(output));
+                elements.extend(state.recording_outline(output));
+                self.overlay_elements = elements.len() - self.pointer_elements;
+            }
             let surface_tree = surface_elements.split_off(popups);
             elements.extend(surface_elements);
             // shortcut: only a main surface's effect is drawn and subsurfaces' requests are
@@ -1336,6 +1372,11 @@ impl BackgroundEffects {
                 .flatten();
             elements.extend(element.map(OutputElement::Blur));
             blurs.insert(surface, blur);
+        }
+        if !overlaid {
+            elements.extend(state.choosing_elements(output));
+            elements.extend(state.recording_outline(output));
+            self.overlay_elements = elements.len() - self.pointer_elements;
         }
         // the Blur, rim and shadow of a surface that is gone or dropped its effect go away here
         self.blurs = blurs;
@@ -1565,7 +1606,7 @@ fn closed_texture(
     let origin = inner.to_physical_precise_round(*scale);
     let popups = snapshot.popups.iter().map(|f| f.at(origin).into()).collect();
     let content: Vec<Frozen> = snapshot.content.iter().map(|f| f.at(origin)).collect();
-    let (elements, _) = state.decorated(renderer, window, facts, inner, *scale, (popups, content));
+    let (elements, _) = state.decorated(renderer, window, facts, inner, *scale, false, (popups, content));
     window_texture(None, renderer, &elements, facts.bbox.size, *scale)
 }
 
@@ -1666,19 +1707,63 @@ pub(crate) fn read_output(
     output: &Output,
     transform: Transform,
 ) -> Result<Picture8, Box<dyn std::error::Error>> {
-    use smithay::backend::renderer::ExportMem;
     output.current_mode().ok_or("the monitor has no mode")?;
     let size = transform.transform_size(upright_size(output));
     let scale = output.current_scale().fractional_scale();
+    read_elements(renderer, elements, size, scale, transform, CLEAR_COLOR)
+}
+
+/// What `elements` draw on a picture of `size` pixels at `scale`, on `clear`, turned by
+/// `transform`: its size and its bytes, as [`read_output`] gives them.
+fn read_elements(
+    renderer: &mut GlesRenderer,
+    elements: &[OutputElement],
+    size: Size<i32, Physical>,
+    scale: f64,
+    transform: Transform,
+    clear: [f32; 4],
+) -> Result<Picture8, Box<dyn std::error::Error>> {
+    use smithay::backend::renderer::ExportMem;
     let mut texture: GlesTexture =
         renderer.create_buffer(Fourcc::Abgr8888, Size::<i32, Buffer>::from((size.w, size.h)))?;
     let mut framebuffer = renderer.bind(&mut texture)?;
     OutputDamageTracker::new(size, scale, transform)
-        .render_output(renderer, &mut framebuffer, 0, elements, CLEAR_COLOR)
+        .render_output(renderer, &mut framebuffer, 0, elements, clear)
         .map_err(|err| format!("{err:?}"))?;
     let whole = Rectangle::from_size(Size::<i32, Buffer>::from((size.w, size.h)));
     let mapping = renderer.copy_framebuffer(&framebuffer, whole, Fourcc::Abgr8888)?;
     Ok((size, renderer.map_texture(&mapping)?.to_vec()))
+}
+
+/// What the portal gets of a shared window: `elements`, the window's (and the pointer's, in
+/// front) with its top left corner at (0, 0), drawn at its `size` in pixels at `scale`. Square
+/// corners are the caller's to ask of [`State::window_elements_as`]: a video has no transparency.
+pub(crate) fn read_window(
+    renderer: &mut GlesRenderer,
+    elements: &[OutputElement],
+    size: Size<i32, Physical>,
+    scale: f64,
+) -> Result<Picture8, Box<dyn std::error::Error>> {
+    read_elements(renderer, elements, size, scale, Transform::Normal, [0.0; 4])
+}
+
+/// The scale `window` is pictured at: its monitor's, or the first's while it has none: one its
+/// title bar is already drawn at, each new one being one more kept with the window.
+pub(crate) fn window_scale(state: &State, window: &WindowElement) -> f64 {
+    let output = state.output_of(&state.root_of(window));
+    let output = output.or_else(|| state.space.outputs().next().cloned());
+    output.map_or(1.0, |output| output.current_scale().fractional_scale())
+}
+
+/// The size in pixels of the picture [`thumbnail`] makes of `window` when it is not shrunk; none
+/// for a window with no size.
+pub(crate) fn window_picture_size(state: &State, window: &WindowElement) -> Option<Size<i32, Physical>> {
+    let geometry = window.geometry();
+    if geometry.size.is_empty() {
+        return None;
+    }
+    let whole = geometry.size.to_f64().to_physical(window_scale(state, window));
+    Some(((whole.w.round() as i32).max(1), (whole.h.round() as i32).max(1)).into())
 }
 
 /// `window` as Koema Comp draws it, with its Moldura and without its shadow, shrunk to fit in `max`
@@ -1697,10 +1782,7 @@ pub fn thumbnail(
     if geometry.size.is_empty() || max.0 <= 0 || max.1 <= 0 {
         return None;
     }
-    // at a scale its title bar is already drawn at: each new one is one more kept with the window
-    let output = state.output_of(&state.root_of(window));
-    let output = output.or_else(|| state.space.outputs().next().cloned());
-    let scale = output.map_or(1.0, |output| output.current_scale().fractional_scale());
+    let scale = window_scale(state, window);
     let inner = geometry.loc - bbox.loc;
     let (elements, _) = state.window_elements(renderer, window, inner, scale);
     let texture = window_texture(None, renderer, &elements, bbox.size, scale)?;

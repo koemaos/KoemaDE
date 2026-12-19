@@ -74,14 +74,23 @@ impl Headless {
 
     /// The same, with `koema_shell_v1` bound at `version`.
     pub fn connect_shell_with_outputs_at(&mut self, version: u32) -> (TestClient, Vec<WlOutput>) {
+        let (c, _, outputs) = self.connect_shell_with_outputs_and_proxy_at(version);
+        (c, outputs)
+    }
+
+    /// The same, with the `koema_shell_v1` object too, to make requests with.
+    pub fn connect_shell_with_outputs_and_proxy_at(
+        &mut self,
+        version: u32,
+    ) -> (TestClient, KoemaShellV1, Vec<WlOutput>) {
         let mut c = self.connect_shell();
-        let _: KoemaShellV1 = c.bind(version);
+        let shell: KoemaShellV1 = c.bind(version);
         let seat: WlSeat = c.bind(9);
         seat.get_keyboard(&c.qh, ());
         let count = c.events.globals.iter().filter(|g| g.1 == "wl_output").count();
         let outputs = (0..count).map(|i| c.bind_output(i)).collect();
         self.roundtrip(&mut c);
-        (c, outputs)
+        (c, shell, outputs)
     }
 }
 
@@ -126,6 +135,15 @@ impl Dispatch<KoemaShellV1, ()> for Events {
                 events.toplevel_attentions.push((toplevel, attention))
             }
             koema_shell_v1::Event::CapsLock { on } => events.caps_lock.push(on),
+            koema_shell_v1::Event::CaptureBarShow { output } => events.capture_bar_shows.push(output),
+            koema_shell_v1::Event::CaptureBarHide => events.capture_bar_hides += 1,
+            koema_shell_v1::Event::RecordingStarted { output, elapsed } => {
+                events.recordings_started.push((output, elapsed))
+            }
+            koema_shell_v1::Event::RecordingStopped { path, reason } => {
+                let reason = u32::from(reason.into_result().expect("a recording_end"));
+                events.recordings_stopped.push((path, reason))
+            }
             koema_shell_v1::Event::DesktopShown { output, shown } => {
                 events.desktops_shown.push((output, shown))
             }

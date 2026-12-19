@@ -75,6 +75,7 @@ impl AgendaView {
         scrolled.set_min_content_height(LIST_HEIGHT);
         scrolled.set_max_content_height(LIST_HEIGHT);
         scrolled.set_child(Some(&list));
+        scrolled.set_focusable(false);
         root.append(&scrolled);
         Self {
             root,

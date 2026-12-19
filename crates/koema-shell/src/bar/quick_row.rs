@@ -64,6 +64,7 @@ impl Row {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
             .max_content_height(MAX_ITEMS_HEIGHT)
+            .focusable(false)
             .build();
         let error = gtk::Label::builder()
             .xalign(0.0)

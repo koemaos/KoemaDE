@@ -51,6 +51,10 @@ fn answer(world: &mut World, op: u16, message: &ipp::Message) -> Result<ipp::Req
     };
     match op {
         ipp::OP_GET_PRINTERS => {
+            // like the real CUPS: no queue at all is "not found", not an empty list
+            if world.printers.is_empty() {
+                return Err(0x0406);
+            }
             for (name, state, reasons, temp) in &world.printers {
                 out.group(ipp::GROUP_PRINTER);
                 out.string(ipp::TAG_NAME, "printer-name", name);

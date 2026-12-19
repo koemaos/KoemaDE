@@ -30,7 +30,7 @@ use smithay::{
     wayland::{
         compositor::with_states,
         seat::WaylandFocus,
-        shell::xdg::{SurfaceCachedState, XdgToplevelSurfaceData},
+        shell::xdg::{SurfaceCachedState, XdgToplevelSurfaceData, dialog::ToplevelDialogHint},
     },
     xwayland::xwm::WmWindowType,
 };
@@ -419,6 +419,23 @@ impl WindowElement {
             WindowSurface::X11(surface) => surface
                 .is_transient_for()
                 .is_some_and(|id| parent.x11_surface().is_some_and(|s| s.window_id() == id)),
+        }
+    }
+
+    /// A Wayland child that told, through `xdg_dialog_v1`, that it is modal. (An X11 modal is
+    /// left out: its transient-for may name a window of any program.)
+    pub(crate) fn is_modal_child(&self) -> bool {
+        match self.underlying_surface() {
+            WindowSurface::Wayland(toplevel) => {
+                toplevel.parent().is_some()
+                    && with_states(toplevel.wl_surface(), |states| {
+                        states
+                            .data_map
+                            .get::<XdgToplevelSurfaceData>()
+                            .is_some_and(|data| data.lock().unwrap().dialog_hint == ToplevelDialogHint::Modal)
+                    })
+            }
+            WindowSurface::X11(_) => false,
         }
     }
 

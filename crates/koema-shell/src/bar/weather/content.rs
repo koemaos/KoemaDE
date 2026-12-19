@@ -316,6 +316,7 @@ impl View {
             .propagate_natural_height(true)
             .max_content_height(240)
             .child(&results)
+            .focusable(false)
             .build();
         results_scroll.add_css_class("weather-results-scroll");
         let privacy = sentence("weather-note");

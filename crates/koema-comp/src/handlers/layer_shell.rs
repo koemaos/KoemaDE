@@ -41,6 +41,14 @@ impl WlrLayerShellHandler for State {
             surface.send_close();
             return;
         };
+        // the capture bar is the Koema Shell's alone: it is drawn above the dimming and gets the
+        // pointer and the keyboard of a choice, which no other client may have
+        let from_the_shell = smithay::reexports::wayland_server::Resource::client(surface.wl_surface())
+            .is_some_and(|client| crate::koema_shell::is_koema_shell(&client));
+        if namespace == crate::screenshot::CAPTURE_BAR && !from_the_shell {
+            surface.send_close();
+            return;
+        }
         let _ = layer_map_for_output(&output).map_layer(&LayerSurface::new(surface, namespace));
     }
 

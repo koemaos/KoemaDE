@@ -42,6 +42,12 @@ _Avoid_: ilha dinâmica, pílula, barra de status
 Uma peça da Ilha ou da Barra de Tarefas que mostra uma informação e, às vezes, age ao clique ou à roda do mouse, como as Áreas de Trabalho, o volume e o relógio.
 _Avoid_: módulo, applet, plugin
 
+**Capa**:
+A imagem da música que o Widget de mídia mostra: a que o tocador anuncia como arquivo da máquina ou como endereço `https`. O endereço é baixado pelo Koema Shell com os cuidados da Loja (só `https`, nunca a rede de casa nem a própria máquina, limite de tamanho e de tempo, só imagem), ligado de fábrica, com um interruptor nas Configurações; desligado, nada é pedido (ADR 0018).
+
+**Letra**:
+O texto da música que toca. Dois interruptores, ambos desligados de fábrica: "Mostrar a letra da música" mostra a que o tocador anuncia, a linha cantada na Ilha e a inteira no Painel de mídia, e sozinho nunca vai à rede; "Buscar na internet as que faltam", dentro do primeiro, pergunta ao serviço de letras só o título, o artista e a duração, e só da música cujo tocador não anunciou letra (ADR 0018).
+
 **Barra da Ilha**:
 Cada uma das barras de uma Ilha: tem nome, largura (a dos Widgets ou a do monitor), os monitores em que aparece e as três Zonas. É o `[[bar]]` do `island.toml`.
 _Avoid_: ilha (a Ilha é o conjunto das barras), pílula
@@ -303,8 +309,16 @@ _Avoid_: origem, âncora
 O protocolo Wayland próprio do Koema Comp para pedir Efeitos de Fundo, informar os alvos das animações que não têm janela (o botão que abre um Painel, o ícone clicado para lançar um aplicativo; o do ícone de uma janela aberta vai pela lista de janelas padrão) e contar ao Koema Shell o que os protocolos padrão não contam, como a Área de Trabalho de cada janela, o pedido de abrir o Menu Iniciar pelo teclado, o pedido de levar o teclado à Barra de Tarefas ou à Ilha, a janela que pede atenção sem receber o foco, os layouts do teclado, a série de cada monitor e o estado do Tiling de cada Área e de cada janela (o Modo de Janelas, o layout, o monóculo, a Pilha), que os Widgets da Ilha e o Painel de Configurações mostram e mudam. No início só o Koema Shell pode usá-lo.
 
 **Captura de tela**:
-A imagem da tela que o Koema Comp tira sozinho quando o usuário aperta Print (o monitor do ponteiro inteiro), Shift+Print (uma área que ele arrasta com o mouse) ou Alt+Print (a janela ativa, com a moldura). Vai para a pasta Imagens, na subpasta `Capturas de tela`, e para a área de transferência como `image/png`, e o Koema Shell avisa "Captura salva"; o clique no aviso abre a imagem. Não leva o ponteiro, sai em pixels reais (a escala do monitor não encolhe a imagem) e não existe com a sessão bloqueada. Nenhum aplicativo tira capturas por conta própria: só o `xdg-desktop-portal-wlr` vê os protocolos de captura (ver Tela compartilhada).
+A imagem da tela que o Koema Comp tira sozinho. Print abre a Barra de captura, em que o usuário escolhe uma área que arrasta com o mouse, o monitor inteiro ou uma janela (sem a Barra de captura, por falta de Koema Shell, Print tira o monitor do ponteiro inteiro de uma vez); Shift+Print (uma área que ele arrasta com o mouse) e Alt+Print (a janela ativa, com a moldura) tiram direto. Vai para a pasta Imagens, na subpasta `Capturas de tela`, e para a área de transferência como `image/png`, e o Koema Shell avisa "Captura salva"; o clique no aviso abre a imagem. Não leva o ponteiro, sai em pixels reais (a escala do monitor não encolhe a imagem) e não existe com a sessão bloqueada. Nenhum aplicativo tira capturas por conta própria: só o `xdg-desktop-portal-wlr` vê os protocolos de captura (ver Tela compartilhada).
 _Avoid_: screenshot, print, printscreen
+
+**Barra de captura**:
+A barra que aparece quando o usuário aperta Print, para ele escolher o que capturar (uma Área, a Tela inteira ou uma Janela) e como: Foto, que dá uma Captura de tela, ou Vídeo, que começa uma Gravação de tela, com a escolha do som (o do computador e o microfone) e de 30 ou 60 quadros por segundo. Abre sempre em Área e Foto, sem lembrar a escolha anterior, e Esc a fecha sem capturar nada. Shift+Print e Alt+Print capturam direto, sem ela.
+_Avoid_: ferramenta de print, ferramenta de recorte, snipping
+
+**Gravação de tela**:
+O vídeo de uma área ou de um monitor inteiro que o Koema Comp grava sozinho, com o ponteiro, o som do computador e, se o usuário ligar, o microfone. Vai para a pasta Vídeos, na subpasta `Gravações de tela`, e o Koema Shell avisa "Gravação salva"; o clique no aviso abre o vídeo. Enquanto dura, a Barra de Tarefas mostra um sinal com o tempo, e um contorno marca a área sem entrar no vídeo. Para pelo sinal, pela tecla Print, quando a sessão é bloqueada e quando o disco está quase cheio. Não é a Tela compartilhada: nenhum aplicativo recebe a imagem.
+_Avoid_: screencast, gravador de tela, captura de vídeo
 
 **Alternador de janelas**:
 A caixa que aparece no centro do monitor do usuário com o Alt+Tab: uma entrada para cada janela de todas as Áreas de Trabalho (a imagem, o ícone do aplicativo e o título), as da Área atual primeiro e, em cada grupo, a usada há menos tempo por último. O Koema Comp cuida do teclado e da escolha; o Koema Shell só desenha. Soltar o modificador traz a janela escolhida; Esc cancela.
@@ -327,7 +341,7 @@ Um monitor que mostra a imagem de outro (`mirror` do arranjo; "Espelhar" na pág
 _Avoid_: clonar, duplicar a tela
 
 **Tela compartilhada**:
-A imagem de um monitor inteiro dada a um navegador ou aplicativo de reunião pelo portal (`xdg-desktop-portal-wlr`), depois de o usuário escolhê-la na janela "Compartilhar a tela". A Barra de Tarefas mostra um sinal enquanto dura; no monitor em que um Widget de privacidade está à vista, é ele que diz, e o sinal sai da Barra.
+A imagem de um monitor inteiro, ou de uma janela só, dada a um navegador ou aplicativo de reunião pelo portal (`xdg-desktop-portal-wlr`), depois de o usuário escolhê-la na janela "Compartilhar a tela", onde também escolhe 30 ou 60 quadros por segundo (30 de início). A janela vai com a Moldura, sem a sombra, mesmo coberta, minimizada ou em outra Área de Trabalho (o aplicativo vê a última imagem dela); a Barra de Tarefas, a Ilha, os Painéis e os Avisos não são janelas e nunca entram na lista. A Barra de Tarefas mostra um sinal enquanto dura; no monitor em que um Widget de privacidade está à vista, é ele que diz, e o sinal sai da Barra.
 _Avoid_: screencast, transmissão
 
 **Widget de privacidade**:

@@ -40,6 +40,8 @@ use wayland_protocols_wlr::foreign_toplevel::v1::client::{
 
 mod workspaces;
 
+pub use workspaces::koema_shell_v1::{CaptureKind, CaptureTarget, RecordingEnd};
+
 pub type ListedWindow = Window<Handle, WlOutput>;
 
 type OnDispatch = Box<dyn Fn(bool)>;
@@ -101,7 +103,7 @@ impl KoemaComp {
             .is_some()
             .then(|| {
                 globals
-                    .bind::<workspaces::KoemaShellV1, _, _>(&qh, 1..=20, ())
+                    .bind::<workspaces::KoemaShellV1, _, _>(&qh, 1..=21, ())
                     .ok()
             })
             .flatten();
@@ -388,6 +390,62 @@ impl KoemaComp {
 }
 
 impl KoemaComp {
+    /// `koema_shell_v1`, from a Koema Comp that has the capture bar and the recording (version 21).
+    fn capture_shell(&self) -> Option<&workspaces::KoemaShellV1> {
+        let since = workspaces::koema_shell_v1::REQ_STOP_RECORDING_SINCE;
+        self.shell.as_ref().filter(|shell| shell.version() >= since)
+    }
+
+    /// What the capture bar's switches say now.
+    pub fn set_capture_options(&self, kind: CaptureKind, computer_sound: bool, microphone: bool) {
+        if let Some(shell) = self.capture_shell() {
+            shell.capture_options(kind, computer_sound.into(), microphone.into());
+            self.flush();
+        }
+    }
+
+    /// The frames per second the capture bar's choice says, 30 or 60.
+    pub fn set_capture_rate(&self, frames: u32) {
+        if let Some(shell) = self.capture_shell() {
+            shell.capture_rate(frames);
+            self.flush();
+        }
+    }
+
+    /// The capture bar's target the user pressed.
+    pub fn set_capture_target(&self, target: CaptureTarget) {
+        if let Some(shell) = self.capture_shell() {
+            shell.capture_target(target);
+            self.flush();
+        }
+    }
+
+    /// The user gave the capture bar up.
+    pub fn cancel_capture(&self) {
+        if let Some(shell) = self.capture_shell() {
+            shell.capture_cancel();
+            self.flush();
+        }
+    }
+
+    /// Asks for the recording under way to stop, once: a second ask before the end is not sent.
+    pub fn stop_recording(&self) {
+        let mut received = self.received.borrow_mut();
+        let Some(recording) = received
+            .recording
+            .as_mut()
+            .filter(|recording| !recording.stopping)
+        else {
+            return;
+        };
+        recording.stopping = true;
+        drop(received);
+        if let Some(shell) = self.capture_shell() {
+            shell.stop_recording();
+            self.flush();
+        }
+    }
+
     /// `koema_shell_v1`, from a Koema Comp that tells the Tiling and takes its requests.
     fn tiling_shell(&self) -> Option<&workspaces::KoemaShellV1> {
         let since = workspaces::koema_shell_v1::REQ_SET_WORKSPACE_TILING_SINCE;
@@ -516,6 +574,15 @@ pub struct Received {
     /// The files of the screenshots Koema Comp told of, not yet told to the user; "" for one that
     /// could not be saved.
     pub screenshots: Vec<String>,
+    /// The monitor Koema Comp says shows the capture bar, until it says the choice is over.
+    pub capture_bar: Option<WlOutput>,
+    /// How many times Koema Comp has shown the capture bar: a bar shown again starts over.
+    pub capture_bar_shows: u32,
+    /// The recording of the screen Koema Comp says is under way.
+    pub recording: Option<Recording>,
+    /// The recordings Koema Comp told ended, not yet told to the user: the file ("" for none) and
+    /// why it ended.
+    pub recordings_stopped: Vec<(String, RecordingEnd)>,
     /// The windows of the window switcher Koema Comp is telling, until it is whole.
     switcher_entries: Vec<Handle>,
     /// The window switcher Koema Comp says is open, as it last told; none when it is not.
@@ -552,6 +619,22 @@ pub struct Received {
     pub keyboard_and_monitors: Told<WlOutput>,
     /// The Tiling: the layouts there are, and each Área de Trabalho's and each window's.
     pub tiling: koema_shell::tiling::Told<Area, Handle>,
+}
+
+/// A recording of the screen under way, as the Shell counts it.
+#[derive(Clone, Copy, Debug)]
+pub struct Recording {
+    /// When it began, by the Shell's clock: now less the seconds Koema Comp said it had lasted.
+    pub began: std::time::Instant,
+    /// The user asked for it to stop and the file is being finished.
+    pub stopping: bool,
+}
+
+impl Recording {
+    /// The whole seconds it has lasted.
+    pub fn seconds(&self) -> u64 {
+        self.began.elapsed().as_secs()
+    }
 }
 
 /// The window switcher Koema Comp told: its windows, in its order, the monitor to draw it on and

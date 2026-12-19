@@ -765,6 +765,26 @@ fn show_shortcuts_has_its_default_and_yields_to_the_users_keys() {
     );
 }
 
+/// Keeping a window on top is Mod+P in both modes, and a file that already uses those keys
+/// keeps them.
+#[test]
+fn keeping_on_top_has_its_default_and_yields_to_the_users_keys() {
+    let window = read_in(Modifier::Alt, "kept-on-top-window", "").config;
+    let real = read_in(Modifier::Super, "kept-on-top-real", "").config;
+    assert_eq!(bound_to(&window, "Alt+P"), Some(Bound::Action(Action::ToggleKeptOnTop)));
+    assert_eq!(bound_to(&real, "Super+P"), Some(Bound::Action(Action::ToggleKeptOnTop)));
+
+    let loaded = read_in(
+        Modifier::Super,
+        "kept-on-top-yields",
+        "[[shortcuts.custom]]\nkeys = \"Mod+P\"\ncommand = [\"foot\"]\n",
+    );
+    assert_eq!(
+        loaded.errors.iter().map(|e| e.reason.as_str()).collect::<Vec<_>>(),
+        ["toggle_kept_on_top: a combinação Mod+P é de custom no arquivo: fica sem atalho"]
+    );
+}
+
 #[test]
 fn the_lock_has_its_default_only_in_the_real_session_and_yields_to_the_users_keys() {
     let window = read_in(Modifier::Alt, "lock-window", "").config;
@@ -839,6 +859,8 @@ fn the_screenshots_have_print_by_default_and_yield_to_the_users_keys() {
         ("Print", Action::Screenshot),
         ("Shift+Print", Action::ScreenshotArea),
         ("Alt+Print", Action::ScreenshotWindow),
+        ("Ctrl+Print", Action::RecordScreen),
+        ("Ctrl+Shift+Print", Action::RecordArea),
     ];
     for modifier in [Modifier::Alt, Modifier::Super] {
         let loaded = read_in(modifier, "screenshots", "");

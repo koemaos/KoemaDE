@@ -316,6 +316,7 @@ pub fn init_tty(
                     state.fail_captures(None);
                     state.fail_thumbnails();
                     state.cancel_screenshots();
+                    state.stop_recording(crate::recording::End::Saved);
                     state.cancel_switcher();
                     real_session.pause()
                 }

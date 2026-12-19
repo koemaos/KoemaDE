@@ -166,7 +166,7 @@ pub fn high_contrast(css: &str, scheme: ColorScheme) -> String {
          /* o ícone da rede sem conexão: o tema de ícones apaga as setas (35%), e aqui nada fica apagado; cada sombra é uma cópia dele na cor do texto */\n\
          .island-network.offline image {{ -gtk-icon-shadow: {cover}; }}\n\
          .island, .calendar-panel, .quick-settings, .widget-panel, .start-menu, .notification, .config-errors,\n\
-         .key-indicator, .window-switcher, .password-window {{ box-shadow: inset 0 0 0 2px {text}; }}\n\
+         .key-indicator, .window-switcher, .capture-bar, .password-window {{ box-shadow: inset 0 0 0 2px {text}; }}\n\
          .window-switcher {{ border-color: {text}; }}\n\
          .quick-settings switch slider, .calendar-panel-quiet switch > slider, .network-panel switch slider, .bluetooth-panel switch slider {{ border: 2px solid {background}; }}\n\
          .taskbar button:focus-visible, .taskbar .taskbar-item:focus-visible {{ outline: 3px solid {accent}; }}\n"

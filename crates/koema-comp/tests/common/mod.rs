@@ -39,7 +39,7 @@ use smithay::{
         egl::{EGLContext, EGLDevice, EGLDisplay},
         input::{ButtonState, InputTime, KeyState},
         renderer::{
-            Bind, ExportMem, Offscreen,
+            Bind, ExportMem, Offscreen, Renderer,
             damage::OutputDamageTracker,
             gles::{GlesRenderer, GlesTarget, GlesTexture},
         },
@@ -66,7 +66,9 @@ use wayland_protocols::{
     xdg::{
         activation::v1::client::{xdg_activation_token_v1, xdg_activation_v1},
         decoration::zv1::client::{zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1},
+        dialog::v1::client::{xdg_dialog_v1, xdg_wm_dialog_v1},
         shell::client::{xdg_popup, xdg_positioner, xdg_surface, xdg_toplevel, xdg_wm_base},
+        toplevel_tag::v1::client::xdg_toplevel_tag_manager_v1,
     },
 };
 use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
@@ -282,6 +284,14 @@ pub struct Events {
     pub toplevel_attentions: Vec<(wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_handle_v1::ZwlrForeignToplevelHandleV1, u32)>,
     /// koema_shell_v1.caps_lock events, in that order
     pub caps_lock: Vec<u32>,
+    /// koema_shell_v1.capture_bar_show events: the monitor of each; and how many
+    /// capture_bar_hide came
+    pub capture_bar_shows: Vec<wl_output::WlOutput>,
+    pub capture_bar_hides: u32,
+    /// koema_shell_v1.recording_started events: the monitor and the seconds so far
+    pub recordings_started: Vec<(wl_output::WlOutput, u32)>,
+    /// koema_shell_v1.recording_stopped events: the file ("" for none) and the reason
+    pub recordings_stopped: Vec<(String, u32)>,
     /// koema_shell_v1.desktop_shown events, in that order
     pub desktops_shown: Vec<(wl_output::WlOutput, u32)>,
     /// koema_shell_v1.config_error events since the last config_errors_done: (file, line,
@@ -361,6 +371,22 @@ impl TestClient {
             .unwrap_or_else(|| panic!("no {interface} global"));
         self.registry
             .bind::<I, _, _>(*name, (*version).min(max_version), &self.qh, ())
+    }
+
+    /// [`bind`](Self::bind) for an object with user data.
+    pub fn bind_with<I: Proxy + 'static, U: Send + Sync + 'static>(&self, max_version: u32, data: U) -> I
+    where
+        Events: Dispatch<I, U>,
+    {
+        let interface = I::interface().name;
+        let (name, _, version) = self
+            .events
+            .globals
+            .iter()
+            .find(|g| g.1 == interface)
+            .unwrap_or_else(|| panic!("no {interface} global"));
+        self.registry
+            .bind::<I, _, _>(*name, (*version).min(max_version), &self.qh, data)
     }
 
     /// The `index`th monitor Koema Comp told the client of, in the order they were registered.
@@ -821,6 +847,9 @@ impl Dispatch<xdg_activation_token_v1::XdgActivationTokenV1, ()> for Events {
 }
 
 delegate_noop!(Events: xdg_activation_v1::XdgActivationV1);
+delegate_noop!(Events: xdg_wm_dialog_v1::XdgWmDialogV1);
+delegate_noop!(Events: xdg_dialog_v1::XdgDialogV1);
+delegate_noop!(Events: xdg_toplevel_tag_manager_v1::XdgToplevelTagManagerV1);
 delegate_noop!(Events: koema_surface_effects_v1::KoemaSurfaceEffectsV1);
 delegate_noop!(Events: zxdg_decoration_manager_v1::ZxdgDecorationManagerV1);
 delegate_noop!(Events: ignore wl_compositor::WlCompositor);
@@ -1390,12 +1419,20 @@ pub fn blur(x: i32, y: i32, w: i32, h: i32, corner_radius: i32, strength: u32) -
 // device, like tests/blur.rs.
 
 pub fn software_renderer() -> GlesRenderer {
-    let device = EGLDevice::enumerate()
-        .expect("EGL device enumeration failed")
-        .find(|device| device.is_software())
-        .expect("no Mesa software EGL device (EGL_MESA_device_software); install mesa");
-    let display = unsafe { EGLDisplay::new(device) }.expect("EGLDisplay on the software device");
-    let context = EGLContext::new(&display).expect("EGLContext");
+    // Every renderer of the process shares the one EGLDisplay of the software device, and the
+    // display calls eglTerminate when its last handle drops: a test ending then undid the display
+    // a test starting had just got (InitFailed(NotInitialized)). So the process keeps one handle
+    // for good, and one test at a time opens its context.
+    static DISPLAY: std::sync::Mutex<Option<EGLDisplay>> = std::sync::Mutex::new(None);
+    let mut kept = DISPLAY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let display = kept.get_or_insert_with(|| {
+        let device = EGLDevice::enumerate()
+            .expect("EGL device enumeration failed")
+            .find(|device| device.is_software())
+            .expect("no Mesa software EGL device (EGL_MESA_device_software); install mesa");
+        unsafe { EGLDisplay::new(device) }.expect("EGLDisplay on the software device")
+    });
+    let context = EGLContext::new(display).expect("EGLContext");
     unsafe { GlesRenderer::new(context) }.expect("GlesRenderer")
 }
 
@@ -1462,7 +1499,13 @@ pub fn pixels(renderer: &mut GlesRenderer, framebuffer: &GlesTarget<'_>) -> Vec<
             Fourcc::Abgr8888,
         )
         .unwrap();
-    renderer.map_texture(&mapping).unwrap().to_vec()
+    let pixels = renderer.map_texture(&mapping).unwrap().to_vec();
+    drop(mapping);
+    // the buffer of a reading is deleted when the renderer next finishes a frame: a screen that has
+    // not changed draws none, and a test reading it over and over (a film) would keep one buffer
+    // of the whole monitor for each reading
+    renderer.cleanup_texture_cache().unwrap();
+    pixels
 }
 
 pub fn red_at(image: &[u8], x: i32, y: i32) -> u8 {

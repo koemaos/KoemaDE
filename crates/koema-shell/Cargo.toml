@@ -49,7 +49,18 @@ soup3 = { version = "0.9.0", features = ["v3_4"] }
 # The weather's cache file and the service's answers (src/weather), the version Koema Comp uses.
 serde_json = "1.0.154"
 
+# The careful way to the network (https only, each redirect judged, no private address, limits of
+# size and time), for the cover a player names by an address and for the lyrics' service.
+koema-appimage = { path = "../koema-appimage" }
+
+[features]
+# For the tests only: the media Widget asks the address in KOEMA_SHELL_REDE_LOCAL (`host:port`) of
+# whatever host a cover or the lyrics' service names. Only the tests build it, through the
+# dev-dependency below; koema-appimage refuses it in a release build.
+test-server = ["koema-appimage/test-server"]
+
 [dev-dependencies]
+koema-shell = { path = ".", features = ["test-server"] }
 # The real shell against an in-process headless Koema Comp (tests/with_koema_comp.rs).
 koema-comp = { path = "../koema-comp" }
 smithay = { workspace = true, features = ["wayland_frontend", "desktop"] }

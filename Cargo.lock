@@ -1243,7 +1243,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "koema-appimage"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "backhand",
  "gettext-rs",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "koema-aur"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "gio",
@@ -1273,14 +1273,14 @@ dependencies = [
 
 [[package]]
 name = "koema-aur-instalar"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rustix 1.1.6",
 ]
 
 [[package]]
 name = "koema-autologin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proptest",
  "rustix 1.1.6",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "koema-comp"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bitflags",
  "calloop",
@@ -1315,7 +1315,7 @@ dependencies = [
 
 [[package]]
 name = "koema-config"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "glib",
@@ -1328,7 +1328,7 @@ dependencies = [
 
 [[package]]
 name = "koema-flatpak"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "gio",
@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "koema-hw"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "koema-config",
@@ -1349,7 +1349,7 @@ dependencies = [
 
 [[package]]
 name = "koema-lock"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "gio",
@@ -1366,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "koema-login"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "gio",
@@ -1383,7 +1383,7 @@ dependencies = [
 
 [[package]]
 name = "koema-loja"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "backhand",
  "gettext-rs",
@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "koema-painel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gettext-rs",
  "gio",
@@ -1434,7 +1434,7 @@ dependencies = [
 
 [[package]]
 name = "koema-protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "wayland-backend",
  "wayland-client",
@@ -1446,7 +1446,7 @@ dependencies = [
 
 [[package]]
 name = "koema-shell"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "gdk4-wayland",
  "gettext-rs",
@@ -1456,10 +1456,12 @@ dependencies = [
  "glib-unix",
  "gtk4",
  "gtk4-layer-shell",
+ "koema-appimage",
  "koema-autologin",
  "koema-comp",
  "koema-config",
  "koema-protocol",
+ "koema-shell",
  "libpulse-binding",
  "libpulse-glib-binding",
  "png",
@@ -1476,7 +1478,7 @@ dependencies = [
 
 [[package]]
 name = "koemactl"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "koema-comp",
  "serde_json",

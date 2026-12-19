@@ -254,6 +254,22 @@ fn queue_path(name: &str) -> String {
     format!("/printers/{}", escape(name))
 }
 
+fn check(message: Message) -> Result<Message, Error> {
+    match message.code {
+        0x0000..=0x00ff => Ok(message),
+        0x0401..=0x0403 => Err(Error::NotAuthorized),
+        code => {
+            let said = message
+                .find(GROUP_OPERATION, "status-message")
+                .and_then(|a| a.str());
+            Err(Error::Refused(cut(
+                said.unwrap_or(&format!("0x{code:04x}")),
+                MAX_TEXT,
+            )))
+        }
+    }
+}
+
 impl Client {
     pub fn new(socket: impl Into<PathBuf>, user: impl Into<String>) -> Self {
         Client {
@@ -283,22 +299,15 @@ impl Client {
     }
 
     fn call(&self, request: Request, path: &str, document: &[u8]) -> Result<Message, Error> {
+        check(self.exchange(request, path, document)?)
+    }
+
+    /// The answer as it came, whatever its status.
+    fn exchange(&self, request: Request, path: &str, document: &[u8]) -> Result<Message, Error> {
         let body = request.finish(document).map_err(Error::Broken)?;
         let answer = ipp::post(&self.socket, path, &body, &self.user)?;
         let (message, _) = ipp::decode(&answer).map_err(|e| Error::Broken(cut(&e, MAX_TEXT)))?;
-        match message.code {
-            0x0000..=0x00ff => Ok(message),
-            0x0401..=0x0403 => Err(Error::NotAuthorized),
-            code => {
-                let said = message
-                    .find(GROUP_OPERATION, "status-message")
-                    .and_then(|a| a.str());
-                Err(Error::Refused(cut(
-                    said.unwrap_or(&format!("0x{code:04x}")),
-                    MAX_TEXT,
-                )))
-            }
-        }
+        Ok(message)
     }
 
     fn request(&self, operation: u16) -> Request {
@@ -323,7 +332,12 @@ impl Client {
                 "printer-is-temporary",
             ],
         );
-        let answer = self.call(request, "/", &[])?;
+        let answer = self.exchange(request, "/", &[])?;
+        // CUPS answers "not found" (No destinations added.) when there is no queue: an empty list
+        if answer.code == 0x0406 {
+            return Ok(Vec::new());
+        }
+        let answer = check(answer)?;
         let mut printers = Vec::new();
         for group in answer
             .groups

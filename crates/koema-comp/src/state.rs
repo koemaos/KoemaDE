@@ -49,12 +49,13 @@ use smithay::{
         selection::{data_device::DataDeviceState, primary_selection::PrimarySelectionState},
         shell::{
             wlr_layer::{Layer, WlrLayerShellState},
-            xdg::{XdgShellState, decoration::XdgDecorationState},
+            xdg::{XdgShellState, decoration::XdgDecorationState, dialog::XdgDialogState},
         },
         shm::ShmState,
         socket::ListeningSocketSource,
         viewporter::ViewporterState,
         xdg_activation::XdgActivationState,
+        xdg_toplevel_tag::XdgToplevelTagManager,
         xwayland_shell::XWaylandShellState,
     },
     xwayland::X11Wm,
@@ -335,6 +336,8 @@ pub struct State {
     pub(crate) ext_capture: crate::ext_capture::ExtCapture,
     /// The screenshots (see [`crate::screenshot`]).
     pub screenshots: crate::screenshot::Screenshots,
+    /// The recording of the screen (see [`crate::recording`]).
+    pub recording: crate::recording::Recording,
     /// The pictures of windows asked for and not yet taken (see [`crate::thumbnail`]).
     pub(crate) thumbnails: Vec<crate::thumbnail::Asked>,
     /// How many pictures of windows were taken: for the tests of when the Koema Shell asks.
@@ -445,6 +448,10 @@ impl State {
         let xdg_activation_state = XdgActivationState::new::<Self>(&dh);
         // Koema Comp prefers to draw the windows' frames
         XdgDecorationState::new::<Self>(&dh);
+        // a child says it is modal: the keyboard stays with it (see `modal_front`)
+        XdgDialogState::new::<Self>(&dh);
+        // a window's tag: Onda's small window starts kept on top (see `rule_on_top_by_tag`)
+        XdgToplevelTagManager::new::<Self>(&dh);
         let layer_shell_state = WlrLayerShellState::new::<Self>(&dh);
         let shm_state = ShmState::new::<Self>(&dh, vec![]);
         let popups = PopupManager::default();
@@ -612,6 +619,7 @@ impl State {
             sharing_timer: None,
             ext_capture,
             screenshots: Default::default(),
+            recording: Default::default(),
             thumbnails: Vec::new(),
             thumbnails_taken: 0,
             thumbnails_asked: 0,
@@ -654,6 +662,7 @@ impl State {
         self.popups.cleanup();
         self.forget_animations();
         self.refresh_foreign_toplevels();
+        self.refresh_ext_toplevels();
         self.refresh_ext_workspaces();
         // after both lists, so the handles it names were announced first
         self.refresh_koema_shells();
@@ -664,6 +673,7 @@ impl State {
         self.tell_sharing(Instant::now());
         self.tell_events();
         self.refresh_lock();
+        self.recording_tick();
         self.refresh_idle();
         self.sync_pointer_constraint();
         let _ = self.display_handle.flush_clients();
@@ -998,6 +1008,7 @@ impl State {
     /// move left to close the gap.
     fn retire(&mut self, output: &Output) {
         self.fail_captures(Some(output));
+        self.recording_output_gone(output);
         self.stop_ext_sessions(output);
         // a dragged window would be put back on screen by the drag
         self.end_grab();
@@ -1430,6 +1441,10 @@ impl State {
             self.move_centre_to(window, target.loc + target.size.downscale(2));
         }
         self.fit_maximized_windows();
+        // a focused window in tela cheia is in front of the ones kept on top
+        if self.focused_window().as_ref() == Some(window) {
+            self.space.raise_element(window, false);
+        }
         // with no monitor nothing was fitted, but the app still gets its answer
         if let Some(toplevel) = window.toplevel()
             && toplevel.is_initial_configure_sent()
@@ -1627,37 +1642,37 @@ impl State {
         {
             self.release_focus_look();
         }
+        // who gets the keyboard and looks active: the modal child on screen of the window, if any;
+        // the family is raised from `window` all the same
+        let target = window.as_ref().map(|w| self.modal_front(w));
         match &window {
             Some(window) => {
                 self.note_focus(window);
-                // its X11 dialogs, and theirs, stay in front of it
+                // its dialogs (X11 or Wayland), and theirs, stay in front of it
                 let mut raised = Vec::new();
                 let mut to_raise = Vec::from_iter(raise.then(|| window.clone()));
                 while let Some(next) = to_raise.pop() {
                     if raised.contains(&next) {
                         continue; // an app may make two windows each other's parent
                     }
-                    self.space.raise_element(&next, &next == window);
+                    self.space.raise_element(&next, Some(&next) == target.as_ref());
                     // the X server's own stacking follows
                     if let (Some(xwm), Some(surface)) = (self.xwm.as_mut(), next.x11_surface()) {
                         let _ = xwm.raise_window(surface);
-                        let id = surface.window_id();
-                        to_raise.extend(
-                            self.space
-                                .elements()
-                                .filter(|w| w.x11_surface().and_then(|s| s.is_transient_for()) == Some(id))
-                                .cloned(),
-                        );
                     }
+                    // the one most in front is put last, so that it is raised last: the children keep
+                    // their order among themselves
+                    to_raise.extend(self.space.elements().rev().filter(|w| w.is_child_of(&next)).cloned());
                     raised.push(next);
                 }
                 if raise {
                     self.keep_floating_in_front(window);
+                    self.raise_kept_on_top(Some(window));
                 } else {
                     // what raising it does besides: it alone looks active, its border and its
                     // title bar
                     for other in self.space.elements() {
-                        other.set_activated(other == window);
+                        other.set_activated(Some(other) == target.as_ref());
                     }
                 }
                 self.stack_follows_focus(window);
@@ -1675,7 +1690,26 @@ impl State {
                 toplevel.send_pending_configure();
             }
         }
-        self.set_keyboard_focus(window.map(KeyboardFocusTarget::Window), serial);
+        self.set_keyboard_focus(target.map(KeyboardFocusTarget::Window), serial);
+    }
+
+    /// The window that gets the keyboard when `window` is to: its modal child that is on screen
+    /// (mapped: not minimised, on the Área de Trabalho shown) and the one most in front, and in
+    /// turn its own modal child; `window` itself when it has none.
+    fn modal_front(&self, window: &WindowElement) -> WindowElement {
+        let mut front = window.clone();
+        let mut seen = vec![front.clone()]; // an app may make two windows each other's parent
+        // the elements go from back to front
+        while let Some(modal) = self
+            .space
+            .elements()
+            .rev()
+            .find(|w| w.is_modal_child() && w.is_child_of(&front) && !seen.contains(w))
+        {
+            seen.push(modal.clone());
+            front = modal.clone();
+        }
+        front
     }
 
     /// `window` closed: it leaves the space, or its Área de Trabalho if minimised, and if it had

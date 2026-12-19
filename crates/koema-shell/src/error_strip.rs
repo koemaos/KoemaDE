@@ -27,6 +27,8 @@ pub enum Source {
     Timer,
     /// `weather.toml`.
     Weather,
+    /// `media.toml`.
+    Media,
     /// Who answers for the Notificações, when it is not the Koema Shell: no file's error, a
     /// line of its own ([`ErrorStrip::tell`]).
     Notifications,

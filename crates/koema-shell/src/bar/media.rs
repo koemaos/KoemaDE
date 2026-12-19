@@ -7,8 +7,10 @@ use std::{cell::RefCell, rc::Rc};
 
 use gettextrs::gettext;
 use gtk4::{self as gtk, gdk, gio, glib, pango, prelude::*};
+use koema_config::{Model, media::Options};
 use koema_shell::{
-    media::{Button, Shown, dbus::Source},
+    error_strip::Source as Reporter,
+    media::{Button, Shown, dbus::Source, net::Net},
     volume::FALLBACK_ICON,
     zones,
 };
@@ -18,14 +20,31 @@ use super::{
     widget_panel,
 };
 
+mod lyrics;
+
 /// The side of the cover, and of the place that stands for it.
 const COVER: i32 = 96;
+
+/// Between the cover's row and the lyrics under it: the room the Painéis leave round a rule.
+const LYRICS_GAP: i32 = 12;
 
 /// The Painéis de mídia on screen, and what shows the player on each.
 type Contents = Rc<RefCell<Vec<(glib::WeakRef<gtk::Box>, Rc<dyn Fn(Option<&Shown>)>)>>>;
 
+/// `media.toml` as it is now, `in_force` kept for what has an error, which the faixa de erros shows.
+fn read_options(in_force: &Options) -> Options {
+    let loaded = koema_config::load(&koema_config::dir(), in_force);
+    for error in loaded.warnings.iter().chain(&loaded.errors) {
+        eprintln!("{} {error}", gettext("Koema Shell: aviso de configuração:"));
+    }
+    crate::errors::report(Reporter::Media, loaded.errors);
+    loaded.config
+}
+
 #[derive(Clone)]
 pub struct Media {
+    /// The watch on `media.toml`.
+    _files: Rc<RefCell<Vec<gio::FileMonitor>>>,
     /// None without a session bus: the Widget never shows.
     source: Option<Source>,
     views: Rc<RefCell<Vec<glib::WeakRef<gtk::Box>>>>,
@@ -36,10 +55,13 @@ impl Media {
     pub fn start(bus: Option<gio::DBusConnection>) -> Self {
         let views: Rc<RefCell<Vec<glib::WeakRef<gtk::Box>>>> = Rc::default();
         let contents = Contents::default();
+        let options = Rc::new(RefCell::new(read_options(&Options::default())));
         let source = bus.map(|bus| {
             let (views, contents) = (views.clone(), contents.clone());
-            Source::start(&bus, move |source| {
+            Source::start_with(&bus, Net::real(), options.borrow().clone(), move |source| {
                 let shown = source.shown();
+                // the clock of the sung line runs while a view shows it
+                source.set_watched(!views.borrow().is_empty());
                 views.borrow_mut().retain(|view| {
                     (view.upgrade())
                         .inspect(|view| zones::show_media(view, shown.as_ref()))
@@ -56,7 +78,19 @@ impl Media {
                 }
             })
         });
+        let files = Rc::new(RefCell::new(Vec::new()));
+        if let Some(source) = &source {
+            // each application seen playing is written down, on, for the Painel de Configurações
+            source.on_apps(|apps| {
+                let file = koema_config::dir().join(Options::FILE);
+                if let Err(error) = koema_config::media::save_apps(&file, apps) {
+                    eprintln!("{} {error}", gettext("Koema Shell: aviso de configuração:"));
+                }
+            });
+            *files.borrow_mut() = follow_options(source.clone());
+        }
         Self {
+            _files: files,
             source,
             views,
             contents,
@@ -92,6 +126,9 @@ impl Media {
             });
         }
         self.views.borrow_mut().push(view.downgrade());
+        if let Some(source) = &self.source {
+            source.set_watched(true);
+        }
         view
     }
 
@@ -154,12 +191,16 @@ impl Media {
         row.append(&cover.frame);
         row.append(&side);
         root.append(&row);
+        let pane = Rc::new(lyrics::Pane::new());
+        // as far under the cover as the 12 px the Painel puts round its rules (`.panel-rule`)
+        pane.root.set_margin_top(LYRICS_GAP);
+        root.append(&pane.root);
 
         let weak = root.downgrade();
         let show = move |shown: Option<&Shown>| {
             let Some(root) = weak.upgrade() else { return };
             let player = shown.is_some();
-            cover.show(shown.and_then(|shown| shown.cover.as_deref()));
+            cover.show(shown);
             // a song with no title has its artists in the title's place
             let (words, with) = match shown {
                 Some(shown) if shown.title.is_empty() => (shown.artists.as_str(), ""),
@@ -184,6 +225,7 @@ impl Media {
                 button.set_tooltip_text(Some(&name));
                 button.update_property(&[gtk::accessible::Property::Label(&name)]);
             }
+            pane.update(shown);
             panel::fit(&root);
         };
         show(self.source.as_ref().and_then(Source::shown).as_ref());
@@ -238,10 +280,43 @@ impl Cover {
     }
 
     /// Shows the picture in `file`, or the icon for none, or for one that cannot be shown.
-    fn show(&self, file: Option<&std::path::Path>) {
-        let texture = file.and_then(crate::avisos::file_texture);
+    fn show(&self, shown: Option<&Shown>) {
+        let texture = shown.and_then(|shown| {
+            match shown.cover.as_deref() {
+                Some(file) => crate::avisos::file_texture(file),
+                // taken by the source: a picture that went through its checks
+                None => shown.fetched.as_ref().and_then(|bytes| gdk::Texture::from_bytes(bytes).ok()),
+            }
+        });
         self.picture.set_paintable(texture.as_ref());
         self.picture.set_visible(texture.is_some());
         self.none.set_visible(texture.is_none());
     }
+}
+
+/// Reads `media.toml` again whenever it is saved, once the save settles, as the other files are.
+fn follow_options(source: Source) -> Vec<gio::FileMonitor> {
+    let file = koema_config::dir().join(Options::FILE);
+    let pending = Rc::new(std::cell::Cell::new(false));
+    let monitors: Vec<gio::FileMonitor> = koema_config::watched(file)
+        .into_iter()
+        .filter_map(|file| {
+            gio::File::for_path(file)
+                .monitor_file(gio::FileMonitorFlags::NONE, None::<&gio::Cancellable>)
+                .ok()
+        })
+        .collect();
+    for monitor in &monitors {
+        let (source, pending) = (source.clone(), pending.clone());
+        monitor.connect_changed(move |_, _, _, _| {
+            if !pending.replace(true) {
+                let (source, pending) = (source.clone(), pending.clone());
+                glib::timeout_add_local_once(koema_config::SAVE_SETTLE, move || {
+                    pending.set(false);
+                    source.set_options(read_options(&source.options()));
+                });
+            }
+        });
+    }
+    monitors
 }

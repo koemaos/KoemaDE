@@ -4,6 +4,7 @@
 
 mod find;
 mod island;
+mod media_options;
 mod xkb;
 
 use std::{
@@ -496,12 +497,14 @@ impl Painel {
             move |window| {
                 let surface = window.surface().expect("a realised window has a surface");
                 let weak = Rc::downgrade(&painel);
-                surface.connect_layout(move |_, width, _| {
+                surface.connect_layout(move |_, _, _| {
                     let Some(painel) = weak.upgrade() else { return };
-                    if painel.narrow.get() != (width < NARROW) {
-                        // not inside the layout that reports it
-                        glib::idle_add_local_once(move || painel.set_narrow(width < NARROW));
-                    }
+                    // not inside the layout that reports it; the window's own width, not the
+                    // surface's, which has the shadow's margins in it
+                    glib::idle_add_local_once(move || {
+                        let narrow = painel.window.width() < NARROW;
+                        painel.set_narrow(narrow)
+                    });
                 });
             }
         ));
@@ -565,7 +568,14 @@ impl Painel {
                 if let Some(monitor) = opening::monitor_of((bounds_width, bounds_height), &monitors) {
                     let sidebar = painel.sidebar.measure(gtk::Orientation::Vertical, -1).1;
                     let (width, height) = opening::size(Some(monitors[monitor]), sidebar);
-                    if window.default_size() != (width, height) {
+                    // the sidebar folds before the size is asked for: wide, its minimum plus the
+                    // widest page's is more than a small monitor has, and GTK would grow the window
+                    // to it; the width is the window's own, as the layout's fold counts it
+                    let fold = width < NARROW && !painel.narrow.get();
+                    if fold {
+                        painel.set_narrow(true);
+                    }
+                    if fold || window.default_size() != (width, height) {
                         // the default size is what GTK makes the surface's size from, with the
                         // window's shadow, which is its to add: the size is asked for again, by
                         // GTK's own handler, now with the right default

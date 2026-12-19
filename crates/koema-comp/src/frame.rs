@@ -468,6 +468,19 @@ impl State {
         location: Point<i32, Logical>,
         scale: f64,
     ) -> (Vec<OutputElement>, usize) {
+        self.window_elements_as(renderer, window, location, scale, false)
+    }
+
+    /// [`window_elements`](Self::window_elements), with `square` the corners of the window are
+    /// not rounded and it has no shadow: the Moldura and the content go to the tip.
+    pub(crate) fn window_elements_as(
+        &self,
+        renderer: &mut GlesRenderer,
+        window: &WindowElement,
+        location: Point<i32, Logical>,
+        scale: f64,
+        square: bool,
+    ) -> (Vec<OutputElement>, usize) {
         let Some(surface) = window.wl_surface() else {
             return (Vec::new(), 0);
         };
@@ -498,7 +511,7 @@ impl State {
             facts.opacity,
             Kind::Unspecified,
         );
-        self.decorated(renderer, window, &facts, location, scale, (elements, content))
+        self.decorated(renderer, window, &facts, location, scale, square, (elements, content))
     }
 
     /// A window's popups and content, followed by its Moldura as `facts` say it is, with its
@@ -512,6 +525,7 @@ impl State {
         facts: &Facts,
         location: Point<i32, Logical>,
         scale: f64,
+        square_corners: bool,
         (mut elements, content): (Vec<OutputElement>, Vec<E>),
     ) -> (Vec<OutputElement>, usize)
     where
@@ -550,7 +564,7 @@ impl State {
                             physical,
                             facts.geometry.size.to_physical_precise_round(scale),
                         ),
-                        radius: frame.corner_radius * scale,
+                        radius: if square_corners { 0.0 } else { frame.corner_radius * scale },
                         program: programs.clip,
                     },
                 };
@@ -579,12 +593,12 @@ impl State {
                     None if facts.activated => (border_width, frame.active_border),
                     None => (border_width, frame.border),
                 };
-                let square = facts.clip.is_some() || !rounded;
+                let square = facts.clip.is_some() || !rounded || square_corners;
                 let look = Border {
                     width: f64::from(width),
                     color,
                     radius: if square { 0.0 } else { frame.corner_radius },
-                    shadow: if in_layout || facts.clip.is_some() || !rounded {
+                    shadow: if in_layout || facts.clip.is_some() || !rounded || square_corners {
                         [0.0; 4]
                     } else {
                         frame.shadow
@@ -608,6 +622,7 @@ impl State {
                     programs.shadow,
                     Rectangle::new(in_space + shown.loc, shown.size),
                     scale,
+                    square_corners,
                 );
                 elements.push(OutputElement::Shadow(RelocateRenderElement::from_element(
                     shadow,
@@ -1044,6 +1059,7 @@ fn shadow_element(
     program: GlesPixelProgram,
     area: Rectangle<i32, Logical>,
     scale: f64,
+    square: bool,
 ) -> PixelShaderElement {
     let premultiplied = |[r, g, b, a]: Color| ((r * a) as f32, (g * a) as f32, (b * a) as f32, a as f32);
     let uniforms = |look: Border| {
@@ -1061,14 +1077,17 @@ fn shadow_element(
         area.size + (2 * SHADOW_SIZE, 2 * SHADOW_SIZE).into(),
     );
 
-    type Kept = RefCell<Vec<(f64, PixelShaderElement, Border)>>;
+    // one for the screen and one for the capture, which draws it square: sharing one would
+    // change it at every draw of either and damage the monitor for it
+    type Kept = RefCell<Vec<((f64, bool), PixelShaderElement, Border)>>;
     window.user_data().insert_if_missing(Kept::default);
     let mut elements = window.user_data().get::<Kept>().unwrap().borrow_mut();
-    if !elements.iter().any(|(s, ..)| *s == scale) {
+    let key = (scale, square);
+    if !elements.iter().any(|(s, ..)| *s == key) {
         let element = PixelShaderElement::new(program, area, None, 1.0, uniforms(look), Kind::Unspecified);
-        elements.push((scale, element, look));
+        elements.push((key, element, look));
     }
-    let (_, element, drawn) = elements.iter_mut().find(|(s, ..)| *s == scale).unwrap();
+    let (_, element, drawn) = elements.iter_mut().find(|(s, ..)| *s == key).unwrap();
     element.resize(area, None);
     // a new commit, so only on a change
     if *drawn != look {

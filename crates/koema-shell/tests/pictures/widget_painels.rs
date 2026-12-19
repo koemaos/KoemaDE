@@ -69,9 +69,11 @@ impl Rig {
         let folder = std::path::PathBuf::from(std::env::var_os("KOEMA_PICTURES").unwrap());
         let seen = Seen::start(&format!("fotos-{name}"));
         let mut koema_comp = KoemaComp::new();
-        koema_comp.add_monitor("1", SIZE);
+        // a narrow monitor for the scene that wants one
+        let size = if name.contains("monitor-estreito") { (640, 480) } else { SIZE };
+        koema_comp.add_monitor("1", size);
         let mut shell = real_shell(runtime_dir, None, bus, Some(&seen));
-        koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[SIZE]));
+        koema_comp.run_until(&mut shell, "the wallpaper", |k, s| k.wallpapers_over(s, &[size]));
         Some(Self {
             shell,
             koema_comp,
@@ -227,13 +229,22 @@ impl Rig {
 
 /// The Painel's window, as the accessibility tree names it.
 fn painel_of(seen: &Seen, window: &str) -> seen::Screen {
-    seen.screen().window(&format!("{window} do monitor headless-1"))
+    // a window named in full is the one of a scene in another language
+    let name = if window.ends_with("headless-1") {
+        window.to_owned()
+    } else {
+        format!("{window} do monitor headless-1")
+    };
+    seen.screen().window(&name)
 }
 
 /// The Ilha's button `name`.
 fn widget_in(seen: &Seen, name: &str) -> Option<seen::Node> {
-    island_window(&seen.screen(), "main", "headless-1")
+    let screen = seen.screen();
+    island_window(&screen, "main", "headless-1")
         .find("button", name)
+        // the window of a scene in another language is named in it: no Painel is open then
+        .or_else(|| screen.find("button", name))
         .cloned()
 }
 
@@ -1111,4 +1122,220 @@ fn pictures_of_the_ajustes_rapidos_states_in_both_temas() {
             },
         );
     }
+}
+
+/// Lyrics made up for the pictures, on songs made up too: the first line is sung for the minute and a half
+/// the pictures of a scene take, so the line sung is the same in all of them.
+const SYNCED: &str = "[00:10.00]Primeiro verso de uma canção inventada\n[01:40.00]Segundo verso, que ninguém jamais cantou\n[02:10.00]Terceiro verso, também de mentira\n[02:40.00]Quarto verso, para encher a lista\n[03:10.00]Quinto e último verso inventado";
+const LONG: &str = "[00:10.00]Um verso tão comprido que não cabe na Ilha nem de longe, e que por isso é cortado com reticências antes de empurrar qualquer outro Widget para fora dela\n[01:40.00]Outro";
+const PLAIN: &str = "Primeiro verso de uma canção inventada\nSegundo verso, que ninguém jamais cantou\n\nTerceiro verso, também de mentira\nQuarto verso, para encher a lista";
+
+/// The Ilha's sung line and the Painel de mídia's lyrics, and the cover that came by `https`, in
+/// their states, over a web server of the test's own and a made-up player.
+#[test]
+#[ignore]
+fn pictures_of_the_ilha_lyrics_and_covers_in_both_temas() {
+    ilha_lyrics_pictures(None);
+}
+
+/// The scenes of the lyrics in English and in Spanish: the catalogues are compiled into a folder of
+/// the test, which the Shell reads through `KOEMA_LOCALE_DIR`.
+#[test]
+#[ignore]
+fn pictures_of_the_ilha_lyrics_in_english_and_spanish() {
+    let mo = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("letras-mo");
+    let _ = std::fs::remove_dir_all(&mo);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let made = std::process::Command::new("sh")
+        .arg(root.join("scripts/po.sh"))
+        .arg("mo")
+        .arg(&mo)
+        .status()
+        .unwrap();
+    assert!(made.success(), "the catalogues are compiled");
+    ilha_lyrics_pictures(Some(("en", &mo)));
+    ilha_lyrics_pictures(Some(("es", &mo)));
+}
+
+/// What the Shell says in `language` for what the Portuguese source of a scene says.
+fn said(language: Option<&str>, text: &str) -> String {
+    const TEXTS: [(&str, &str, &str); 2] = [
+        (
+            "Este programa não anuncia a letra, e a busca na internet está desligada.",
+            "This program does not announce the lyrics, and the internet lookup is off.",
+            "Este programa no anuncia la letra, y la búsqueda en internet está desactivada.",
+        ),
+        (
+            "As letras só são buscadas para músicas (com artista, de 45 s a 20 min).",
+            "Lyrics are only looked for songs (with an artist, from 45 s to 20 min).",
+            "Las letras solo se buscan para canciones (con artista, de 45 s a 20 min).",
+        ),
+    ];
+    let said = TEXTS.iter().find(|(source, ..)| *source == text).map(|(_, english, spanish)| match language {
+        Some("en") => *english,
+        Some("es") => *spanish,
+        _ => text,
+    });
+    said.unwrap_or(text).to_owned()
+}
+
+/// The scenes of the lyrics: in Portuguese, the source's own, all of them; in `language` (its code
+/// and the folder of the catalogues), the few that show what the catalogues say.
+fn ilha_lyrics_pictures(language: Option<(&str, &std::path::Path)>) {
+    use crate::fake_player::{FakePlayer, song};
+    use crate::stand_in::{Reply, Server};
+    use glib::variant::ToVariant;
+    let code = language.map(|(code, _)| code);
+    // the names the accessibility tree gives the windows, in the language of the Shell
+    let (name, island_of) = match code {
+        None => ("Mídia", "Barra “main” da Ilha do monitor headless-1"),
+        Some("en") => ("Media on monitor headless-1", "Island bar “main” on monitor headless-1"),
+        Some(_) => ("Multimedia de la pantalla headless-1", "Barra “main” de la Isla de la pantalla headless-1"),
+    };
+    // scene, the options of media.toml, what the player announces, what the service answers
+    type Answer = fn(&crate::stand_in::Seen) -> Reply;
+    let found: Answer = |_| Reply::Body("application/json", json_of(SYNCED, PLAIN).into_bytes());
+    let plain_found: Answer = |_| Reply::Body("application/json", json_of("", PLAIN).into_bytes());
+    let nothing: Answer = |seen| match seen.path() {
+        "/api/get" => Reply::Status(404),
+        _ => Reply::Body("application/json", b"[]".to_vec()),
+    };
+    let instrumental: Answer = |_| {
+        Reply::Body("application/json", br#"{"trackName":"Faixa Inventada","artistName":"Ana Inventada","duration":200,"instrumental":true}"#.to_vec())
+    };
+    let down: Answer = |_| Reply::Status(500);
+    let slow: Answer = |_| Reply::Slow(std::time::Duration::from_secs(120), "application/json", b"[]".to_vec());
+    let cover_png: Answer = |_| Reply::Body("image/png", cover_bytes(320));
+    let none: Answer = |_| Reply::Status(404);
+    let both = "lyrics = true\nlyrics_search = true\n";
+    // forty lines, one every ten seconds: the song is stopped at 205 s, in the twentieth
+    let long_text = (0..40)
+        .map(|n| format!("[{:02}:{:02}.00]Verso {n:02} de uma canção inventada", n * 10 / 60, n * 10 % 60))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let scenes: Vec<(&str, String, Option<&str>, Answer, &str)> = vec![
+        ("01-sincronizada-do-tocador", "lyrics = true\n".into(), Some(SYNCED), none, "Primeiro verso de uma canção inventada"),
+        ("02-sincronizada-do-servico", both.into(), None, found, "Primeiro verso de uma canção inventada"),
+        ("03-simples", both.into(), None, plain_found, "Primeiro verso de uma canção inventada"),
+        ("04-procurando", both.into(), None, slow, "Procurando a letra…"),
+        ("05-desligada-para-o-aplicativo", format!("{both}lyrics_apps = [\"tocador-de-mentira\"]\nlyrics_apps_off = [\"tocador-de-mentira\"]\n"), None, found, "As letras estão desligadas para este aplicativo (nas Configurações, na página Ilha)."),
+        ("06-sem-acesso", both.into(), None, down, "Não deu para acessar o lrclib.net."),
+        ("07-instrumental", both.into(), None, instrumental, "Instrumental"),
+        ("08-nao-encontrada", both.into(), None, nothing, "Nenhuma letra encontrada para esta música."),
+        ("09-sem-busca", "lyrics = true\n".into(), None, none, "Este programa não anuncia a letra, e a busca na internet está desligada."),
+        ("10-letra-no-lugar-do-nome", format!("{both}lyrics_in_title = true\n"), None, found, "Primeiro verso de uma canção inventada"),
+        ("11-capa-pela-internet", "cover = true\n".into(), None, cover_png, ""),
+        ("12-capa-recusada", "cover = true\n".into(), None, cover_png, ""),
+        ("13-so-para-musicas", both.into(), None, found, "As letras só são buscadas para músicas (com artista, de 45 s a 20 min)."),
+        ("14-linha-comprida", "lyrics = true\n".into(), Some(LONG), none, "Um verso tão comprido que não cabe na Ilha nem de longe, e que por isso é cortado com reticências antes de empurrar qualquer outro Widget para fora dela"),
+        ("15-monitor-estreito", "lyrics = true\n".into(), Some(SYNCED), none, "Primeiro verso de uma canção inventada"),
+        ("17-letra-longa-no-meio", "lyrics = true\n".into(), Some(&long_text), none, "Verso 20 de uma canção inventada"),
+    ];
+    for (scene, toml, announced, answer, expect) in scenes {
+        // in another language, the scenes with a text of the Shell's own to read
+        if code.is_some() && !["02-sincronizada-do-servico", "09-sem-busca", "13-so-para-musicas"].contains(&scene) {
+            continue;
+        }
+        let label = code.map_or_else(|| scene.to_owned(), |code| format!("{scene}-{code}"));
+        if std::env::var("KOEMA_SCENE").is_ok_and(|only| only != label) {
+            continue;
+        }
+        let expect = said(code, expect);
+        let expect = expect.as_str();
+        let server = Server::start(move |seen, _| answer(seen));
+        let runtime_dir = runtime_dir(&format!("fotos-letras-{label}"));
+        pin(&runtime_dir, &[]);
+        island(
+            &runtime_dir,
+            "[[bar]]\nname = \"main\"\ncenter = [\"workspaces\", \"clock\", \"media\", \"quick_settings\"]\n",
+        );
+        std::fs::write(runtime_dir.join("config/koema/media.toml"), &toml).unwrap();
+        std::fs::write(runtime_dir.join("media-server"), server.target()).unwrap();
+        if let Some((code, mo)) = language {
+            std::fs::write(runtime_dir.join("language"), format!("{code}\n{}\n", mo.display())).unwrap();
+        }
+        let bus = Bus::start(&format!("fotos-letras-{label}"));
+        let mut state = song("Faixa Inventada", &["Ana Inventada"], "Playing");
+        state.metadata.insert("mpris:length".to_owned(), 200_000_000i64.to_variant());
+        state.position_us = 12_000_000;
+        if scene == "17-letra-longa-no-meio" {
+            // stopped, so that the line sung is the same in every picture
+            state = song("Faixa Inventada", &["Ana Inventada"], "Paused");
+            state.metadata.insert("mpris:length".to_owned(), 600_000_000i64.to_variant());
+            state.position_us = 205_000_000;
+        }
+        if scene == "13-so-para-musicas" {
+            // a jingle: shorter than a song
+            state.metadata.insert("mpris:length".to_owned(), 20_000_000i64.to_variant());
+        }
+        if let Some(text) = announced {
+            state.metadata.insert("xesam:asText".to_owned(), text.to_variant());
+        }
+        // a cover that came by https (the address is only judged: the server answers it), and
+        // one that was refused because it is of the home network
+        match scene {
+            "11-capa-pela-internet" => {
+                state.metadata.insert("mpris:artUrl".to_owned(), "https://203.0.113.20/capa.png".to_variant());
+            }
+            "12-capa-recusada" => {
+                state.metadata.insert("mpris:artUrl".to_owned(), "https://192.168.1.20/capa.png".to_variant());
+            }
+            _ => {}
+        }
+        let player = FakePlayer::start(&bus.address, "org.mpris.MediaPlayer2.fake", state);
+        let Some(mut rig) = Rig::start(&runtime_dir, &format!("letras-{label}"), Some(&bus)) else {
+            return;
+        };
+        let text = "Faixa Inventada – Ana Inventada";
+        let widget_name = rig.koema_comp.run_until(&mut rig.shell, "the Widget", |_, _| {
+            rig.seen.screen().window(island_of)
+                .all("button")
+                .into_iter()
+                .find(|button| {
+                    // the sung line may stand in the song's name
+                    !button.name.is_empty()
+                        && (text.starts_with(button.name.trim_end_matches('…')) || button.name.starts_with("Primeiro verso"))
+                })
+                .map(|button| button.name.clone())
+        });
+        let want_cover = scene == "11-capa-pela-internet";
+        let ready = move |p: &seen::Screen| match scene {
+            "11-capa-pela-internet" => p.find("image", "Capa").is_some(),
+            "12-capa-recusada" => p.find("image", "Sem capa").is_some(),
+            _ => expect.is_empty() || p.says(expect),
+        };
+        let mut nothing_before = |_: &mut KoemaComp, _: &mut ShellSupervisor| {};
+        let mut plain = |_: &mut KoemaComp, _: &mut ShellSupervisor, _: &Seen| {};
+        rig.shoot("il", &label, scene == "01-sincronizada-do-tocador" && code.is_none(), &widget_name, name, &ready, &mut nothing_before, &mut plain);
+        let asked = server.count();
+        if scene == "12-capa-recusada" || scene == "09-sem-busca" || scene == "01-sincronizada-do-tocador" {
+            assert_eq!(asked, 0, "{scene}: nothing left the machine");
+        }
+        if want_cover {
+            assert!(asked >= 1, "the cover was asked of the server of the test");
+        }
+        drop(rig);
+        drop(player);
+        drop(bus);
+    }
+}
+
+fn json_of(synced: &str, plain: &str) -> String {
+    format!(
+        "{{\"trackName\":\"Faixa Inventada\",\"artistName\":\"Ana Inventada\",\"duration\":200,\"instrumental\":false,\"plainLyrics\":{},\"syncedLyrics\":{}}}",
+        serde_json_string(plain),
+        serde_json_string(synced)
+    )
+}
+
+fn serde_json_string(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n"))
+}
+
+fn cover_bytes(side: u32) -> Vec<u8> {
+    let path = std::env::temp_dir().join(format!("capa-letras-{}.png", std::process::id()));
+    write_cover(&path, side);
+    let bytes = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    bytes
 }

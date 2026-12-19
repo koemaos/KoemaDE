@@ -51,6 +51,27 @@ fn ask_all(socket: &Path, queries: &[&str]) -> Option<Vec<Option<Value>>> {
     )
 }
 
+/// Tells Koema Comp the pace the user chose for the screen sharing the portal is about to start,
+/// 30 or 60 frames a second: whether it took it. Only the Painel's own connection is heard.
+pub fn tell_share_rate(fps: u32) -> bool {
+    koema_config::compositor_socket().is_some_and(|socket| tell_share_rate_at(Path::new(&socket), fps))
+}
+
+/// [`tell_share_rate`] to the channel at `socket`.
+pub fn tell_share_rate_at(socket: &Path, fps: u32) -> bool {
+    let Ok(mut stream) = UnixStream::connect(socket) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(WAIT));
+    let _ = stream.set_write_timeout(Some(WAIT));
+    let request = serde_json::json!({ "command": "screen-share-rate", "fps": fps });
+    if writeln!(stream, "{request}").is_err() {
+        return false;
+    }
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).is_ok() && parse(&line).is_some()
+}
+
 /// The result in an answer line of version 1; `None` for an error or another version.
 pub fn parse(line: &str) -> Option<Value> {
     let mut answer: Value = serde_json::from_str(line).ok()?;

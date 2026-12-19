@@ -11,6 +11,7 @@ mod barra;
 mod battery_brightness;
 pub(crate) mod calendar;
 mod caps_lock;
+mod captura;
 pub(crate) mod glass;
 mod ilha_cabe;
 mod ilha_candidatos;

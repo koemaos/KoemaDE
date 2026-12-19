@@ -18,6 +18,8 @@ mod private_sound;
 // a fake media player on the test's private bus, on a thread of its own
 #[allow(dead_code)]
 mod fake_player;
+#[allow(dead_code)]
+mod stand_in;
 // a fake app with a tray icon and its menu
 #[allow(dead_code)]
 mod private_tray;
@@ -51,6 +53,10 @@ mod private_power;
 mod bar_look;
 // the Avisos that hang from the Ilha
 mod avisos_ilha;
+// every control of the bars and panels has an accessible name
+mod arvore_acessivel;
+// the capture bar and the recording of the screen
+mod captura;
 // the battery Widget of the Ilha and its Painel
 mod battery_widget;
 // the brightness Widget of the Ilha and its Painel
@@ -558,6 +564,11 @@ fn started_as_the_shell(
     if let Ok(millis) = std::fs::read_to_string(runtime_dir.join("tiling-card-ms")) {
         args.push(format!("KOEMA_TILING_CARD_MS={}", millis.trim()));
     }
+    // the indicator of the keys stays this many milliseconds, when a test writes `key-indicator-ms`:
+    // what the test reads from the screen is still there when a loaded machine reads it, late
+    if let Ok(millis) = std::fs::read_to_string(runtime_dir.join("key-indicator-ms")) {
+        args.push(format!("KOEMA_KEY_INDICATOR_MS={}", millis.trim()));
+    }
     // the timer counts on a clock the test can move: a file of milliseconds that is not there
     // until a test writes it
     args.push(format!(
@@ -572,6 +583,14 @@ fn started_as_the_shell(
         |server| server.trim().to_owned(),
     );
     args.push(format!("KOEMA_WEATHER_SERVER={weather_server}"));
+    // the media Widget's covers and lyrics go to a server of the test's own, whose `host:port` is
+    // in `media-server` when a test writes it, and otherwise to a port nobody listens on: never
+    // the internet, whatever address a player names
+    let media_server = std::fs::read_to_string(runtime_dir.join("media-server")).map_or_else(
+        |_| "127.0.0.1:9".to_owned(),
+        |server| server.trim().to_owned(),
+    );
+    args.push(format!("KOEMA_SHELL_REDE_LOCAL={media_server}"));
     args.push(format!(
         "KOEMA_WEATHER_CACHE={}",
         runtime_dir.join("weather-cache.json").display()
@@ -644,6 +663,15 @@ fn started_as_the_shell(
     args.push(format!("XDG_STATE_HOME={}", home.join(".local/state").display()));
     // the texts as the source writes them, whatever the language of the machine
     args.push("LC_ALL=C.UTF-8".to_owned());
+    // in English or Spanish, when a test writes `language`: the code of the language, then the
+    // folder of the compiled catalogues (`KOEMA_LOCALE_DIR`); GNU gettext ignores `LANGUAGE` in
+    // the C locale, so the locale is a real one
+    if let Ok(language) = std::fs::read_to_string(runtime_dir.join("language")) {
+        let mut lines = language.lines();
+        args.push("LC_ALL=en_US.UTF-8".to_owned());
+        args.push(format!("LANGUAGE={}", lines.next().unwrap_or("en")));
+        args.push(format!("KOEMA_LOCALE_DIR={}", lines.next().unwrap_or("")));
+    }
     match seen {
         Some(seen) => {
             args.push("GTK_A11Y=atspi".to_owned());
@@ -4188,8 +4216,12 @@ impl TestWindow {
     }
 
     /// Asks Koema Comp to lock the session, as a lock screen does: from then on nothing of the
-    /// session is shown.
-    fn lock_session(&mut self, koema_comp: &mut KoemaComp, shell: &mut ShellSupervisor) {
+    /// session is shown. The lock that comes back unlocks it ([`unlock_session`](Self::unlock_session)).
+    fn lock_session(
+        &mut self,
+        koema_comp: &mut KoemaComp,
+        shell: &mut ShellSupervisor,
+    ) -> ext_session_lock_v1::ExtSessionLockV1 {
         let global = self
             .events
             .globals
@@ -4199,7 +4231,19 @@ impl TestWindow {
         let qh = self.queue.handle();
         let manager: ext_session_lock_manager_v1::ExtSessionLockManagerV1 =
             self.registry.bind(name, 1, &qh, ());
-        manager.lock(&qh, ());
+        let lock = manager.lock(&qh, ());
+        roundtrip(&self.conn, &mut self.queue, &mut self.events, koema_comp, shell);
+        lock
+    }
+
+    /// Unlocks the session `lock` locked, as a lock screen does once the person is back.
+    fn unlock_session(
+        &mut self,
+        lock: ext_session_lock_v1::ExtSessionLockV1,
+        koema_comp: &mut KoemaComp,
+        shell: &mut ShellSupervisor,
+    ) {
+        lock.unlock_and_destroy();
         roundtrip(&self.conn, &mut self.queue, &mut self.events, koema_comp, shell);
     }
 
@@ -10839,6 +10883,8 @@ fn the_brightness_keys_ask_logind_for_five_percent_and_show_the_level() {
     std::fs::write(device.join("type"), "raw\n").unwrap();
     std::fs::write(device.join("max_brightness"), "400\n").unwrap();
     std::fs::write(device.join("brightness"), "120\n").unwrap();
+    // the level of a key is on the screen for 1,5 s, and a loaded machine reads the screen later
+    std::fs::write(runtime_dir.join("key-indicator-ms"), "8000").unwrap();
     let seen = Seen::start("shell-teclas-brilho");
     let mut koema_comp = KoemaComp::new();
     koema_comp.add_monitor("1", (1280, 720));
